@@ -1,0 +1,37 @@
+// Воркер Orca Sentry: хендлеры панели, команды, status bar. Sentry API — следующие тикеты.
+import { readFileSync } from 'node:fs'
+import { createAnswers, wrapHandle } from './chunk.mjs'
+import { REQUESTS } from './protocol.mjs'
+
+const VERSION = JSON.parse(readFileSync(new URL('../orca-plugin.json', import.meta.url), 'utf8')).version
+const STATUS_ITEM = { id: 'sentry', text: 'Sentry', tooltip: 'Sentry: открыть таб', visible: true }
+// Orca может потерять элементы status bar при перезагрузке окна — переотправляем периодически.
+const STATUS_REFRESH_MS = 60_000
+
+let statusTimer = null
+
+export default function activate(orca) {
+  const answers = createAnswers()
+  const handle = wrapHandle(orca.panels, answers)
+
+  handle(REQUESTS.answerPart, (input) => answers.part(input))
+  handle(REQUESTS.ping, () => ({ ok: true, version: VERSION }))
+
+  orca.commands.register('openTab', async () => 'Таб появится в следующей версии')
+
+  const updateStatus = async () => {
+    try {
+      await orca.host.call('statusBar.update', STATUS_ITEM)
+    } catch (e) {
+      orca.log(`statusBar.update: ${e?.message || e}`)
+    }
+  }
+  updateStatus()
+  clearInterval(statusTimer)
+  statusTimer = setInterval(updateStatus, STATUS_REFRESH_MS)
+}
+
+export function deactivate() {
+  clearInterval(statusTimer)
+  statusTimer = null
+}

@@ -1,0 +1,62 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "id": "orca-sentry",
+  "name": "Sentry",
+  "version": "0.1.0",
+  "description": "Issues Sentry в Orca: список, стектрейс, теги, breadcrumbs и действия как в Sentry (Resolve, Archive, Assign, Bookmark); несколько подключений (self-hosted и sentry.io), уведомления о новых issues. В правом сайдбаре и полноэкранном табе.",
+  "license": "MIT",
+  "icon": "assets/icon.png",
+  "engines": {
+    "orca": ">=1.4.291"
+  },
+  "pluginApi": 1,
+  "main": "worker/main.mjs",
+  "contributes": {
+    "panels": [
+      {
+        "id": "sentry",
+        "title": "Sentry",
+        "icon": "bug",
+        "entry": "panel/sidebar.html",
+        "ui": "html",
+        "whenHidden": "keep"
+      }
+    ],
+    "settings": [
+      {
+        "key": "notifyNewIssues",
+        "title": "Уведомления о новых issues",
+        "description": "Все: уведомлять о каждом новом нерешённом issue активного подключения. Выключены: без уведомлений.",
+        "type": "string",
+        "default": "all",
+        "enum": ["all", "off"],
+        "enumLabels": ["Все новые issues", "Выключены"]
+      }
+    ],
+    "commands": [
+      {
+        "id": "openTab",
+        "title": "Sentry: открыть таб"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "sentry",
+        "text": "Sentry",
+        "icon": "bug",
+        "tooltip": "Открыть Sentry",
+        "command": "openTab"
+      }
+    ]
+  },
+  "capabilities": [
+    { "kind": "workspace:read" },
+    { "kind": "workspace:write" },
+    { "kind": "notifications:show" },
+    { "kind": "storage:own" },
+    { "kind": "secrets:own" },
+    { "kind": "settings:own" }
+  ]
+}

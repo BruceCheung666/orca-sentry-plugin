@@ -10,10 +10,24 @@
 
 ## Разработка
 
+Без зависимостей: plain JS (ESM), Node ≥ 22 для тестов, сборщика и `package.json` нет.
+
+- `orca-plugin.json` — манифест v2 (`trusted-worker`): панель `sentry`, status bar,
+  команда `openTab`, настройка `notifyNewIssues`.
+- `worker/main.mjs` — воркер: `activate(orca)` / `deactivate()`; хендлеры панели
+  регистрируются через обёртку из `worker/chunk.mjs` (ответ — plain JSON, больше
+  960 KiB — частями через `answer.part`); имена хендлеров — `worker/protocol.mjs`.
+- `panel/index.html`, `style.css`, `app.js` — исходники панели; `panel/sidebar.html` —
+  результат `node tools/build.mjs` (CSS/JS и протокол инлайнятся), руками не править
+  и коммитить вместе с исходниками.
+
 ```bash
 node tools/build.mjs                                   # собрать панели
 node --test 'tests/**/*.test.mjs' '.claude/hooks/*.test.mjs'
-orca plugin validate .
+orca plugin validate . && orca plugin check .
 orca plugin dev load . --approve <fingerprint>         # загрузить в Orca как dev-плагин
+orca plugin dev request . ping                         # → { ok: true, version }
+orca plugin shot local.orca-sentry --panel sentry --theme light --json
+orca plugin logs local.orca-sentry
 git config core.hooksPath .githooks                    # хук формата коммитов
 ```
