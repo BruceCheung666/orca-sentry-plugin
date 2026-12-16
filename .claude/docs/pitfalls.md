@@ -87,6 +87,14 @@ Git Control v0.17.1; docs.sentry.io). Новый камень — отдельн
 - `id` — kebab-case; установочный ключ `<publisher>.<id>`. Ключи `stablyai.*`,
   `orca-*` зарезервированы.
 - `contributes.events` — максимум 5; `hooks` — 8.
+- (2026-12-16, ORC-2) `whenHidden: keep` у панели требует `engines.orca >= 1.4.291` —
+  `orca plugin validate` отклоняет меньшее; у нас `>=1.4.291`.
+- (2026-12-16) `orca plugin shot … --theme light` для html-панелей **не меняет** тему
+  фрейма (снимок остаётся тёмным и у эталона Git Control) — светлую тему проверять в
+  живой Orca с переключённой темой приложения.
+- (2026-12-16) `orca plugin shot` принимает только ключ плагина (`local.orca-sentry`),
+  не путь; dev-плагин загружен из одной папки — перед удалением воркспейса, из которого
+  он грузился, `orca plugin dev unload local.orca-sentry`.
 - Dev-цикл: `orca plugin dev load <dir> --approve <fp>`; изменение capabilities
   требует нового fingerprint; `dev watch` стримит логи и перезагрузки; `dev request`
   зовёт хендлер без панели.
