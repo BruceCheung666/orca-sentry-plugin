@@ -14,7 +14,7 @@
 5. **Бриф**: заполнить `.claude/templates/brief.md` из секций тикета → записать в
    `<путь>/.claude/BRIEF.md`. Явно: скоуп, запреты, можно ли `dev load`, хендл координатора.
 6. **Агент**: `orca terminal create --worktree path:<путь> --title "агент: ORC-N" --command
-   "claude --permission-mode bypassPermissions [--model '<полный id>']"` → `orca terminal
+   "claude --permission-mode acceptEdits [--model '<полный id>']"` → `orca terminal
    wait --terminal <handle> --for tui-idle` → `orca terminal send --terminal <handle> --text
    "Прочитай .claude/BRIEF.md и начинай работу по ORC-N." --enter` → `terminal read`:
    текст появился как user-ход.

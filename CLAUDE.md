@@ -29,6 +29,8 @@ orca plugin dev load . --approve <fp> # загрузить папку в Orca к
 orca plugin dev watch .              # то же + стрим логов и перезагрузок
 orca plugin dev request . <name> --data '<json>'  # вызвать хендлер воркера как panel.request
 orca plugin shot . --panel <id> <out.png>          # PNG панели как её рисует Orca
+node tools/release.mjs [--dry-run]   # релиз: применить .changeset/*.md → version в манифесте,
+                                     # CHANGELOG.md (только координатор, по слову владельца)
 git config core.hooksPath .githooks  # один раз: хук формата коммитов (tools/check-commit-msg.mjs)
 ```
 
@@ -42,8 +44,9 @@ git config core.hooksPath .githooks  # один раз: хук формата к
 capabilities), `worker/main.mjs` (активация, `orca.panels.handle` хендлеры, Sentry API
 клиент, опрос новых issues), `panel/` (`index.html` сайдбар, `tab.html` таб, `style.css`,
 `app.js` — исходники; `sidebar.html`, `tab-built.html` — сборка, не править руками),
-`tools/` (build, check-commit-msg), `tests/` (node:test), `assets/` (icon.png),
-`.claude/` (правила агентов, хуки, доки).
+`tools/` (build, check-commit-msg, release), `tests/` (node:test), `assets/` (icon.png),
+`.changeset/` (описания изменений по тикетам — [ADR 0002](.claude/docs/decisions/0002-release-model.md);
+версию в манифесте тикеты не трогают), `CHANGELOG.md`, `.claude/` (правила агентов, хуки, доки).
 
 ## Всегда (без триггера, к любой задаче)
 

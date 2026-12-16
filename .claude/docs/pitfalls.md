@@ -31,6 +31,24 @@ Git Control v0.17.1; docs.sentry.io). Новый камень — отдельн
   `engines.orca`.
 - Процессы из воркера (`node:child_process`) доступны — но для Sentry не нужны;
   `orca` CLI бинарь — `/Applications/Orca.app/Contents/Resources/bin/orca`.
+- (2026-12-16, research/git-control-worker) `export function deactivate()` Orca ждёт до
+  2 с; эталон его не имеет и таймеры не чистит — у нас `deactivate` обязателен
+  (`clearInterval` поллеров). `statusBar.update` переотправлять раз в ~60 с даже без
+  изменений: Orca может потерять элементы при перезагрузке окна. Tooltip ≤ 256 символов.
+  При ошибке `/consent|not enabled/i` от host-метода — повтор через ~10 с (Orca
+  перезапускает плагин).
+- (2026-12-16) Паттерн «новое vs известное» для уведомлений: первый цикл только
+  заполняет известные id без уведомлений; невидимые в ответе записи держать ~24 ч
+  (временный сбой API не делает всё «новым»); настройку читать каждый цикл.
+- (2026-12-16, research/orca-plugin-testing) Тест-кит `orca/testing` (`mockHost`,
+  `mountWorker`) **не проверяет** лимит ответа 1 MiB и plain-JSON — инварианты
+  `JSON.parse(JSON.stringify(x))` и `Buffer.byteLength(...) <= 960*1024` тесты проверяют
+  сами. Тесты, импортирующие `orca/testing`, запускаются только через `orca plugin
+  test .` (или `node --import …/orca-test-register.mjs`); остальные — голым `node --test`.
+- (2026-12-16) `orca plugin check .` HTML-панель (`ui: html`) не проверяет вовсе; для
+  `customEditors[].entry` (наш таб) делает статическую проверку `<script>` (синтаксис,
+  импорты, размер, `eval`). `orca plugin shot --act` для html-панелей отклоняется —
+  автотест HTML без DOM невозможен, логику панели выносить в DOM-независимые модули.
 
 ## Orca: UI, таб, тема
 
@@ -102,8 +120,28 @@ Git Control v0.17.1; docs.sentry.io). Новый камень — отдельн
 - Старые self-hosted (< 2023) не знают org-scoped путей `…/issues/{id}/…` — fallback
   на `/api/0/issues/{id}/` только отдельным решением (guardrail 3). У владельца
   self-hosted ≥ 24.x.
-- Лимиты: 429 с `Retry-After` — уважать; при опросе уведомлений не чаще раза в
-  минуту на подключение.
+- Лимиты: при опросе уведомлений не чаще раза в минуту на подключение.
+  (Уточнение 2026-12-16, research/sentry-api-mvp:) на 429 Sentry **не ставит
+  `Retry-After`** — читать `X-Sentry-Rate-Limit-Reset` (unix seconds UTC) и
+  `-Remaining`; тело `{"detail": "…too frequently. Limit is N requests in W seconds"}`.
+- (2026-12-16) **Organization Auth Token `sntrys_…` для issues не годится** — у него
+  единственный scope `org:ci` → 403. Нужен Personal Token `sntryu_…` (с ним работают
+  `users/me`, `assigned:me`, `hasSeen/isBookmarked`) или Internal Integration token
+  (64 hex без префикса; «me»-функции недоступны — `users/me` → 403 «requires a
+  user»). Минимум scopes: `event:read`, `event:write`, `org:read`, `member:read`,
+  `project:read`. Предупреждать при вводе `sntrys_`.
+- (2026-12-16) Проверка подключения: `GET /api/0/` (без org) → `{ user|null,
+  auth.scopes }` — проверяет токен и scopes; затем `GET organizations/{org}/?detailed=0`.
+  Org не найдена → 404; нет членства/scope → 403 без различимого текста. Версию
+  self-hosted через API узнать нельзя.
+- (2026-12-16) Тело ошибки: `detail` — строка **или объект** `{code, message, extra}`
+  (`sso-required`, `2fa-required`, `user-required`…) — парсер принимает оба.
+- (2026-12-16) Список: `count` — строка; `stats` приходят по умолчанию за `24h`
+  (`groupStatsPeriod=""` или `collapse=stats` отключает — дешевле для опроса
+  уведомлений); `environment` — параметр endpoint'а, не токен query; `is:unhandled` нет —
+  `error.unhandled:true`. Событие: `environment` только тег; frames **oldest-first** —
+  для показа переворачивать (кроме python); `collapse=adjacentEvents` отключает
+  prev/next. `substatus`/`priority` на ранних 24.x могут отсутствовать — optional.
 
 ## Процесс (локальные камни)
 

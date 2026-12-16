@@ -31,8 +31,12 @@ Linear-разметка — [linear.md](linear.md). Каркас брифа — 
 - **Сборка панели — через `node tools/build.mjs`**: `panel/sidebar.html` и
   `panel/tab-built.html` генерируются, руками не правятся; в диффе они идут вместе
   с исходниками.
-- **Версию в `orca-plugin.json` тикет не поднимает** — бамп делает координатор при
-  релизе (одним коммитом вместе с CHANGELOG, если он есть).
+- **Тикет правит код и пишет changeset — не версии.** Каждое видимое пользователю
+  или ломающее контракт изменение — файл `.changeset/<slug>.md` (frontmatter с уровнем
+  `patch|minor|major` + одна–три строки описания для CHANGELOG; формат —
+  `.changeset/README.md`). Версию в `orca-plugin.json` и `CHANGELOG.md` не трогать —
+  их поднимает `node tools/release.mjs` в релиз-коммите координатора
+  ([../decisions/0002-release-model.md](../decisions/0002-release-model.md)).
 
 ## Итерации и проверки
 

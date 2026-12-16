@@ -31,14 +31,17 @@
 Progress"`); эпик-родитель из Todo/Backlog → In Progress при первом ребёнке.
 4. Бриф по [../../templates/brief.md](../../templates/brief.md) → `.claude/BRIEF.md`
 воркспейса (в `.gitignore`). 5. Терминал: `orca terminal create --worktree path:<путь>
---title "агент: ORC-N" --command "claude --permission-mode bypassPermissions [--model
+--title "агент: ORC-N" --command "claude --permission-mode acceptEdits [--model
 '<id>']"` → `orca terminal wait --for tui-idle` → промпт `orca terminal send --enter`
 («прочитай .claude/BRIEF.md и начинай»). 6. Мониторинг (§2.2) — запуск без него не
 завершён.
 
-Режим permission воркера — всегда `bypassPermissions`, **только флагом** команды:
-`permissions.defaultMode` в settings Claude Code не применяет. Скоуп держат хуки и
-бриф, а не права. Диалоги разбирает владелец, координатор одобрения не нажимает.
+Режим permission воркера — `acceptEdits` (решение владельца 2026-12-16: правки без
+вопросов только внутри воркспейса; всё вне него и команды не из allow-листа
+`.claude/settings.json` — запрос). `bypassPermissions` не использовать. Режим — флагом
+команды (`permissions.defaultMode` в settings Claude Code не применяет). Диалоги
+разбирает владелец, координатор одобрения не нажимает; частый повторяющийся запрос —
+кандидат в allow-лист через тикет/правку settings по слову владельца.
 
 ### 2.1. Бриф (обязательный каркас)
 
@@ -147,10 +150,15 @@ Orca — если тикет менял UI или манифест) → крас
 ## 4. Main: мержи, пуши, теги, релиз плагина
 
 - Мерж в main координатор делает сам, без запроса; гейт до и после.
-- **Пуш в origin и semver-тег — только по слову владельца.** Тег = релиз плагина:
-  версия в `orca-plugin.json` поднимается релиз-коммитом координатора (не в
-  тикетах), `orca plugin release-entry .` печатает запись для каталога. Неясно —
-  пикер: «1 — пуш», «2 — тег», «оба».
+- **Пуш в origin и semver-тег — только по слову владельца.** Тег = релиз плагина.
+  Версию в `orca-plugin.json` тикеты не трогают: каждый тикет кладёт changeset
+  `.changeset/<slug>.md` (формат и уровни — `.changeset/README.md`, модель —
+  [../decisions/0002-release-model.md](../decisions/0002-release-model.md)); релиз —
+  `node tools/release.mjs` (применяет changesets: бамп версии, `CHANGELOG.md`, удаление
+  файлов) → релиз-коммит `chore: release X.Y.Z` → тег. `orca plugin release-entry .`
+  печатает запись для каталога. Неясно — пикер: «1 — пуш», «2 — тег», «оба».
+- При приёмке (§3) проверять наличие changeset в диффе тикета; нет — вернуть воркеру
+  или добавить самому при мерже (отметить в completion-комментарии).
 - Чужой uncommitted WIP в main — §3.
 
 ## 5. Мульти-координация и параллелизм
