@@ -1,0 +1,10 @@
+# Claude Code: локальные настройки и артефакты воркеров
+.claude/settings.local.json
+.claude/BRIEF.md
+.claude/REPORT.md
+
+# Orca dev-состояние
+.orca/
+
+# ОС
+.DS_Store

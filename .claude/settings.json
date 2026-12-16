@@ -1,0 +1,50 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node tools/*)",
+      "Bash(node --test *)",
+      "Bash(orca plugin validate *)",
+      "Bash(orca plugin inspect *)",
+      "Bash(orca plugin check *)",
+      "Bash(orca plugin dev *)",
+      "Bash(orca plugin logs *)",
+      "Bash(orca plugin shot *)",
+      "Bash(orca linear *)",
+      "Bash(orca worktree list *)",
+      "Bash(orca terminal list *)",
+      "Bash(orca terminal read *)",
+      "Bash(orca orchestration *)",
+      "Bash(git status *)",
+      "Bash(git log *)",
+      "Bash(git diff *)",
+      "Bash(git show *)",
+      "Bash(git rev-parse *)",
+      "Bash(git blame *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git merge --ff-only *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-edit.mjs\""
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.mjs\""
+          }
+        ]
+      }
+    ]
+  }
+}

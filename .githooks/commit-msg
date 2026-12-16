@@ -1,0 +1,3 @@
+#!/bin/sh
+# Устанавливается: git config core.hooksPath .githooks
+exec node "$(git rev-parse --show-toplevel)/tools/check-commit-msg.mjs" "$1"
