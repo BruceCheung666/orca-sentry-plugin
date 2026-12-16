@@ -8,3 +8,6 @@
 
 # ОС
 .DS_Store
+
+# Dev-инструменты (Biome); bun.lock коммитится
+node_modules/

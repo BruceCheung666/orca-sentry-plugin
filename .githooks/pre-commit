@@ -1,0 +1,8 @@
+#!/bin/sh
+# Формат и линт Biome (biome.jsonc) до коммита; правка — `bun run format`.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+if [ ! -x node_modules/.bin/biome ]; then
+  echo "pre-commit: Biome не установлен — выполните \`bun install\`" >&2
+  exit 1
+fi
+exec node_modules/.bin/biome check .

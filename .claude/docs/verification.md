@@ -15,11 +15,15 @@
 ## Ярус 2 — полный гейт (перед сдачей и при приёмке)
 
 ```bash
-node tools/build.mjs && git diff --exit-code panel/sidebar.html panel/tab-built.html   # сборка свежая
-node --test 'tests/**/*.test.mjs' '.claude/hooks/*.test.mjs'
-orca plugin validate .
+bun run format          # Biome: формат + автофиксы линта (biome.jsonc); правит файлы
+bun run check           # = build → biome check → тесты → orca plugin validate → orca plugin check
+git diff --exit-code panel/sidebar.html panel/tab-built.html   # сборка свежая
 orca plugin inspect .   # глазами: capabilities не выросли без решения в тикете
 ```
+
+`bun run check` — единая команда гейта (ADR 0004); первый запуск в воркспейсе — `bun install`
+(ставит только `@biomejs/biome`, runtime-зависимостей у плагина нет). Pre-commit хук
+`.githooks/pre-commit` повторяет `biome check` — коммит с неформатированным кодом не пройдёт.
 
 Зелёный гейт в воркспейсе ≠ зелёный в main: приёмка повторяет гейт в main-дереве
 после ff-мержа ([process/coordinator.md](process/coordinator.md) §3.2).

@@ -19,6 +19,9 @@ Assign, Bookmark…), несколько подключений (self-hosted ≥
 ## Команды
 
 ```bash
+bun install                          # один раз в воркспейсе: dev-инструмент Biome (runtime-зависимостей нет)
+bun run format                       # Biome: формат + автофиксы линта (biome.jsonc); правит файлы
+bun run check                        # гейт: build → biome check → тесты → orca plugin validate → check
 node tools/build.mjs                 # собрать panel/sidebar.html и panel/tab-built.html из
                                      # index.html/tab.html + style.css + app.js (инлайн: web-клиент
                                      # Orca грузит фрейм одним sandboxed-документом)
@@ -31,11 +34,11 @@ orca plugin dev request . <name> --data '<json>'  # вызвать хендле�
 orca plugin shot . --panel <id> <out.png>          # PNG панели как её рисует Orca
 node tools/release.mjs [--dry-run]   # релиз: применить .changeset/*.md → version в манифесте,
                                      # CHANGELOG.md (только координатор, по слову владельца)
-git config core.hooksPath .githooks  # один раз: хук формата коммитов (tools/check-commit-msg.mjs)
+git config core.hooksPath .githooks  # один раз: хуки pre-commit (biome check) и commit-msg (формат сообщения)
 ```
 
-Гейт любой задачи: build + тесты + `orca plugin validate .` зелёные — **один раз, перед
-сдачей тикета**; в процессе — только затронутый тест-файл. Ярусы и smoke в живой Orca —
+Гейт любой задачи: `bun run format && bun run check` зелёные — **один раз, перед сдачей
+тикета**; в процессе — только затронутый тест-файл. Ярусы и smoke в живой Orca —
 [.claude/docs/verification.md](.claude/docs/verification.md).
 
 ## Структура
@@ -45,6 +48,7 @@ capabilities), `worker/main.mjs` (активация, `orca.panels.handle` хе�
 клиент, опрос новых issues), `panel/` (`index.html` сайдбар, `tab.html` таб, `style.css`,
 `app.js` — исходники; `sidebar.html`, `tab-built.html` — сборка, не править руками),
 `tools/` (build, check-commit-msg, release), `tests/` (node:test), `assets/` (icon.png),
+`biome.jsonc` + `package.json` (только dev-скрипты и Biome), `.githooks/` (pre-commit, commit-msg),
 `.changeset/` (описания изменений по тикетам — [ADR 0002](.claude/docs/decisions/0002-release-model.md);
 версию в манифесте тикеты не трогают), `CHANGELOG.md`, `.claude/` (правила агентов, хуки, доки).
 
@@ -56,11 +60,16 @@ capabilities), `worker/main.mjs` (активация, `orca.panels.handle` хе�
   коммент, пересказывающий код, — удалить.
 - **Ответ воркера ≤ 1 MiB** — Orca отклоняет больший и ломает страницу; событие Sentry
   урезать в воркере и резать на части (pitfalls).
+- **Стиль кода — Biome** (`biome.jsonc`: width 120, одинарные кавычки, точки с запятой,
+  trailing commas): тело `if/for/while/else` — всегда в фигурных скобках, без однострочников
+  (`useBlockStatements`); без comma-оператора в стрелках. Не спорить с форматтером —
+  `bun run format`.
 
 ## Guardrails
 
-1. **Без зависимостей**: plain JS/ESM, Node-встроенные модули и `fetch`; новый
-   npm-пакет или сборщик — только после апрува владельца с обоснованием.
+1. **Без runtime-зависимостей**: plain JS/ESM, Node-встроенные модули и `fetch`; Orca
+   грузит плагин без бандлера. Единственная dev-зависимость — Biome (ADR 0004); новый
+   npm-пакет (даже dev) или сборщик — только после апрува владельца с обоснованием.
 2. **Секреты — только в `orca.secrets`** (`secrets:own`, OS keyring): токены Sentry не
    пишутся в storage, настройки, файлы и логи; в ответах воркера панели токен не уходит.
 3. **Sentry API — только org-scoped пути** `/api/0/organizations/{org}/…`; fallback на

@@ -1,4 +1,4 @@
-import { ALLOW, isMain, runHook } from './lib.mjs'
+import { ALLOW, isMain, runHook } from './lib.mjs';
 
 /**
  * PreToolUse Bash для субагентов-ролей (.claude/agents/*): read-only allowlist —
@@ -29,29 +29,35 @@ const BASH_READONLY_PATTERNS = [
   '^date\\b',
   '^env\\b',
   '^ps\\b',
-  '^uname\\b'
-]
+  '^uname\\b',
+];
 
 // Перенаправление/tee — запись файла даже «читающей» командой (echo x > f).
-const WRITES = /(^|\s)>+|\btee\b/
+const WRITES = /(^|\s)>+|\btee\b/;
 // Мутирующие режимы читающих команд: find -delete/-exec, git branch -D и т.п.
-const MUTATING_FLAGS = /\s(-delete|-exec\b|-execdir\b|\bd\b|\bD\b|\bdd\b|--prune\b)\b/
+const MUTATING_FLAGS = /\s(-delete|-exec\b|-execdir\b|\bd\b|\bD\b|\bdd\b|--prune\b)\b/;
 
 const isReadOnly = (command) =>
   !WRITES.test(command) &&
   !MUTATING_FLAGS.test(command) &&
-  BASH_READONLY_PATTERNS.some((pattern) => new RegExp(pattern).test(command.trim()))
+  BASH_READONLY_PATTERNS.some((pattern) => new RegExp(pattern).test(command.trim()));
 
 export function decideAgentBash(input) {
-  const command = input.tool_input?.command
-  if (typeof command !== 'string') return ALLOW
-  if (isReadOnly(command)) return ALLOW
+  const command = input.tool_input?.command;
+  if (typeof command !== 'string') {
+    return ALLOW;
+  }
+  if (isReadOnly(command)) {
+    return ALLOW;
+  }
   return {
     kind: 'deny',
     reason:
       'Субагенту-роли доступен только read-only Bash (ls/cat/grep/rg/find/git log|diff|show, orca linear issue и т.п.). ' +
-      'Мутирующие команды (запись файлов, коммиты, сборка, orca-мутации, установка пакетов) — не роль субагента.'
-  }
+      'Мутирующие команды (запись файлов, коммиты, сборка, orca-мутации, установка пакетов) — не роль субагента.',
+  };
 }
 
-if (isMain(import.meta.url)) await runHook(decideAgentBash)
+if (isMain(import.meta.url)) {
+  await runHook(decideAgentBash);
+}

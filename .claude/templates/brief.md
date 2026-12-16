@@ -35,8 +35,9 @@ coordinator.md §2.1. Плейсхолдеры {{...}} заменить; пус�
 ## Гейт
 
 - В процессе: `node --test tests/<файл>.test.mjs` — лог в /tmp/test-<tabId>.log, в чат только итог.
-- Перед сдачей, один раз, на финальном состоянии: `node tools/build.mjs && node --test
-  'tests/**/*.test.mjs' '.claude/hooks/*.test.mjs' && orca plugin validate .`
+- Перед сдачей, один раз, на финальном состоянии: `bun run format && bun run check`
+  (format правит файлы — затем перепроверить дифф; check = build + biome + тесты +
+  validate + plugin check). Первый раз в воркспейсе — `bun install`.
 - Smoke в живой Orca (`orca plugin dev load`): {{devLoad}}
 
 ## Бюджет контекста

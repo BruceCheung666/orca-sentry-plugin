@@ -1,0 +1,62 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": [
+      "worker/**",
+      "panel/**",
+      "tools/**",
+      "tests/**",
+      ".claude/hooks/**",
+      // Сборка tools/build.mjs: CSS/JS инлайнятся в HTML, форматировать нечего.
+      "!panel/sidebar.html",
+      "!panel/tab-built.html"
+    ]
+  },
+  // Параметры — как в Platform (code-style.md): width 120, одинарные кавычки, semicolons always.
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 120
+  },
+  "javascript": {
+    "formatter": {
+      "arrowParentheses": "always",
+      "semicolons": "always",
+      "quoteStyle": "single",
+      "trailingCommas": "all"
+    }
+  },
+  "css": {
+    "formatter": {
+      "quoteStyle": "single"
+    }
+  },
+  "json": {
+    "formatter": {
+      "enabled": false
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "style": {
+        // Решение владельца 2026-12-16: тело if/for/while/else — всегда в фигурных скобках.
+        "useBlockStatements": "error",
+        // CSS панели сгруппирован по компонентам, порядок блоков важнее монотонной специфичности.
+        "noDescendingSpecificity": "off"
+      },
+      "complexity": {
+        // !important нужен только в @media (prefers-reduced-motion) — отключить анимации везде.
+        "noImportantStyles": "off"
+      }
+    }
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "off"
+      }
+    }
+  }
+}

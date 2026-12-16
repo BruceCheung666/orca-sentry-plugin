@@ -9,3 +9,4 @@
 | [0001-mvp-shape.md](0001-mvp-shape.md) | Форма MVP: сайдбар + таб через файл-маркер, HTML-UI, токены в `orca.secrets`, self-hosted ≥ 24.x, «триггерить» = действия над issue, уведомления о новых issue |
 | [0002-release-model.md](0002-release-model.md) | Changesets без npm: тикет кладёт `.changeset/<slug>.md`, релиз — `node tools/release.mjs` (бамп `version`, CHANGELOG), тег — по слову владельца |
 | [0003-ui-plain-js.md](0003-ui-plain-js.md) | UI — чистый HTML/JS с `h()`, без React и сборщика; свои DOM-обвязки (мини-jQuery) заводить по прецеденту повторов |
+| [0004-biome.md](0004-biome.md) | Biome — форматтер + линтер (`useBlockStatements`), единственная dev-зависимость; гейт `bun run format && bun run check`, pre-commit хук |
