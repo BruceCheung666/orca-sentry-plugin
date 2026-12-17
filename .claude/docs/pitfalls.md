@@ -104,6 +104,11 @@ Git Control v0.17.1; docs.sentry.io). Новый камень — отдельн
   папки>` — каждый новый воркспейс даёт новый fp при неизменных манифесте и доступе.
   Правки кода внутри той же папки нового одобрения не требуют; координатор перед
   одобрением сверяет список доступа в `orca plugin dev load <dir> --json` (без `--approve`).
+- (2026-12-17) **`orca plugin install <папка>` / UI «Local folder» копирует и хэширует все файлы,
+  кроме корневого `.git/`** — `node_modules/` входит, а симлинк `node_modules/.bin/biome` от
+  `bun install` даёт «unsafe file path or symlink» (то же у `plugin inspect`). Ignore-механизма
+  и списка файлов в манифесте нет. `dev load` пропускает `node_modules/`, `.orca/`, `.git/`.
+  Ставить из папки — только снимок `git archive HEAD | tar -x -C <dir>`; штатно — по Git URL.
 
 ## Sentry API
 
