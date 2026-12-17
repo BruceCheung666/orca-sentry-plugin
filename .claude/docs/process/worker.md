@@ -49,7 +49,7 @@ Linear-разметка — [linear.md](linear.md). Каркас брифа — 
 - Любой прогон — в лог своего воркспейса: `node --test … > .tmp/test.log 2>&1; tail -n 15
   .tmp/test.log`. В чат — только итог. Всё временное (логи, тела писем, фейковый Sentry) —
   в `.tmp/` воркспейса, не в `/tmp` (CLAUDE.md «Всегда»). Временный проект Orca для smoke таба (`orca repo add`)
-  — папка в `.tmp/`; после smoke `orca repo hide --repo id:<id>` и удалить папку ([../verification.md](../verification.md) ярус 3).
+  — папка в `.tmp/`; после smoke `orca project setup-delete --setup <id репо> --force` и удалить папку ([../verification.md](../verification.md) ярус 3).
 - Smoke в живой Orca (`orca plugin dev load`) — по требованию брифа; первый запуск
   печатает fingerprint, одобрение `--approve <fp>` — за владельцем/координатором,
   не угадывать.
