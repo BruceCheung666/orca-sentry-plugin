@@ -3,11 +3,47 @@
   "manifestVersion": 2,
   "execution": "trusted-worker",
   "id": "orca-sentry",
-  "name": "Sentry",
+  "name": "Sentry for Orca",
   "version": "0.1.0",
-  "description": "Sentry issues in Orca: list, stack trace, tags, breadcrumbs and Sentry-style actions (Resolve, Archive, Assign, Bookmark); multiple connections (self-hosted and sentry.io), notifications about new issues. In the right sidebar and a full-screen tab.",
+  "description": "Unofficial plugin, not affiliated with Sentry. Sentry issues in Orca: list, stack trace, tags, breadcrumbs and Sentry-style actions (Resolve, Archive, Assign, Bookmark); multiple connections (self-hosted and sentry.io), notifications about new issues. In the right sidebar and a full-screen tab.",
   "license": "MIT",
   "icon": "assets/icon.png",
+  "cover": {
+    "path": "assets/cover.png",
+    "alt": "Sentry for Orca: an issue with its event graph, tags and stack trace in a full-screen tab, in dark and light themes"
+  },
+  "screenshots": [
+    {
+      "path": "assets/screenshots/sidebar-dark.png",
+      "alt": "The issue list, an issue card and the connections view in Orca's right sidebar, dark theme",
+      "caption": "Issues in the sidebar",
+      "theme": "dark"
+    },
+    {
+      "path": "assets/screenshots/tab-dark.png",
+      "alt": "An issue in the full-screen tab: event graph, tag distribution and stack trace next to the issue list, dark theme",
+      "caption": "Full-screen tab",
+      "theme": "dark"
+    },
+    {
+      "path": "assets/screenshots/sidebar-light.png",
+      "alt": "The issue list, an issue card and the new connection form with the token scope table, light theme",
+      "caption": "Connections and token scopes",
+      "theme": "light"
+    },
+    {
+      "path": "assets/screenshots/tab-light.png",
+      "alt": "An issue in the full-screen tab: event graph, tag distribution and stack trace next to the issue list, light theme",
+      "caption": "Full-screen tab",
+      "theme": "light"
+    },
+    {
+      "path": "assets/screenshots/assign-light.png",
+      "alt": "The Assign menu of an issue listing members and teams, light theme",
+      "caption": "Actions as in Sentry",
+      "theme": "light"
+    }
+  ],
   "engines": {
     "orca": ">=1.4.291"
   },

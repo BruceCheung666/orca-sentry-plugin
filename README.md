@@ -1,39 +1,125 @@
-# Orca Sentry
+# Sentry for Orca
 
-Плагин для [Orca](https://github.com/stablyai/orca): issues Sentry в правом сайдбаре и
-в полноэкранном табе — список, стектрейс, теги, breadcrumbs, действия как в Sentry
-(Resolve, Archive, Assign, Bookmark), несколько подключений (self-hosted и sentry.io),
-уведомления о новых issues.
+**English** · [Русский](README.ru.md)
 
-Статус: в разработке (MVP). Решения по форме — `.claude/docs/decisions/`, правила
-работы агентов — `CLAUDE.md` и `.claude/docs/`.
+Browse and triage [Sentry](https://sentry.io) issues without leaving [Orca](https://github.com/stablyai/orca): an issue
+list in the right sidebar, a full-screen tab for the details, and the usual actions — Resolve, Archive, Assign, Bookmark.
 
-## Разработка
+> **Unofficial — not affiliated with or endorsed by Sentry (Functional Software, Inc.).**
+> “Sentry” is a trademark of its owner and is used here only to say which service this plugin connects to. The plugin
+> uses no Sentry logos or brand assets. It talks to the public Sentry REST API with a token that you create.
 
-Без зависимостей: plain JS (ESM), Node ≥ 22 для тестов, сборщика и `package.json` нет.
+![Sentry for Orca: the issue list, an issue card and the connections view in the sidebar, dark theme](assets/screenshots/sidebar-dark.png)
 
-- `orca-plugin.json` — манифест v2 (`trusted-worker`): панель `sentry`, status bar,
-  команда `openTab`, настройка `notifyNewIssues`.
-- `worker/main.mjs` — воркер: `activate(orca)` / `deactivate()`; хендлеры панели
-  регистрируются через обёртку из `worker/chunk.mjs` (ответ — plain JSON, больше
-  960 KiB — частями через `answer.part`); имена хендлеров — `worker/protocol.mjs`.
-- `panel/index.html`, `app.js`, стили (`styles/`, `views/*.css`, `layouts/tab.css`) — исходники панели;
-  `panel/sidebar.html`, `panel/tab-built.html` — результат `node tools/build.mjs` (CSS/JS и протокол инлайнятся), руками
-  не править; в git их нет (в `.gitignore`), в репозиторий они попадают только в релизном коммите под тегом.
+## Features
 
-## Установка
+- **Issue list** in the right sidebar: Sentry search syntax (`is:unresolved`, `assigned:me`, `release:latest`…), project
+  and environment filters, period, sorting, cursor pagination.
+- **Issue card**: event graph (events and users), tag distribution, stack trace with source context (in-app frames
+  first, jump to the file in the current workspace), tags, breadcrumbs, request, contexts, user and release; walk
+  through the issue's events (oldest / older / newer / latest).
+- **Actions as in Sentry**: Resolve (also “in next release”), Unresolve, Archive (until escalating, for a time, forever),
+  Assign to a member, a team or yourself, Bookmark, Mark as seen. Actions that the token cannot perform are disabled with
+  a hint about the missing permission.
+- **Several connections**: self-hosted Sentry (24.x and newer) and sentry.io (including regional hosts such as
+  `https://de.sentry.io`); switch the active one in a click, test a connection and see which scopes its token has.
+- **Notifications** about new unresolved issues of the active connection (Orca notification plus a “N new” badge in the
+  status bar); polled every 3 minutes, can be turned off in the plugin settings.
+- **Full-screen tab** with a wide two-column layout, opened from the sidebar, the status bar or the command palette
+  (**Sentry: open tab**).
+- Light and dark Orca themes; English and Russian interface (follows the Orca language).
 
-Ставьте плагин **с тега релиза** (`vX.Y.Z`): Orca берёт файлы коммита без сборки, а собранные страницы панели лежат
-только в релизном коммите. `orca plugin install owner/repo` из `main` не сработает — страниц панели там нет. Для
-разработки — `bun install && node tools/build.mjs`, затем `orca plugin dev load .`.
+![The issue card in the full-screen tab: event graph, tags, stack trace, light theme](assets/screenshots/tab-light.png)
+
+_The screenshots show the plugin pages rendered with fictional demo data, not a real Sentry organization._
+
+## Installation
+
+Requires Orca **1.4.291** or newer. Install a released version — the release tag `vX.Y.Z` contains the built panel
+pages that the `main` branch does not have:
 
 ```bash
-node tools/build.mjs                                   # собрать панели
-node --test 'tests/**/*.test.mjs' '.claude/hooks/*.test.mjs'
-orca plugin validate . && orca plugin check .
-orca plugin dev load . --approve <fingerprint>         # загрузить в Orca как dev-плагин
-orca plugin dev request . ping                         # → { ok: true, version }
-orca plugin shot local.orca-sentry --panel sentry --theme light --json
-orca plugin logs local.orca-sentry
-git config core.hooksPath .githooks                    # хук формата коммитов
+orca plugin install mrakofff/orca-sentry-plugin            # newest vX.Y.Z tag; Orca lists the access it asks for
+orca plugin install mrakofff/orca-sentry-plugin@v0.1.0     # a specific release
 ```
+
+Orca shows the capabilities the plugin requests (see [Capabilities](#capabilities)) and asks you to approve them.
+
+To develop or try the sources:
+
+```bash
+bun install && node tools/build.mjs           # builds panel/sidebar.html and panel/tab-built.html
+orca plugin dev load . --approve <fingerprint>  # the first run prints the fingerprint
+```
+
+## Connecting to Sentry
+
+1. In Sentry open **User settings → Personal Tokens** (`/settings/account/api/auth-tokens/` on your host) and create a
+   **Personal Token** (prefix `sntryu_`) with the scopes below. An Organization Token (`sntrys_`) only has the `org:ci` scope and
+   cannot read issues.
+2. In the plugin choose **Connections → New connection**, enter a name, the Sentry URL (`https://sentry.io`, a regional
+   host, or your self-hosted address), the **organization slug** (the `<slug>` in `…/organizations/<slug>/`) and the token.
+3. Press **Test**: the plugin shows the organization, the user and the scopes of the token. The connection badge lists
+   the scopes that are missing.
+
+### Token scopes
+
+Pick these permissions in the token form. Without the required ones issues do not load; the rest enable individual
+actions, and the plugin disables an action whose scope is missing instead of failing on click.
+
+| Form section    | Choose        | Scope         | What it gives the plugin                              |
+| --------------- | ------------- | ------------- | ----------------------------------------------------- |
+| Issue & Event   | Read          | `event:read`  | issue list, events, stack traces, tags, breadcrumbs * |
+| Issue & Event   | Read & Write  | `event:write` | Resolve, Archive, Unresolve, Assign, Bookmark, Mark as seen |
+| Organization    | Read          | `org:read`    | connection check, organization data *                 |
+| Project         | Read          | `project:read`| project filter and names *                            |
+| Member          | Read          | `member:read` | member list for Assign                                |
+| Team            | Read          | `team:read`   | Assign to a team                                      |
+
+\* required. “Assign to me” works with a Personal Token only.
+
+![The new connection form with the token scope table, light theme](assets/screenshots/sidebar-light.png)
+
+The plugin calls organization-scoped endpoints of the Sentry REST API (`/api/0/organizations/<org>/…`) and one without an
+organization-scoped equivalent, `GET /api/0/users/me/` (who the token belongs to; used for “Assign to me”).
+
+## Privacy and security
+
+- **The token lives in the OS keyring** (`secrets:own`). It is never written to the plugin storage, settings, files or
+  logs, and it is never sent to the panel — the worker adds it to requests on its side.
+- **No telemetry, analytics or tracking.** The only network traffic is requests to the Sentry URLs of the connections you
+  added.
+- **Text from Sentry is untrusted**: issue titles, culprits, tags, messages and breadcrumbs are rendered as plain text,
+  never as HTML.
+- The plugin stores only the connection list (name, URL, organization slug, checked scopes) and the ids of issues it
+  has already notified about, in its own Orca storage.
+- Large events are trimmed in the worker (without frame variables) so they fit the panel; the card says when that happened.
+- The plugin has no dependencies at runtime: plain JavaScript, no bundled third-party code except the vendored
+  `@tanstack/query-core` (MIT) inlined into the panel pages.
+
+## Capabilities
+
+The plugin runs as a `trusted-worker` and requests six capabilities. Orca asks you to approve them on install.
+
+| Capability            | Why the plugin needs it                                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `workspace:read`      | Find the focused workspace (its path) to open the tab and to open a stack-trace file from the card in that workspace.    |
+| `workspace:write`     | Create the marker file `Sentry.sentry` in the workspace root — Orca opens a custom editor (the full-screen tab) only for a file. The file is added to the repository's local `.git/info/exclude`, so it never shows up in `git status`. It holds only a connection id and an issue id. |
+| `notifications:show`  | Show an Orca notification about new issues.                                                                              |
+| `storage:own`         | Keep the connection list and the set of already-notified issues. No secrets.                              |
+| `secrets:own`         | Keep the Sentry tokens in the OS keyring.                                                                                |
+| `settings:own`        | The `Notify about new issues` setting (all / off).                                                                       |
+
+## Limitations
+
+- The tab needs a local workspace: it is opened through a marker file, which cannot be written for a workspace on another
+  host (SSH, runtime). The sidebar works everywhere.
+- Notifications are polling, not push: a new issue shows up within about 3 minutes while Orca is running. On a Sentry
+  rate limit (`429`) the plugin pauses until the reset time.
+- Self-hosted Sentry older than 24.x is not supported. A user token is needed: an Organization Token cannot read issues.
+- Sentry's own pages (Discover, Performance, Replays, Releases, alerts) are out of scope; use “Open in Sentry” from the card.
+- Language follows Orca at the time the panel is loaded; change it, then reload the panel.
+
+## License
+
+[MIT](LICENSE) © 2026 Andrei Mrakoff
