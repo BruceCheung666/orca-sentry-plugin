@@ -215,6 +215,7 @@ Git Control v0.17.1; docs.sentry.io). Новый камень — отдельн
 - (2026-12-17, ORC-7) Bulk `PUT …/issues/?id=…` отвечает **только применёнными полями** (`status`, `statusDetails`,
   `assignedTo`-актор…), не списком issues — актуальное состояние issue после действия надо перечитать
   `GET …/issues/{id}/` (ADR 0010). `members/` отдаёт и приглашённых без аккаунта (`user: null`) — назначить их нельзя.
+- (2026-12-17, ORC-22) График issue — `GET organizations/{org}/events-stats/?query=issue.id:{id}&yAxis=count()&yAxis=count_unique(user)&statsPeriod=…&interval=…&project=-1&dataset=errors` (по исходникам Sentry 24.8): два `yAxis` → ответ `{ "count()": { data: [[сек, [{count}]]…] }, "count_unique(user)": {…} }` (при одном — `{ data }` без обёртки); пустая корзина — значение `[]`; неверный `interval` Sentry молча заменяет своим; без `partial=1` текущая незаполненная корзина отрезается (у свежей issue «нет событий» при живом итоге). Без `project` берутся только проекты пользователя, `-1` — все доступные. Уникальных пользователей по корзинам не сложить — итог за период даёт `GET …/events/?field=count()&field=count_unique(user)&per_page=1` (`data[0]`). `dataset=errors` только для `issueCategory: error` (и отсутствующей), для остальных — `issuePlatform`, иначе ряды пустые. `events-timeseries` — новый эндпоинт, на self-hosted 24.x его нет.
 
 ## Процесс (локальные камни)
 

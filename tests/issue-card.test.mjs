@@ -3,8 +3,9 @@ import { after, afterEach, before, test } from 'node:test';
 import activate, { deactivate } from '../worker/main.mjs';
 import { REQUESTS } from '../worker/protocol.mjs';
 import { crumbParts } from '../panel/core/format.js';
+import { MAX_STATS_POINTS, statsInterval } from '../worker/issues.mjs';
 import { MAX_EVENT_BYTES } from '../worker/trim-event.mjs';
-import { eventFixture, issueFixture, startFakeSentry, tagFixture } from './helpers/fake-sentry.mjs';
+import { eventFixture, issueFixture, startFakeSentry, statsFixture, tagFixture } from './helpers/fake-sentry.mjs';
 
 const TOKEN = 'sntryu_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
 const ISSUE = '/api/0/organizations/acme/issues/1001/';
@@ -52,6 +53,27 @@ before(async () => {
       ),
     ),
   }));
+  sentry.route('GET /api/0/organizations/acme/events-stats/', (req) => {
+    const q = req.query.get('query');
+    if (q === 'issue.id:1002') {
+      const n = MAX_STATS_POINTS + 50;
+      return {
+        body: statsFixture(
+          Array.from({ length: n }, (_, i) => i),
+          Array.from({ length: n }, () => 1),
+        ),
+      };
+    }
+    if (q === 'issue.id:1003') {
+      return { status: 403, body: { detail: 'You do not have permission to perform this action.' } };
+    }
+    return { body: statsFixture([0, 5, 'x', 7.5], [0, 2, 1, 3]) };
+  });
+  sentry.route('GET /api/0/organizations/acme/events/', (req) =>
+    req.query.get('query') === 'issue.id:1001'
+      ? { body: { data: [{ 'count()': 12, 'count_unique(user)': 4 }] } }
+      : { status: 500, body: { detail: 'boom' } },
+  );
   sentry.route(`GET ${EVENTS}latest/`, () => ({ body: eventFixture() }));
   sentry.route(`GET ${EVENTS}${BIG_ID}/`, () => ({
     body: eventFixture({ id: BIG_ID, frames: 300, vars: 4096, crumbs: 1000, crumbData: 1200, line: 200 }),
@@ -104,6 +126,7 @@ test('issues.get: только поля контракта, релизы и кл
   const it = await call(REQUESTS.issuesGet, { connectionId: id, id: '1001' });
   assert.deepEqual(Object.keys(it).sort(), [
     'assignedTo',
+    'category',
     'count',
     'culprit',
     'firstRelease',
@@ -123,6 +146,7 @@ test('issues.get: только поля контракта, релизы и кл
     'title',
     'userCount',
   ]);
+  assert.equal(it.category, 'error');
   assert.equal(it.id, '1001');
   assert.equal(it.count, 15);
   assert.deepEqual(it.firstRelease, { version: 'web@1.0.0', shortVersion: '1.0.0' });
@@ -303,4 +327,73 @@ test('issues.tags: обрезка не рвёт суррогатную пару 
   assert.equal(cut, 'a'.repeat(199), 'старший суррогат на границе отброшен');
   assert.equal(whole, `${'b'.repeat(198)}😀`, 'целая пара помещается');
   assert.doesNotMatch(JSON.stringify(r), /\\ud83d"/i, 'в JSON нет оборванного суррогата');
+});
+
+test('statsInterval: интервал по периоду, пустое — 24h, мусор и > 90d отклоняются', () => {
+  const pairs = { '1h': '5m', '24h': '1h', '7d': '6h', '14d': '12h', '30d': '1d', '90d': '1d', '2w': '12h' };
+  for (const [period, interval] of Object.entries(pairs)) {
+    assert.deepEqual(statsInterval(period), { period, interval }, period);
+  }
+  assert.deepEqual(statsInterval(undefined), { period: '24h', interval: '1h' });
+  for (const bad of ['x', '0h', '91d', '9999w', '1h; drop', '../1d']) {
+    assert.throws(() => statsInterval(bad), /Invalid period/, bad);
+  }
+});
+
+test('issues.stats: org-scoped events-stats, оба ряда, итоги из events/, форма ответа', async () => {
+  const { call, id } = await setup();
+  const r = await call(REQUESTS.issuesStats, { connectionId: id, issueId: '1001', statsPeriod: '7d' });
+  const stats = sentry.requests.find((x) => x.path === '/api/0/organizations/acme/events-stats/');
+  assert.equal(stats.query.get('query'), 'issue.id:1001');
+  assert.equal(stats.query.get('statsPeriod'), '7d');
+  assert.equal(stats.query.get('interval'), '6h');
+  assert.equal(stats.query.get('project'), '-1');
+  assert.equal(stats.query.get('dataset'), 'errors');
+  assert.equal(stats.query.get('partial'), '1');
+  assert.deepEqual(stats.query.getAll('yAxis'), ['count()', 'count_unique(user)']);
+  assert.deepEqual(Object.keys(r).sort(), ['events', 'interval', 'period', 'totals', 'users']);
+  assert.equal(r.period, '7d');
+  assert.equal(r.interval, '6h');
+  assert.deepEqual(
+    r.events.map((p) => p[1]),
+    [0, 5, 0, 7.5],
+    'нечисловое — 0',
+  );
+  assert.deepEqual(
+    r.users.map((p) => p[1]),
+    [0, 2, 1, 3],
+  );
+  assert.deepEqual(r.totals, { events: 12, users: 4 });
+});
+
+test('issues.stats: ≤ 200 точек (хвост ряда), без итогов — сумма точек и users: null', async () => {
+  const { call, id } = await setup();
+  const r = await call(REQUESTS.issuesStats, { connectionId: id, issueId: '1002' });
+  assert.equal(r.period, '24h');
+  assert.equal(r.events.length, MAX_STATS_POINTS);
+  assert.equal(r.users.length, MAX_STATS_POINTS);
+  assert.equal(r.events.at(-1)[1], MAX_STATS_POINTS + 49, 'остаётся свежий конец ряда');
+  assert.equal(r.totals.users, null, 'events/ ответил 500 — итог пользователей неизвестен');
+  assert.equal(
+    r.totals.events,
+    r.events.reduce((n, p) => n + p[1], 0),
+  );
+});
+
+test('issues.stats: короткий id идёт как issue:<id>; ошибки Sentry → коды, id и период валидируются до запроса', async () => {
+  const { call, id } = await setup();
+  await call(REQUESTS.issuesStats, { connectionId: id, issueId: 'WEB-1A' });
+  const last = sentry.requests.findLast((x) => x.path === '/api/0/organizations/acme/events-stats/');
+  assert.equal(last.query.get('query'), 'issue:WEB-1A');
+  await assert.rejects(call(REQUESTS.issuesStats, { connectionId: id, issueId: '1003' }), {
+    errorCode: 'sentry_forbidden',
+  });
+  const before = sentry.requests.length;
+  await assert.rejects(call(REQUESTS.issuesStats, { connectionId: id, issueId: '../x' }), /Invalid issue id/);
+  await assert.rejects(call(REQUESTS.issuesStats, { connectionId: id }), /Invalid issue id/);
+  await assert.rejects(
+    call(REQUESTS.issuesStats, { connectionId: id, issueId: '1001', statsPeriod: '1y' }),
+    /Invalid period/,
+  );
+  assert.equal(sentry.requests.length, before, 'в Sentry ничего не ушло');
 });

@@ -65,6 +65,7 @@ export function issueFixture(n, overrides = {}) {
     priority: 'high',
     project: { id: '7', name: 'Web', slug: 'web', platform: 'javascript' },
     type: 'error',
+    issueCategory: 'error',
     metadata: { type: 'TypeError', value: `boom ${n}`, filename: 'app.js' },
     numComments: 0,
     assignedTo: { type: 'user', id: '42', name: 'Jane', email: 'jane@example.com' },
@@ -264,7 +265,19 @@ export function tagFixture(key, values, { name = key, totalValues } = {}) {
   };
 }
 
-/** Участник org как в `GET organizations/{org}/members/`: `user.id` — то, что нужно для assignedTo. */
+/**
+ * Ответ `GET organizations/{org}/events-stats/` с двумя yAxis: ключ — выражение оси, точка — [секунды, [{ count }]].
+ * Пустая корзина — значение [] (как отдаёт Sentry). events/users: массивы чисел, идут подряд с шагом stepSec от start.
+ */
+export function statsFixture(events, users, { start = 1_765_000_000, stepSec = 3600 } = {}) {
+  const axis = (values) => ({
+    data: values.map((count, i) => [start + i * stepSec, count === 0 ? [] : [{ count }]]),
+    start,
+    end: start + values.length * stepSec,
+  });
+  return { 'count()': axis(events), 'count_unique(user)': axis(users) };
+}
+
 export function memberFixture(n, overrides = {}) {
   const id = String(40 + n);
   return {

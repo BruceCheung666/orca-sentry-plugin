@@ -369,6 +369,7 @@ function issuesToolbar() {
       apply();
     }
   });
+  // Системная стрелка select съедает правый отступ (правый отступ больше левого) — своя стрелка поверх, appearance: none.
   const select = (key, options, label) => {
     const el = h(
       'select',
@@ -384,7 +385,7 @@ function issuesToolbar() {
       },
       options.map(([v, l]) => h('option', { value: v, selected: v === f[key] }, l)),
     );
-    return el;
+    return h('span', { class: 'filter-wrap' }, el, icon('chevron', 12));
   };
   return h(
     'div',

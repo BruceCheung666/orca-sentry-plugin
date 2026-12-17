@@ -39,6 +39,7 @@ export const MODULES = [
   'views/event-head.js',
   'views/issues.js',
   'views/tag-dist.js',
+  'views/issue-graph.js',
   'views/issue.js',
   'views/actions.js',
   'shell.js',
@@ -68,6 +69,7 @@ export const STYLES = [
   ['views', 'views/crumbs.css'],
   ['views', 'views/event-head.css'],
   ['views', 'views/tag-dist.css'],
+  ['views', 'views/issue-graph.css'],
   ['layout', 'layouts/tab.css'],
 ];
 

@@ -1,4 +1,4 @@
-// Список issues, карточка (issues.get, issues.event, issues.tags) и справочники фильтров; подключение — через resolveConnection.
+// Список issues, карточка (issues.get, issues.event, issues.tags, issues.stats) и справочники фильтров; подключение — через resolveConnection.
 import { SentryError } from './errors.mjs';
 import { REQUESTS } from './protocol.mjs';
 import { orgPath, request } from './sentry-api.mjs';
@@ -17,6 +17,18 @@ const MAX_ISSUE_TAGS = 100;
 export const MAX_TAG_DIST_TAGS = 20;
 export const MAX_TAG_DIST_VALUES = 10;
 export const MAX_TAG_DIST_STRING = 200;
+// Урезание issues.stats: ряд ≤ 200 точек; период — в пределах хранения Sentry (90 дней).
+export const MAX_STATS_POINTS = 200;
+const MAX_STATS_SECONDS = 90 * 86400;
+const PERIOD_UNIT = { m: 60, h: 3600, d: 86400, w: 604800 };
+// Ступени интервала по длине периода: [до, интервал Sentry]; 1h → 5m, 24h → 1h, 7d → 6h, 14d → 12h, 30d/90d → 1d.
+const STATS_INTERVALS = [
+  [2 * 3600, '5m'],
+  [48 * 3600, '1h'],
+  [7 * 86400, '6h'],
+  [14 * 86400, '12h'],
+  [Infinity, '1d'],
+];
 // id и eventId идут в путь запроса — только безопасный алфавит (числовой id/shortId, hex-id события).
 // Сплошные точки ('.', '..') new URL схлопнул бы как сегмент пути — запрещены.
 const ISSUE_ID = /^(?!\.+$)[\w.-]{1,64}$/;
@@ -75,6 +87,7 @@ export function toIssueDetails(it, conn) {
   const { level: _level, stats: _stats, ...base } = toIssue(it, conn);
   return {
     ...base,
+    category: strOrNull(it?.issueCategory || it?.category),
     firstRelease: toRelease(it?.firstRelease),
     lastRelease: toRelease(it?.lastRelease),
     tags: (Array.isArray(it?.tags) ? it.tags.slice(0, MAX_ISSUE_TAGS) : []).map((t) => ({
@@ -124,6 +137,30 @@ export function toTagDistribution(data) {
   tags.sort((a, b) => tagRank(a.key) - tagRank(b.key) || b.totalValues - a.totalValues);
   return { tags: tags.slice(0, MAX_TAG_DIST_TAGS) };
 }
+
+// Платформенные issue (performance, cron, feedback…) живут в issue-platform; всё остальное (и без категории) — errors.
+const ERROR_CATEGORIES = new Set(['error', '']);
+
+/** Период `<n><m|h|d|w>` → { period, interval } для events-stats; пустое значение — 24h. */
+export function statsInterval(value) {
+  const period = value == null || value === '' ? DEFAULT_PERIOD : str(value);
+  const m = /^(\d{1,4})([mhdw])$/.exec(period);
+  const seconds = m ? Number(m[1]) * PERIOD_UNIT[m[2]] : 0;
+  if (seconds <= 0 || seconds > MAX_STATS_SECONDS) {
+    throw new SentryError(`Invalid period: ${period.slice(0, 40)}`);
+  }
+  return { period, interval: STATS_INTERVALS.find(([upTo]) => seconds <= upTo)[1] };
+}
+
+// Точка events-stats: [секунды, [{ count }]]; нечисловое и неполное отбрасываем, ряд режем с конца (свежее важнее).
+function toSeries(series) {
+  const points = (Array.isArray(series?.data) ? series.data : [])
+    .filter((p) => Array.isArray(p) && Number.isFinite(Number(p[0])))
+    .map((p) => [Number(p[0]), Math.max(0, Number(p[1]?.[0]?.count) || 0)]);
+  return points.slice(-MAX_STATS_POINTS);
+}
+
+const finiteOrNull = (v) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : null);
 
 function issueId(id) {
   const s = str(id);
@@ -232,10 +269,44 @@ export function createIssues(connections, { now = Date.now } = {}) {
     return toTagDistribution(res.data);
   }
 
-  return { issues, projects, environments, issue, event, tags };
+  // Два yAxis в одном events-stats → ответ `{ 'count()': {data}, 'count_unique(user)': {data} }`. Уникальные
+  // пользователи по корзинам не складываются, поэтому итоги — вторым запросом events/ (его сбой не роняет график).
+  async function stats(input = {}) {
+    const id = issueId(input.issueId);
+    const { period, interval } = statsInterval(input.statsPeriod);
+    const dataset = ERROR_CATEGORIES.has(str(input.issueCategory)) ? 'errors' : 'issuePlatform';
+    const conn = await connections.resolveConnection(input);
+    // Числовой id — issue.id, иначе короткий id (PROJ-1A); алфавит id проверен issueId().
+    const query = /^\d+$/.test(id) ? `issue.id:${id}` : `issue:${id}`;
+    const common = { query, statsPeriod: period, project: -1, dataset };
+    const [res, totals] = await Promise.all([
+      request(conn, orgPath(conn.org, 'events-stats/'), {
+        // partial: без него Sentry отрезает текущую незаполненную корзину — у свежей issue столбиков нет.
+        query: { ...common, interval, partial: 1, yAxis: ['count()', 'count_unique(user)'] },
+      }),
+      request(conn, orgPath(conn.org, 'events/'), {
+        query: { ...common, field: ['count()', 'count_unique(user)'], per_page: 1 },
+      }).catch(() => null),
+    ]);
+    const events = toSeries(res.data?.['count()']);
+    const users = toSeries(res.data?.['count_unique(user)']);
+    const row = Array.isArray(totals?.data?.data) ? totals.data.data[0] : null;
+    return {
+      period,
+      interval,
+      events,
+      users,
+      totals: {
+        events: finiteOrNull(row?.['count()']) ?? events.reduce((n, p) => n + p[1], 0),
+        users: finiteOrNull(row?.['count_unique(user)']),
+      },
+    };
+  }
+
+  return { issues, projects, environments, issue, event, tags, stats };
 }
 
-/** Регистрирует issues.list/get/event, projects.list, environments.list поверх API подключений (registerConnections). */
+/** Регистрирует issues.list/get/event/tags/stats, projects.list, environments.list поверх API подключений (registerConnections). */
 export function registerIssues(_orca, handle, connections, options) {
   const s = createIssues(connections, options);
   handle(REQUESTS.issuesList, (input) => s.issues(input ?? {}));
@@ -244,5 +315,6 @@ export function registerIssues(_orca, handle, connections, options) {
   handle(REQUESTS.issuesGet, (input) => s.issue(input ?? {}));
   handle(REQUESTS.issuesEvent, (input) => s.event(input ?? {}));
   handle(REQUESTS.issuesTags, (input) => s.tags(input ?? {}));
+  handle(REQUESTS.issuesStats, (input) => s.stats(input ?? {}));
   return s;
 }
