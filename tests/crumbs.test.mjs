@@ -47,8 +47,35 @@ test('crumbParts: console-crumb [object Object] показывает сжаты�
 test('crumbParts: без message summary — сжатый data; без data и JSON строка как есть', () => {
   assert.equal(crumbParts({ data: { k: 'v' } }).summary, '{"k":"v"}');
   const plain = crumbParts({ message: 'hello' });
-  assert.deepEqual(plain, { summary: 'hello', messageJson: null, data: null, dataCut: false });
-  assert.deepEqual(crumbParts({}), { summary: '', messageJson: null, data: null, dataCut: false });
+  assert.deepEqual(plain, { summary: 'hello', source: 'message', messageJson: null, data: null, dataCut: false });
+  assert.deepEqual(crumbParts({}), { summary: '', source: 'message', messageJson: null, data: null, dataCut: false });
+});
+
+test('crumbParts: summary из data (нет message) — source data, data остаётся для блока без подписи', () => {
+  const data = { url: '/api/x', status: 429 };
+  const p = crumbParts({ data });
+  assert.equal(p.source, 'data');
+  assert.equal(p.summary, JSON.stringify(data));
+  assert.deepEqual(p.data, data);
+  assert.equal(p.messageJson, null);
+});
+
+test('crumbParts: console-crumb — source arguments; обычный message + data — source message с data', () => {
+  assert.equal(crumbParts({ message: '[object Object]', data: { arguments: [1] } }).source, 'arguments');
+  const data = { status: 500 };
+  const p = crumbParts({ message: 'request failed', data });
+  assert.equal(p.source, 'message');
+  assert.equal(p.summary, 'request failed');
+  assert.deepEqual(p.data, data);
+});
+
+test('crumbParts: data равен распарсенному message — data не отдаётся, JSON показывается один раз', () => {
+  const p = crumbParts({ message: '{"code":1,"a":[2]}', data: { code: 1, a: [2] } });
+  assert.deepEqual(p.messageJson, { code: 1, a: [2] });
+  assert.equal(p.data, null);
+  assert.equal(p.source, 'message');
+  const other = crumbParts({ message: '{"code":1}', data: { code: 2 } });
+  assert.deepEqual(other.data, { code: 2 });
 });
 
 test('crumbParts: data { truncated: true } — подпись об обрезке, не JSON; пустой data игнорируется', () => {

@@ -65,8 +65,8 @@ export function parseJsonContainer(text) {
 const OBJECT_PLACEHOLDER = '[object Object]';
 
 /**
- * Что показать в строке breadcrumb: summary — свёрнутый текст, messageJson — разобранный JSON из message,
- * data — данные для блока «Данные», dataCut — воркер заменил data на { truncated: true }.
+ * Что показать в строке breadcrumb: summary — свёрнутый текст, source — откуда он взят (message | arguments | data),
+ * messageJson — разобранный JSON из message, data — блок «Данные» (null, если равен messageJson), dataCut — data обрезан.
  */
 export function crumbParts(b) {
   const data = b?.data !== null && typeof b?.data === 'object' ? b.data : null;
@@ -76,13 +76,18 @@ export function crumbParts(b) {
   const message = typeof b?.message === 'string' ? b.message : '';
   const args = dataVal?.arguments;
   let summary = message;
+  let source = 'message';
   if (message === OBJECT_PLACEHOLDER && args !== undefined) {
     summary = JSON.stringify(args);
+    source = 'arguments';
   } else if (!message && dataVal) {
     summary = JSON.stringify(dataVal);
+    source = 'data';
   }
   const parsed = parseJsonContainer(message);
   // `{}`/`[]` раскрывать нечего — кнопка без пользы.
   const messageJson = parsed !== null && Object.keys(parsed).length > 0 ? parsed : null;
-  return { summary, messageJson, data: dataVal, dataCut };
+  // Один и тот же JSON в message и data показываем один раз — в message.
+  const dataDup = dataVal !== null && messageJson !== null && JSON.stringify(dataVal) === JSON.stringify(messageJson);
+  return { summary, source, messageJson, data: dataDup ? null : dataVal, dataCut };
 }

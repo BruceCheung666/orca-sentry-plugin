@@ -1372,6 +1372,10 @@ label.check {
     -webkit-line-clamp: unset;
     line-clamp: unset;
   }
+  /* 16px = шеврон 12 (crumbs.js) + gap 4 у .crumb-toggle: текст строк без кнопки на одной вертикали. */
+  &.crumb-plain {
+    padding-left: 16px;
+  }
 }
 .c-sum {
   display: -webkit-box;
@@ -2439,8 +2443,8 @@ function parseJsonContainer(text) {
 const OBJECT_PLACEHOLDER = '[object Object]';
 
 /**
- * Что показать в строке breadcrumb: summary — свёрнутый текст, messageJson — разобранный JSON из message,
- * data — данные для блока «Данные», dataCut — воркер заменил data на { truncated: true }.
+ * Что показать в строке breadcrumb: summary — свёрнутый текст, source — откуда он взят (message | arguments | data),
+ * messageJson — разобранный JSON из message, data — блок «Данные» (null, если равен messageJson), dataCut — data обрезан.
  */
 function crumbParts(b) {
   const data = b?.data !== null && typeof b?.data === 'object' ? b.data : null;
@@ -2450,15 +2454,20 @@ function crumbParts(b) {
   const message = typeof b?.message === 'string' ? b.message : '';
   const args = dataVal?.arguments;
   let summary = message;
+  let source = 'message';
   if (message === OBJECT_PLACEHOLDER && args !== undefined) {
     summary = JSON.stringify(args);
+    source = 'arguments';
   } else if (!message && dataVal) {
     summary = JSON.stringify(dataVal);
+    source = 'data';
   }
   const parsed = parseJsonContainer(message);
   // `{}`/`[]` раскрывать нечего — кнопка без пользы.
   const messageJson = parsed !== null && Object.keys(parsed).length > 0 ? parsed : null;
-  return { summary, messageJson, data: dataVal, dataCut };
+  // Один и тот же JSON в message и data показываем один раз — в message.
+  const dataDup = dataVal !== null && messageJson !== null && JSON.stringify(dataVal) === JSON.stringify(messageJson);
+  return { summary, source, messageJson, data: dataDup ? null : dataVal, dataCut };
 }
 
 // Карта scopes (ORC-10) — синхронно с SCOPES в worker/connections.mjs; section/level — как в форме токена Sentry.
@@ -2931,7 +2940,7 @@ function crumbMessage(b) {
   const summary = h('span', { class: 'c-sum' }, p.summary);
   const cut = p.dataCut && h('span', { class: 'dim crumb-cut' }, t('card.crumbDataCut'));
   if (p.messageJson === null && p.data === null) {
-    return h('td', { class: 'c-msg' }, summary, cut);
+    return h('td', { class: 'c-msg crumb-plain' }, summary, cut);
   }
   let details = null;
   const toggle = h(
@@ -2941,18 +2950,20 @@ function crumbMessage(b) {
     summary,
   );
   const td = h('td', { class: 'c-msg' }, toggle, cut);
+  // Полный текст — только если summary это сам message без JSON; иначе его уже показывает pre ниже.
+  const unclamp = p.source === 'message' && p.messageJson === null;
   toggle.addEventListener('click', () => {
     const open = toggle.getAttribute('aria-expanded') !== 'true';
     toggle.setAttribute('aria-expanded', String(open));
     toggle.title = t(open ? 'card.crumbCollapse' : 'card.crumbExpand');
-    // JSON уже в pre — сырую строку в .c-sum не разворачиваем, чтобы он не дублировался.
-    td.classList.toggle('open', open && p.messageJson === null);
+    td.classList.toggle('open', open && unclamp);
     if (!details) {
       details = h(
         'div',
         { class: 'crumb-details' },
         p.messageJson !== null && pretty(null, p.messageJson),
-        p.data !== null && pretty(t('card.crumbData'), p.data),
+        // Подпись «Данные» — только когда data отдельный от summary; summary из data/arguments — без подписи.
+        p.data !== null && pretty(p.source === 'message' ? t('card.crumbData') : null, p.data),
       );
       td.append(details);
     }

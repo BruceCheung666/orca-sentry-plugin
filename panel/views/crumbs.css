@@ -40,6 +40,10 @@
     -webkit-line-clamp: unset;
     line-clamp: unset;
   }
+  /* 16px = шеврон 12 (crumbs.js) + gap 4 у .crumb-toggle: текст строк без кнопки на одной вертикали. */
+  &.crumb-plain {
+    padding-left: 16px;
+  }
 }
 .c-sum {
   display: -webkit-box;

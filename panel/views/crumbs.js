@@ -28,7 +28,7 @@ function crumbMessage(b) {
   const summary = h('span', { class: 'c-sum' }, p.summary);
   const cut = p.dataCut && h('span', { class: 'dim crumb-cut' }, t('card.crumbDataCut'));
   if (p.messageJson === null && p.data === null) {
-    return h('td', { class: 'c-msg' }, summary, cut);
+    return h('td', { class: 'c-msg crumb-plain' }, summary, cut);
   }
   let details = null;
   const toggle = h(
@@ -38,18 +38,20 @@ function crumbMessage(b) {
     summary,
   );
   const td = h('td', { class: 'c-msg' }, toggle, cut);
+  // Полный текст — только если summary это сам message без JSON; иначе его уже показывает pre ниже.
+  const unclamp = p.source === 'message' && p.messageJson === null;
   toggle.addEventListener('click', () => {
     const open = toggle.getAttribute('aria-expanded') !== 'true';
     toggle.setAttribute('aria-expanded', String(open));
     toggle.title = t(open ? 'card.crumbCollapse' : 'card.crumbExpand');
-    // JSON уже в pre — сырую строку в .c-sum не разворачиваем, чтобы он не дублировался.
-    td.classList.toggle('open', open && p.messageJson === null);
+    td.classList.toggle('open', open && unclamp);
     if (!details) {
       details = h(
         'div',
         { class: 'crumb-details' },
         p.messageJson !== null && pretty(null, p.messageJson),
-        p.data !== null && pretty(t('card.crumbData'), p.data),
+        // Подпись «Данные» — только когда data отдельный от summary; summary из data/arguments — без подписи.
+        p.data !== null && pretty(p.source === 'message' ? t('card.crumbData') : null, p.data),
       );
       td.append(details);
     }
