@@ -6,12 +6,14 @@ import {
   MODULES,
   PAGES,
   STYLES,
+  banner,
   build,
   bundleModules,
   bundleStyles,
   inlinePage,
   listCss,
   prepareAssets,
+  staleOutputs,
 } from '../tools/build.mjs';
 import { REQUESTS } from '../worker/protocol.mjs';
 
@@ -32,6 +34,37 @@ test('build: закоммиченные страницы совпадают со
     );
   }
   assert.deepEqual(build(), pages, 'сборка детерминирована');
+});
+
+test('build --check: устаревший или отсутствующий собранный файл — в списке, свежий — нет', () => {
+  const pages = { 'a.html': 'A', 'b.html': 'B', 'c.html': 'C' };
+  const disk = { 'a.html': 'A', 'b.html': 'old' };
+  const readOut = (out) => {
+    if (!Object.hasOwn(disk, out)) {
+      throw new Error('ENOENT');
+    }
+    return disk[out];
+  };
+  assert.deepEqual(staleOutputs(pages, readOut), ['panel/b.html', 'panel/c.html']);
+  assert.deepEqual(staleOutputs(), [], 'закоммиченная сборка свежая');
+});
+
+test('build: каждый исходник — блок под своим баннером, в порядке STYLES, затем i18n.js и MODULES', () => {
+  for (const [out, html] of Object.entries(build())) {
+    const order = [...html.matchAll(/^\/\* ==== panel\/(\S+) ==== \*\/$/gm)].map((m) => m[1]);
+    assert.deepEqual(order, [...STYLES.map(([, f]) => f), 'i18n.js', ...MODULES], `${out}: баннеры`);
+  }
+  assert.equal(banner('views/issues.js'), '/* ==== panel/views/issues.js ==== */');
+});
+
+test('build: исходное форматирование модуля сохранено — тело модуля в сборке совпадает с файлом без import/export', () => {
+  const html = build()['sidebar.html'];
+  const source = readFileSync(new URL('../panel/views/issues.js', import.meta.url), 'utf8');
+  const body = source
+    .replace(/^import\b[^;]*?\bfrom\s+'[^']+';[ \t]*\r?\n/gm, '')
+    .replace(/^export (?=(?:async function|function|const|let|class)\b)/gm, '')
+    .trim();
+  assert.ok(html.includes(`${banner('views/issues.js')}\n${body}\n`), 'views/issues.js — как в исходнике');
 });
 
 test('build: страница самодостаточна — без внешних app.css/app.js, протокол подставлен', () => {
@@ -66,8 +99,11 @@ test('build: i18n.js и оба каталога переводов заинла�
     assert.doesNotMatch(html, /src="i18n\.js"/, `${out}: внешнего i18n.js нет`);
     assert.match(html, /function pickLocale\(/, `${out}: i18n.js внутри`);
     assert.doesNotMatch(html, /^export /m, `${out}: export срезан`);
-    assert.ok(html.includes(`"connections":{"title":${JSON.stringify(catalogs.connections.title)}`), `${out}: ru`);
-    assert.match(html, /"connections":\{"title":"Connections"/, `${out}: en`);
+    assert.ok(
+      html.includes(`"connections": {\n      "title": ${JSON.stringify(catalogs.connections.title)}`),
+      `${out}: ru`,
+    );
+    assert.ok(html.includes('"connections": {\n      "title": "Connections"'), `${out}: en`);
     assert.ok(html.indexOf('function pickLocale(') < html.indexOf('const REQ ='), `${out}: i18n.js раньше app.js`);
   }
 });
@@ -103,7 +139,10 @@ test('build: import/export срезаны, код модулей — одним 
     { file: 'core/b.js', source: 'export function b() {}\nexport async function c() {}\n' },
   ];
   const code = bundleModules(modules);
-  assert.equal(code, 'const a = () => b();\n\nfunction b() {}\nasync function c() {}\n');
+  assert.equal(
+    code,
+    '/* ==== panel/core/a.js ==== */\nconst a = () => b();\n\n/* ==== panel/core/b.js ==== */\nfunction b() {}\nasync function c() {}\n',
+  );
   assert.throws(
     () => bundleModules([...modules, { file: 'views/x.js', source: 'const a = 1;\n' }]),
     /a уже объявлен в core\/a\.js/,
@@ -203,7 +242,7 @@ test('build: .css вне STYLES и запись STYLES без файла — о�
       sources,
       ['theme', 'views'],
     ),
-    '@layer theme, views;\n\n@layer theme {\na {}\n}\n\n@layer views {\nb {}\n}\n',
+    '@layer theme, views;\n\n/* ==== panel/styles/a.css ==== */\n@layer theme {\na {}\n}\n\n/* ==== panel/views/b.css ==== */\n@layer views {\nb {}\n}\n',
   );
   const one = [['theme', 'styles/a.css']];
   assert.throws(() => bundleStyles(one, sources, ['theme']), /views\/b\.css: \.css без записи в STYLES/);

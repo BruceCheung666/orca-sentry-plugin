@@ -66,6 +66,11 @@ Git Control v0.17.1; docs.sentry.io). Новый камень — отдельн
 - **Web-клиент Orca (телефон) грузит фрейм одним sandboxed-документом** без доступа к
   соседним файлам — стили (`STYLES`) и модули (`MODULES`) инлайнятся в HTML build'ом
   (`tools/build.mjs`); экранировать `</style` и `</script` внутри.
+- (2026-12-17, ORC-21, Orca 1.4.312) Точнее: desktop по умолчанию — isolated frame `orca-plugin-frame://`, отдаёт
+  всю папку плагина (`<script src>`/`import`/`<link>` работают); телефон (RPC `plugins.readPanelEntry`), browser
+  fallback и desktop с `ORCA_PLUGIN_ISOLATED_FRAMES=0` (настройка `experimentalPluginIsolatedFrames`) — только текст
+  entry в `srcdoc` с CSP `default-src 'none'; script-src 'unsafe-inline'`. Смотреть desktop-фрейм — не доказательство
+  для телефона; путь телефона на desktop воспроизводит `ORCA_PLUGIN_ISOLATED_FRAMES=0` (ADR 0011, дополнение ORC-21).
 - Тема приходит CSS-переменными `--orca-background`, `--orca-foreground`,
   `--orca-destructive` (не классом); светлую тему определять по яркости фона и
   следить за `MutationObserver` на `<html>` (style/data-theme). Всё остальное —

@@ -15,9 +15,8 @@
 ## Ярус 2 — полный гейт (перед сдачей и при приёмке)
 
 ```bash
-bun run format          # Biome: формат + автофиксы линта (biome.jsonc); правит файлы
-bun run check           # = build → biome check → тесты → orca plugin validate → orca plugin check
-git diff --exit-code panel/sidebar.html panel/tab-built.html   # сборка свежая
+bun run format          # build + Biome: формат + автофиксы линта (biome.jsonc); правит файлы
+bun run check           # = build --check (сборка свежая) → biome check → тесты → orca plugin validate → orca plugin check
 orca plugin inspect .   # глазами: capabilities не выросли без решения в тикете
 ```
 

@@ -1,8 +1,8 @@
 // Собирает самодостаточные страницы панели: panel/sidebar.html из index.html + стили (STYLES) + i18n.js + модули.
-// Web-клиент Orca (телефон) грузит фрейм одним sandboxed-документом без доступа к соседним файлам,
-// поэтому CSS (один <style> со слоями @layer), JS (все модули в одном <script type="module">) и каталоги переводов
-// (locales/*.json) инлайнятся.
-// Запуск после правки исходников панели: node tools/build.mjs (ADR 0011)
+// Не-desktop клиенты Orca (телефон, browser fallback) получают только текст entry в документе с CSP без 'self'
+// (ADR 0011, дополнение ORC-21), поэтому CSS (один <style> со слоями @layer), JS (все модули в одном
+// <script type="module">) и каталоги переводов (locales/*.json) инлайнятся; каждый файл — блок с баннером.
+// Запуск после правки исходников панели: node tools/build.mjs; проверка свежести без записи: --check (гейт).
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -85,9 +85,13 @@ const IMPORT = /^import\b[^;]*?\bfrom\s+'([^']+)';[ \t]*\r?\n/gm;
 const EXPORT = /^export (?=(?:async function|function|const|let|class)\b)/gm;
 const TOP_DECL = /^(?:async function|function|const|let|class)\s+([A-Za-z_$][\w$]*)/gm;
 
+/** Заголовок блока исходника в собранной странице: по нему видно, откуда кусок и где его править. */
+export const banner = (file) => `/* ==== panel/${file} ==== */`;
+
 /**
- * Модули панели → один код: `import` срезаются (все модули в общей области видимости, имена не должны
- * повторяться), `export` — тоже. Ошибка: импорт модуля вне списка, дубль имени верхнего уровня.
+ * Модули панели → один код: каждый модуль — блок под баннером, исходное форматирование сохранено; `import`
+ * срезаются (все модули в общей области видимости, имена не должны повторяться), `export` — тоже. Ошибка: импорт
+ * модуля вне списка, дубль имени верхнего уровня.
  * @param {{ file: string, source: string }[]} modules в порядке склейки
  */
 export function bundleModules(modules) {
@@ -107,7 +111,7 @@ export function bundleModules(modules) {
       }
       declared.set(name, file);
     }
-    return code.trim();
+    return `${banner(file)}\n${code.trim()}`;
   });
   return `${parts.join('\n\n')}\n`;
 }
@@ -144,7 +148,7 @@ export function bundleStyles(styles, sources, layers = LAYERS) {
   if (orphan.length) {
     throw new Error(`${orphan.join(', ')}: .css без записи в STYLES (tools/build.mjs)`);
   }
-  const blocks = styles.map(([layer, file]) => `@layer ${layer} {\n${sources[file].trim()}\n}`);
+  const blocks = styles.map(([layer, file]) => `${banner(file)}\n@layer ${layer} {\n${sources[file].trim()}\n}`);
   return `@layer ${layers.join(', ')};\n\n${blocks.join('\n\n')}\n`;
 }
 
@@ -162,9 +166,9 @@ export function prepareAssets(css, js, requests = REQUESTS, i18n) {
       throw new Error('i18n.js: нет плейсхолдера /*@catalogs*/ … /*@end*/');
     }
     const head = i18n.js
-      .replace(CATALOGS, () => `/*@catalogs*/ ${JSON.stringify(i18n.catalogs)} /*@end*/`)
+      .replace(CATALOGS, () => `/*@catalogs*/ ${JSON.stringify(i18n.catalogs, null, 2)} /*@end*/`)
       .replace(EXPORT, '');
-    code = `${head}\n${code}`;
+    code = `${banner('i18n.js')}\n${head.trim()}\n\n${code}`;
   }
   return {
     css: css.replace(/<\/style/gi, '<\\/style'),
@@ -201,9 +205,32 @@ export function build() {
   );
 }
 
+/** Собранные файлы, которые на диске отличаются от свежей сборки (или отсутствуют). */
+export function staleOutputs(pages = build(), readOut = (out) => readFileSync(path.join(panel, out), 'utf8')) {
+  return Object.entries(pages)
+    .filter(([out, html]) => {
+      try {
+        return readOut(out) !== html;
+      } catch {
+        return true;
+      }
+    })
+    .map(([out]) => `panel/${out}`);
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  for (const [out, html] of Object.entries(build())) {
-    writeFileSync(path.join(panel, out), html);
-    console.log(`panel/${out}: ${(Buffer.byteLength(html) / 1024).toFixed(0)} KB`);
+  const pages = build();
+  if (process.argv.includes('--check')) {
+    const stale = staleOutputs(pages);
+    if (stale.length) {
+      console.error(`${stale.join(', ')}: сборка устарела — node tools/build.mjs`);
+      process.exit(1);
+    }
+    console.log('panel: сборка свежая');
+  } else {
+    for (const [out, html] of Object.entries(pages)) {
+      writeFileSync(path.join(panel, out), html);
+      console.log(`panel/${out}: ${(Buffer.byteLength(html) / 1024).toFixed(0)} KB`);
+    }
   }
 }

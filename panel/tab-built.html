@@ -8,6 +8,7 @@
     <style>
 @layer theme, tokens, base, overlays, views, layout;
 
+/* ==== panel/styles/theme.css ==== */
 @layer theme {
 /* Слой темы: единственное место с цветом. Тема Orca приходит переменными --orca-*; остальное — color-mix от --bg/--fg.
    Поверхности --bg → --raised → --card → --card-hi; текст --t1 · --t2 · --t3. Светлая палитра — html.light
@@ -53,6 +54,7 @@ html.light {
 }
 }
 
+/* ==== panel/styles/tokens.css ==== */
 @layer tokens {
 /* Токены, не зависящие от темы: радиусы, лестница z-index, easing, шрифты. */
 :root {
@@ -70,6 +72,7 @@ html.light {
 }
 }
 
+/* ==== panel/styles/base.css ==== */
 @layer base {
 /* Сброс, типографика, шапка, анимации. */
 
@@ -177,6 +180,7 @@ main {
 }
 }
 
+/* ==== panel/styles/overlays.css ==== */
 @layer overlays {
 /* Накладки: тосты, диалоги с формами, меню. Цвета и размеры — из theme.css/tokens.css. */
 
@@ -466,6 +470,7 @@ label.check {
 }
 }
 
+/* ==== panel/styles/components.css ==== */
 @layer views {
 /* Общие компоненты экранов: кнопки, пустое состояние, баннер, бейджи, иконки-кнопки. */
 
@@ -594,6 +599,7 @@ label.check {
 }
 }
 
+/* ==== panel/views/connections.css ==== */
 @layer views {
 /* Экран «Подключения» (views/connections.js). */
 
@@ -658,6 +664,7 @@ label.check {
 }
 }
 
+/* ==== panel/views/issues.css ==== */
 @layer views {
 /* Список issues (views/issues.js): тулбар, строки, действия на строке. */
 
@@ -890,6 +897,7 @@ label.check {
 }
 }
 
+/* ==== panel/views/notify-bar.css ==== */
 @layer views {
 /* Полоса уведомлений над списком (views/notify-bar.js). */
 
@@ -916,6 +924,7 @@ label.check {
 }
 }
 
+/* ==== panel/views/issue.css ==== */
 @layer views {
 /* Карточка issue (views/issue.js): шапка, статистика, навигация по событиям. */
 
@@ -1066,6 +1075,7 @@ label.check {
 }
 }
 
+/* ==== panel/views/issue-sections.css ==== */
 @layer views {
 /* Секции карточки (views/issue-sections.js): таблица, <details>, стектрейс, теги, request. */
 
@@ -1329,6 +1339,7 @@ label.check {
 }
 }
 
+/* ==== panel/views/crumbs.css ==== */
 @layer views {
 /* Breadcrumbs карточки (views/crumbs.js). */
 
@@ -1438,6 +1449,7 @@ label.check {
 }
 }
 
+/* ==== panel/views/event-head.css ==== */
 @layer views {
 /* Шапка события карточки (views/event-head.js). */
 
@@ -1483,6 +1495,7 @@ label.check {
 }
 }
 
+/* ==== panel/views/tag-dist.css ==== */
 @layer views {
 /* Распределение тегов по событиям issue (views/tag-dist.js): полоса долей топ-значений и раскрытие по клику. */
 
@@ -1602,6 +1615,7 @@ label.check {
 }
 }
 
+/* ==== panel/layouts/tab.css ==== */
 @layer layout {
 /* Полноэкранный таб (layouts/tab.js, ADR 0012): список слева, экран маршрута справа; узкий таб — drawer. */
 
@@ -1702,6 +1716,7 @@ body.wide #main {
     </div>
     <div id="toasts"></div>
     <script type="module">
+/* ==== panel/i18n.js ==== */
 // Переводы панели: подмножество i18next без npm (ADR 0007). Каталоги — locales/{en,ru}.json; tools/build.mjs
 // подставляет их в плейсхолдер ниже и вставляет этот файл перед app.js (отсюда `export` срезается).
 // В Node (tests/i18n.test.mjs) модуль импортируется как есть: createI18n(locale, catalogs) — без window.
@@ -1710,7 +1725,672 @@ const FALLBACK = 'en';
 const SUPPORTED = ['en', 'ru'];
 
 // Подставляется tools/build.mjs из locales/*.json — не редактировать руками.
-const I18N_CATALOGS = /*@catalogs*/ {"en":{"common":{"cancel":"Cancel","confirm":"Confirm","ok":"OK","save":"Save","add":"Add","check":"Test","edit":"Edit","delete":"Delete","retry":"Retry","reload":"Reload","refresh":"Refresh","actions":"Actions","openInSentry":"Open in Sentry"},"app":{"openInOrca":"Open the panel inside Orca"},"update":{"message":"The Sentry plugin was updated. Reload the panel (if Orca asks, approve it first)."},"time":{"justNow":"just now"},"toast":{"connectionAdded":"Connection added","connectionSaved":"Connection saved","connectionDeleted":"Connection deleted","workerNoReply":"The worker is not responding: {{error}}"},"scopes":{"eventRead":{"gives":"issue list, events, stack traces, tags, breadcrumbs"},"eventWrite":{"gives":"Resolve, Archive, Unresolve, Assign, Bookmark, Mark as seen"},"orgRead":{"gives":"connection check, organization data"},"projectRead":{"gives":"project filter and names"},"memberRead":{"gives":"member list for Assign"},"teamRead":{"gives":"Assign to a team"},"hint":"Permission needed: {{section}}: {{level}} ({{scope}}) — {{gives}}","hintUnknown":"Scope {{scope}} is required","notChecked":"not checked","notCheckedHint":"Token permissions are not checked — use “Test” in the connection menu","missing":"missing: {{list}}","required":" (required)","sectionNeeds":"{{section}}: {{level}} needed{{required}} — {{gives}}","warning":{"orgToken":"An Organization Token (sntrys_) only has the org:ci scope — issues need a Personal Token (sntryu_).","missingScope":"The token lacks the {{scope}} scope"},"helpSummary":"Which permissions to pick when creating the token","colSection":"Form section","colChoose":"Choose","colGives":"What it gives the plugin","helpNote":"* required — without them issues will not load; the rest enable individual actions. “Assign to me” works with a Personal Token only."},"connections":{"title":"Connections","empty":"No connections","emptyText":"Connect a self-hosted Sentry or sentry.io to see issues.","loadFailed":"Could not load connections","newTitle":"New connection","editTitle":"Edit connection","fieldName":"Name","fieldUrl":"Sentry URL","urlHint":"sentry.io — https://sentry.io (region: https://de.sentry.io); self-hosted — your server address","fieldOrg":"Organization (slug)","fieldToken":"Token","fieldTokenNew":"New token","tokenKeep":"Leave empty to keep the current one","tokenHint":"Personal Token (sntryu_). Stored in the system keychain.","testing":"Testing the connection…","testOrg":"Organization: {{name}} ({{slug}})","testUser":"User: {{name}}","testNoUser":"Token without a user (internal integration)","testScopes":"Scopes: {{list}}","testWarn":"Connected, but there are warnings","testBad":"The token does not fit","testOk":"The connection works","working":"{{name}}: the connection works","workingOrg":"{{name}}: the connection works ({{org}})","deleteTitle":"Delete the connection?","deleteMessage":"“{{name}}” and its token will be deleted.","makeActive":"Make active","activeTitle":"Active connection","noToken":"no token","noTokenHint":"Token not found — edit the connection"},"periods":{"h1":"1 hour","h24":"24 hours","d7":"7 days","d14":"14 days","d30":"30 days","d90":"90 days"},"sorts":{"date":"Latest","new":"Newest","freq":"Most frequent","user":"Most users"},"issues":{"allProjects":"All projects","allEnvironments":"All environments","project":"Project","environment":"Environment","period":"Period","sort":"Sort","lookupFailed":"Lookup not loaded: {{error}}","untitled":"(untitled)","lastEvent":"Last event: {{date}}","assignedTo":"Assigned to: {{name}}","eventsTitle":"Events: {{count, number}}","usersTitle":"Users: {{count, number}}","eventsIn24h_one":"{{count, number}} event in 24 h","eventsIn24h_other":"{{count, number}} events in 24 h","noLink":"No link to the issue","openCancelled":"Opening cancelled","loadFailed":"Could not load issues","scopesHint":"Check the token scopes: the issue list needs event:read.","empty":"No issues found","emptyHint":"Change the query, filters or period.","loadMore":"More","loadingMore":"Loading…","search":"Search issues","searchHint":"Sentry search syntax: is:unresolved, level:error, assigned:me, release:latest, free text","backToList":"Back to issues"},"card":{"back":"Back","issueFailed":"Could not load the issue","eventFailed":"Could not load the event","issueNotFound":"Issue not found — it may have been deleted or merged","eventNotFound":"Event not found — it was deleted or is past the data retention period","eventTrimmed":"The event is too large — part of it was trimmed to fit the panel. Open it in Sentry for full details.","loadingEvent":"Loading event…","unassigned":"Unassigned","bookmarked":"Bookmarked","priority":"Priority","events":"Events","users":"Users","firstSeen":"First seen","lastSeen":"Last seen","firstRelease":"First release","lastRelease":"Last release","oldest":"Oldest event","prev":"Older event","next":"Newer event","latest":"Latest event","eventHeadId":"ID: {{id}}","eventHeadCopy":"Copy event ID {{id}}","eventHeadCopied":"Event ID copied","eventHeadCopyManual":"Copy it manually","eventHeadJson":"JSON","eventHeadJsonTitle":"Event JSON in Sentry (opens in the browser, needs a Sentry session)","eventHeadOpen":"Event in Sentry","eventHeadOpenTitle":"Open event in Sentry","stacktrace":"Stack trace","newestFirst":"Most recent call first","oldestFirst":"Most recent call last","unhandled":"unhandled","noFrames":"No stack frames","thread":"Thread {{id}}","systemFrames_one":"{{count, number}} system frame","systemFrames_other":"{{count, number}} system frames","tags":"Tags","tagDist":"Tag distribution","tagDistFailed":"Could not load tag distribution: {{error}}","tagDistOther":"Other values","tagDistMore":"Show more tags ({{count}})","tagDistLess":"Show fewer tags","tagDistLead":"{{pct}} {{value}}","breadcrumbs":"Breadcrumbs","crumbsTrimmed":"Showing the last {{kept}} of {{total}}","crumbTime":"Time","crumbCategory":"Category","crumbMessage":"Message","crumbData":"Data","crumbDataCut":"data truncated","crumbExpand":"Expand","crumbCollapse":"Collapse","request":"Request","query":"Query","fragment":"Fragment","contentType":"Content type","headers":"Headers","body":"Body","context":"Context","user":"User","release":"Release","os":"OS","browser":"Browser","runtime":"Runtime","device":"Device","platform":"Platform","statuses":{"unresolved":"Unresolved","resolved":"Resolved","ignored":"Archived","reprocessing":"Reprocessing"},"substatuses":{"ongoing":"Ongoing","new":"New","regressed":"Regressed","escalating":"Escalating","archived_until_escalating":"Until escalating","archived_until_condition_met":"Until condition met","archived_forever":"Forever"},"priorities":{"high":"High","medium":"Medium","low":"Low"}},"notify":{"status":"Sentry","statusNew_one":"Sentry · {{count}} new","statusNew_other":"Sentry · {{count}} new","title":"New Sentry issue · {{project}}","titleNoProject":"New Sentry issue","tooltipIdle":"Sentry: open tab","tooltipChecked":"{{connection}} — checked {{time}}","tooltipError":"{{connection}} — check failed {{time}}: {{error}}","tooltipPaused":"{{connection}} — Sentry rate limit, next check after {{time}}","checkNow":"Check now","checking":"Checking…","checkedAt":"Checked {{time}}","newIssues_one":"{{count}} new","newIssues_other":"{{count}} new","newIssuesHint":"Show new issues","checkNone":"No new issues","checkDone_one":"{{count}} new issue","checkDone_other":"{{count}} new issues","checkFailed":"Check failed: {{error}}"},"actions":{"resolve":"Resolve","resolveNextRelease":"Resolve in next release","unresolve":"Unresolve","archive":"Archive","archiveUntilEscalating":"Until escalating","archiveForHours_one":"For {{count, number}} hour","archiveForHours_other":"For {{count, number}} hours","archiveForDays_one":"For {{count, number}} day","archiveForDays_other":"For {{count, number}} days","archiveForever":"Forever","archiveForeverTitle":"Archive forever?","archiveForeverText":"The issue will stay archived even if it escalates — new events will not bring it back to the unresolved list.","archiveForeverOk":"Archive forever","assign":"Assign","assignMe":"Assign to me","unassign":"Unassign","members":"Members","teams":"Teams","searchPeople":"Find a member or team…","noAccess":"No access","nobody":"Nobody here","loading":"Loading…","bookmark":"Bookmark","unbookmark":"Remove bookmark","markSeen":"Mark as seen","timeoutRechecked":"Sentry did not respond in time — the action may have been applied; re-reading the issue","done":{"resolved":"Resolved","resolvedNextRelease":"Resolved in next release","archived":"Archived","unresolved":"Unresolved","assigned":"Assigned to {{name}}","unassigned":"Unassigned","bookmarked":"Bookmarked","unbookmarked":"Bookmark removed","seen":"Marked as seen"}},"tab":{"open":"Open in tab","opened":"Sentry tab opened","pickIssue":"Select an issue in the list","pickIssueHint":"Its stack trace, tags and breadcrumbs will appear here.","toggleList":"Issue list"},"frame":{"open":"Open in the editor: {{path}}","notFound":"File not found in the current workspace","noWorkspace":"No workspace to open the file in — select a workspace in Orca and try again"},"error":{"connection_not_found":"Connection not found — refresh the list","no_active_connection":"No active Sentry connection","invalid_url":"Invalid Sentry URL: it must start with https:// or http:// and contain no username or password","invalid_org":"Enter the organization slug (as in the Sentry URL: …/organizations/<slug>/)","invalid_token":"The token is missing or invalid — enter it in the connection settings","secrets_unavailable":"Secret storage is unavailable (no OS keyring) — the token cannot be saved","sentry_unauthorized":"Sentry rejected the token — it is invalid or expired","sentry_forbidden":"Access denied — the token lacks permissions. Check its scopes (the permissions table is in the connection form)","sentry_not_found":"Not found — check the URL and the organization slug","sentry_rate_limited":"Too many requests to Sentry — try again in a minute","sentry_unavailable":"Sentry server error — try again later","network_error":"Sentry is unreachable — check the URL and your network","timeout":"Sentry did not respond in time","bad_response":"The response does not look like the Sentry API — check the URL","answer_too_large":"The response is too large to show","answer_expired":"The response is no longer available — refresh","invalid_params":"Invalid request parameters","workspace_not_found":"No workspace to open the tab in — select a workspace in Orca and try again","workspace_remote":"The workspace is on another host — the Sentry tab and files open only in workspaces on this computer","tab_open_failed":"Orca could not open the Sentry tab — try again","marker_not_file":"Sentry.sentry in the workspace root is a link or a folder, not a file — remove it and try again","file_open_failed":"Orca could not open the file in the editor — try again"}},"ru":{"common":{"cancel":"Отмена","confirm":"Подтвердить","ok":"OK","save":"Сохранить","add":"Добавить","check":"Проверить","edit":"Изменить","delete":"Удалить","retry":"Повторить","reload":"Перезагрузить","refresh":"Обновить","actions":"Действия","openInSentry":"Открыть в Sentry"},"app":{"openInOrca":"Откройте панель внутри Orca"},"update":{"message":"Плагин Sentry обновлён. Перезагрузите панель (если Orca попросит — сначала одобрите)."},"time":{"justNow":"только что"},"toast":{"connectionAdded":"Подключение добавлено","connectionSaved":"Подключение сохранено","connectionDeleted":"Подключение удалено","workerNoReply":"Воркер не отвечает: {{error}}"},"scopes":{"eventRead":{"gives":"список issues, события, стектрейсы, теги, breadcrumbs"},"eventWrite":{"gives":"Resolve, Archive, Unresolve, Assign, Bookmark, Mark as seen"},"orgRead":{"gives":"проверка подключения, данные организации"},"projectRead":{"gives":"фильтр и имена проектов"},"memberRead":{"gives":"список участников для Assign"},"teamRead":{"gives":"Assign на команду"},"hint":"Нужно право {{section}}: {{level}} ({{scope}}) — {{gives}}","hintUnknown":"Нужен scope {{scope}}","notChecked":"не проверено","notCheckedHint":"Права токена не проверены — «Проверить» в меню подключения","missing":"нет прав: {{list}}","required":" (обязательно)","sectionNeeds":"{{section}}: нужен {{level}}{{required}} — {{gives}}","warning":{"orgToken":"Organization Token (sntrys_) имеет только scope org:ci — для issues нужен Personal Token (sntryu_).","missingScope":"У токена нет scope {{scope}}"},"helpSummary":"Какие права выбрать при создании токена","colSection":"Раздел формы","colChoose":"Выбрать","colGives":"Что даёт в плагине","helpNote":"* обязательно — без них issues не загрузятся; остальное включает отдельные действия. «Assign to me» — только Personal Token."},"connections":{"title":"Подключения","empty":"Нет подключений","emptyText":"Подключите self-hosted Sentry или sentry.io, чтобы видеть issues.","loadFailed":"Не удалось загрузить подключения","newTitle":"Новое подключение","editTitle":"Изменить подключение","fieldName":"Название","fieldUrl":"URL Sentry","urlHint":"sentry.io — https://sentry.io (регион: https://de.sentry.io); self-hosted — адрес вашего сервера","fieldOrg":"Организация (slug)","fieldToken":"Токен","fieldTokenNew":"Новый токен","tokenKeep":"Пусто — оставить текущий","tokenHint":"Personal Token (sntryu_). Хранится в системной связке ключей.","testing":"Проверяю подключение…","testOrg":"Организация: {{name}} ({{slug}})","testUser":"Пользователь: {{name}}","testNoUser":"Токен без пользователя (internal integration)","testScopes":"Scopes: {{list}}","testWarn":"Подключено, но есть предупреждения","testBad":"Токен не подходит","testOk":"Подключение работает","working":"{{name}}: подключение работает","workingOrg":"{{name}}: подключение работает ({{org}})","deleteTitle":"Удалить подключение?","deleteMessage":"«{{name}}» и его токен будут удалены.","makeActive":"Сделать активным","activeTitle":"Активное подключение","noToken":"нет токена","noTokenHint":"Токен не найден — измените подключение"},"periods":{"h1":"1 час","h24":"24 часа","d7":"7 дней","d14":"14 дней","d30":"30 дней","d90":"90 дней"},"sorts":{"date":"Последние","new":"Новые","freq":"Частые","user":"По пользователям"},"issues":{"allProjects":"Все проекты","allEnvironments":"Все окружения","project":"Проект","environment":"Окружение","period":"Период","sort":"Сортировка","lookupFailed":"Справочник не загружен: {{error}}","untitled":"(без заголовка)","lastEvent":"Последнее событие: {{date}}","assignedTo":"Назначено: {{name}}","eventsTitle":"Событий: {{count, number}}","usersTitle":"Пользователей: {{count, number}}","eventsIn24h_one":"{{count, number}} событие за 24 ч","eventsIn24h_few":"{{count, number}} события за 24 ч","eventsIn24h_many":"{{count, number}} событий за 24 ч","eventsIn24h_other":"{{count, number}} события за 24 ч","noLink":"Нет ссылки на issue","openCancelled":"Открытие отменено","loadFailed":"Не удалось загрузить issues","scopesHint":"Проверьте scopes токена: для списка issues нужен event:read.","empty":"Issues не найдены","emptyHint":"Измените запрос, фильтры или период.","loadMore":"Ещё","loadingMore":"Загрузка…","search":"Поиск issues","searchHint":"Синтаксис поиска Sentry: is:unresolved, level:error, assigned:me, release:latest, свободный текст","backToList":"К списку issues"},"card":{"back":"Назад","issueFailed":"Не удалось загрузить issue","eventFailed":"Не удалось загрузить событие","issueNotFound":"Issue не найден — возможно, удалён или объединён с другим","eventNotFound":"Событие не найдено — удалено или вышло за срок хранения","eventTrimmed":"Событие слишком большое — часть данных урезана, чтобы уместиться в панели. Полностью — в Sentry.","loadingEvent":"Загрузка события…","unassigned":"Не назначено","bookmarked":"В закладках","priority":"Приоритет","events":"События","users":"Пользователи","firstSeen":"Впервые","lastSeen":"Последнее","firstRelease":"Первый релиз","lastRelease":"Последний релиз","oldest":"Самое раннее событие","prev":"Предыдущее событие","next":"Следующее событие","latest":"Последнее событие","eventHeadId":"ID: {{id}}","eventHeadCopy":"Скопировать ID события {{id}}","eventHeadCopied":"ID скопирован","eventHeadCopyManual":"Скопируйте вручную","eventHeadJson":"JSON","eventHeadJsonTitle":"JSON события в Sentry (откроется в браузере, нужна сессия Sentry)","eventHeadOpen":"Событие в Sentry","eventHeadOpenTitle":"Открыть событие в Sentry","stacktrace":"Стектрейс","newestFirst":"Последний вызов сверху","oldestFirst":"Последний вызов снизу","unhandled":"не обработано","noFrames":"Нет кадров стека","thread":"Поток {{id}}","systemFrames_one":"{{count, number}} системный кадр","systemFrames_few":"{{count, number}} системных кадра","systemFrames_many":"{{count, number}} системных кадров","systemFrames_other":"{{count, number}} системного кадра","tags":"Теги","tagDist":"Распределение тегов","tagDistFailed":"Не удалось загрузить распределение тегов: {{error}}","tagDistOther":"Остальные значения","tagDistMore":"Ещё теги: {{count}}","tagDistLess":"Скрыть теги","tagDistLead":"{{pct}} {{value}}","breadcrumbs":"Breadcrumbs","crumbsTrimmed":"Показаны последние {{kept}} из {{total}}","crumbTime":"Время","crumbCategory":"Категория","crumbMessage":"Сообщение","crumbData":"Данные","crumbDataCut":"данные обрезаны","crumbExpand":"Развернуть","crumbCollapse":"Свернуть","request":"Запрос","query":"Query","fragment":"Fragment","contentType":"Тип содержимого","headers":"Заголовки","body":"Тело","context":"Контекст","user":"Пользователь","release":"Релиз","os":"ОС","browser":"Браузер","runtime":"Среда выполнения","device":"Устройство","platform":"Платформа","statuses":{"unresolved":"Не решено","resolved":"Решено","ignored":"В архиве","reprocessing":"Переобработка"},"substatuses":{"ongoing":"Продолжается","new":"Новое","regressed":"Регрессия","escalating":"Нарастает","archived_until_escalating":"До нарастания","archived_until_condition_met":"До условия","archived_forever":"Навсегда"},"priorities":{"high":"Высокий","medium":"Средний","low":"Низкий"}},"notify":{"status":"Sentry","statusNew_one":"Sentry · {{count}} новый","statusNew_few":"Sentry · {{count}} новых","statusNew_many":"Sentry · {{count}} новых","statusNew_other":"Sentry · {{count}} новых","title":"Новый issue Sentry · {{project}}","titleNoProject":"Новый issue Sentry","tooltipIdle":"Sentry: открыть таб","tooltipChecked":"{{connection}} — проверено {{time}}","tooltipError":"{{connection}} — проверка не удалась {{time}}: {{error}}","tooltipPaused":"{{connection}} — лимит запросов Sentry, следующая проверка после {{time}}","checkNow":"Проверить сейчас","checking":"Проверка…","checkedAt":"Проверено {{time}}","newIssues_one":"{{count}} новый","newIssues_few":"{{count}} новых","newIssues_many":"{{count}} новых","newIssues_other":"{{count}} новых","newIssuesHint":"Показать новые issues","checkNone":"Новых issues нет","checkDone_one":"{{count}} новый issue","checkDone_few":"{{count}} новых issues","checkDone_many":"{{count}} новых issues","checkDone_other":"{{count}} новых issues","checkFailed":"Проверка не удалась: {{error}}"},"actions":{"resolve":"Решить","resolveNextRelease":"Решить в следующем релизе","unresolve":"Вернуть в нерешённые","archive":"В архив","archiveUntilEscalating":"До нарастания","archiveForHours_one":"На {{count, number}} час","archiveForHours_few":"На {{count, number}} часа","archiveForHours_many":"На {{count, number}} часов","archiveForHours_other":"На {{count, number}} часа","archiveForDays_one":"На {{count, number}} день","archiveForDays_few":"На {{count, number}} дня","archiveForDays_many":"На {{count, number}} дней","archiveForDays_other":"На {{count, number}} дня","archiveForever":"Навсегда","archiveForeverTitle":"Архивировать навсегда?","archiveForeverText":"Issue останется в архиве, даже если начнёт нарастать, — новые события не вернут её в список нерешённых.","archiveForeverOk":"В архив навсегда","assign":"Назначить","assignMe":"Назначить на меня","unassign":"Снять назначение","members":"Участники","teams":"Команды","searchPeople":"Найти участника или команду…","noAccess":"Нет доступа","nobody":"Никого нет","loading":"Загрузка…","bookmark":"В закладки","unbookmark":"Убрать из закладок","markSeen":"Отметить просмотренной","timeoutRechecked":"Sentry не ответил вовремя — действие могло примениться; перечитываю issue","done":{"resolved":"Решено","resolvedNextRelease":"Решено в следующем релизе","archived":"В архиве","unresolved":"Возвращено в нерешённые","assigned":"Назначено: {{name}}","unassigned":"Назначение снято","bookmarked":"Добавлено в закладки","unbookmarked":"Убрано из закладок","seen":"Отмечено просмотренной"}},"tab":{"open":"Открыть в табе","opened":"Таб Sentry открыт","pickIssue":"Выберите issue в списке","pickIssueHint":"Здесь появятся её стектрейс, теги и breadcrumbs.","toggleList":"Список issues"},"frame":{"open":"Открыть в редакторе: {{path}}","notFound":"Файл не найден в текущем workspace","noWorkspace":"Нет workspace, в котором открыть файл, — выберите workspace в Orca и повторите"},"error":{"connection_not_found":"Подключение не найдено — обновите список","no_active_connection":"Нет активного подключения к Sentry","invalid_url":"Неверный URL Sentry: он должен начинаться с https:// или http:// и не содержать логин и пароль","invalid_org":"Укажите slug организации (как в URL Sentry: …/organizations/<slug>/)","invalid_token":"Токен не указан или не подходит — введите его в настройках подключения","secrets_unavailable":"Хранилище секретов недоступно (нет OS keyring) — токен сохранить нельзя","sentry_unauthorized":"Sentry отклонил токен — он неверный или истёк","sentry_forbidden":"Нет доступа — у токена не хватает прав. Проверьте scopes (таблица прав — в форме подключения)","sentry_not_found":"Не найдено — проверьте URL и slug организации","sentry_rate_limited":"Слишком много запросов к Sentry — повторите через минуту","sentry_unavailable":"Ошибка сервера Sentry — повторите позже","network_error":"Sentry недоступен — проверьте URL и сеть","timeout":"Sentry не ответил вовремя","bad_response":"Ответ не похож на Sentry API — проверьте URL","answer_too_large":"Ответ слишком большой, чтобы его показать","answer_expired":"Ответ больше недоступен — обновите","invalid_params":"Неверные параметры запроса","workspace_not_found":"Не найден workspace для таба — выберите workspace в Orca и повторите","workspace_remote":"Workspace на другом хосте — таб Sentry и файлы открываются только в workspace на этом компьютере","tab_open_failed":"Orca не смогла открыть таб Sentry — повторите","marker_not_file":"Sentry.sentry в корне workspace — ссылка или папка, а не файл. Удалите его и повторите","file_open_failed":"Orca не смогла открыть файл в редакторе — повторите"}}} /*@end*/;
+const I18N_CATALOGS = /*@catalogs*/ {
+  "en": {
+    "common": {
+      "cancel": "Cancel",
+      "confirm": "Confirm",
+      "ok": "OK",
+      "save": "Save",
+      "add": "Add",
+      "check": "Test",
+      "edit": "Edit",
+      "delete": "Delete",
+      "retry": "Retry",
+      "reload": "Reload",
+      "refresh": "Refresh",
+      "actions": "Actions",
+      "openInSentry": "Open in Sentry"
+    },
+    "app": {
+      "openInOrca": "Open the panel inside Orca"
+    },
+    "update": {
+      "message": "The Sentry plugin was updated. Reload the panel (if Orca asks, approve it first)."
+    },
+    "time": {
+      "justNow": "just now"
+    },
+    "toast": {
+      "connectionAdded": "Connection added",
+      "connectionSaved": "Connection saved",
+      "connectionDeleted": "Connection deleted",
+      "workerNoReply": "The worker is not responding: {{error}}"
+    },
+    "scopes": {
+      "eventRead": {
+        "gives": "issue list, events, stack traces, tags, breadcrumbs"
+      },
+      "eventWrite": {
+        "gives": "Resolve, Archive, Unresolve, Assign, Bookmark, Mark as seen"
+      },
+      "orgRead": {
+        "gives": "connection check, organization data"
+      },
+      "projectRead": {
+        "gives": "project filter and names"
+      },
+      "memberRead": {
+        "gives": "member list for Assign"
+      },
+      "teamRead": {
+        "gives": "Assign to a team"
+      },
+      "hint": "Permission needed: {{section}}: {{level}} ({{scope}}) — {{gives}}",
+      "hintUnknown": "Scope {{scope}} is required",
+      "notChecked": "not checked",
+      "notCheckedHint": "Token permissions are not checked — use “Test” in the connection menu",
+      "missing": "missing: {{list}}",
+      "required": " (required)",
+      "sectionNeeds": "{{section}}: {{level}} needed{{required}} — {{gives}}",
+      "warning": {
+        "orgToken": "An Organization Token (sntrys_) only has the org:ci scope — issues need a Personal Token (sntryu_).",
+        "missingScope": "The token lacks the {{scope}} scope"
+      },
+      "helpSummary": "Which permissions to pick when creating the token",
+      "colSection": "Form section",
+      "colChoose": "Choose",
+      "colGives": "What it gives the plugin",
+      "helpNote": "* required — without them issues will not load; the rest enable individual actions. “Assign to me” works with a Personal Token only."
+    },
+    "connections": {
+      "title": "Connections",
+      "empty": "No connections",
+      "emptyText": "Connect a self-hosted Sentry or sentry.io to see issues.",
+      "loadFailed": "Could not load connections",
+      "newTitle": "New connection",
+      "editTitle": "Edit connection",
+      "fieldName": "Name",
+      "fieldUrl": "Sentry URL",
+      "urlHint": "sentry.io — https://sentry.io (region: https://de.sentry.io); self-hosted — your server address",
+      "fieldOrg": "Organization (slug)",
+      "fieldToken": "Token",
+      "fieldTokenNew": "New token",
+      "tokenKeep": "Leave empty to keep the current one",
+      "tokenHint": "Personal Token (sntryu_). Stored in the system keychain.",
+      "testing": "Testing the connection…",
+      "testOrg": "Organization: {{name}} ({{slug}})",
+      "testUser": "User: {{name}}",
+      "testNoUser": "Token without a user (internal integration)",
+      "testScopes": "Scopes: {{list}}",
+      "testWarn": "Connected, but there are warnings",
+      "testBad": "The token does not fit",
+      "testOk": "The connection works",
+      "working": "{{name}}: the connection works",
+      "workingOrg": "{{name}}: the connection works ({{org}})",
+      "deleteTitle": "Delete the connection?",
+      "deleteMessage": "“{{name}}” and its token will be deleted.",
+      "makeActive": "Make active",
+      "activeTitle": "Active connection",
+      "noToken": "no token",
+      "noTokenHint": "Token not found — edit the connection"
+    },
+    "periods": {
+      "h1": "1 hour",
+      "h24": "24 hours",
+      "d7": "7 days",
+      "d14": "14 days",
+      "d30": "30 days",
+      "d90": "90 days"
+    },
+    "sorts": {
+      "date": "Latest",
+      "new": "Newest",
+      "freq": "Most frequent",
+      "user": "Most users"
+    },
+    "issues": {
+      "allProjects": "All projects",
+      "allEnvironments": "All environments",
+      "project": "Project",
+      "environment": "Environment",
+      "period": "Period",
+      "sort": "Sort",
+      "lookupFailed": "Lookup not loaded: {{error}}",
+      "untitled": "(untitled)",
+      "lastEvent": "Last event: {{date}}",
+      "assignedTo": "Assigned to: {{name}}",
+      "eventsTitle": "Events: {{count, number}}",
+      "usersTitle": "Users: {{count, number}}",
+      "eventsIn24h_one": "{{count, number}} event in 24 h",
+      "eventsIn24h_other": "{{count, number}} events in 24 h",
+      "noLink": "No link to the issue",
+      "openCancelled": "Opening cancelled",
+      "loadFailed": "Could not load issues",
+      "scopesHint": "Check the token scopes: the issue list needs event:read.",
+      "empty": "No issues found",
+      "emptyHint": "Change the query, filters or period.",
+      "loadMore": "More",
+      "loadingMore": "Loading…",
+      "search": "Search issues",
+      "searchHint": "Sentry search syntax: is:unresolved, level:error, assigned:me, release:latest, free text",
+      "backToList": "Back to issues"
+    },
+    "card": {
+      "back": "Back",
+      "issueFailed": "Could not load the issue",
+      "eventFailed": "Could not load the event",
+      "issueNotFound": "Issue not found — it may have been deleted or merged",
+      "eventNotFound": "Event not found — it was deleted or is past the data retention period",
+      "eventTrimmed": "The event is too large — part of it was trimmed to fit the panel. Open it in Sentry for full details.",
+      "loadingEvent": "Loading event…",
+      "unassigned": "Unassigned",
+      "bookmarked": "Bookmarked",
+      "priority": "Priority",
+      "events": "Events",
+      "users": "Users",
+      "firstSeen": "First seen",
+      "lastSeen": "Last seen",
+      "firstRelease": "First release",
+      "lastRelease": "Last release",
+      "oldest": "Oldest event",
+      "prev": "Older event",
+      "next": "Newer event",
+      "latest": "Latest event",
+      "eventHeadId": "ID: {{id}}",
+      "eventHeadCopy": "Copy event ID {{id}}",
+      "eventHeadCopied": "Event ID copied",
+      "eventHeadCopyManual": "Copy it manually",
+      "eventHeadJson": "JSON",
+      "eventHeadJsonTitle": "Event JSON in Sentry (opens in the browser, needs a Sentry session)",
+      "eventHeadOpen": "Event in Sentry",
+      "eventHeadOpenTitle": "Open event in Sentry",
+      "stacktrace": "Stack trace",
+      "newestFirst": "Most recent call first",
+      "oldestFirst": "Most recent call last",
+      "unhandled": "unhandled",
+      "noFrames": "No stack frames",
+      "thread": "Thread {{id}}",
+      "systemFrames_one": "{{count, number}} system frame",
+      "systemFrames_other": "{{count, number}} system frames",
+      "tags": "Tags",
+      "tagDist": "Tag distribution",
+      "tagDistFailed": "Could not load tag distribution: {{error}}",
+      "tagDistOther": "Other values",
+      "tagDistMore": "Show more tags ({{count}})",
+      "tagDistLess": "Show fewer tags",
+      "tagDistLead": "{{pct}} {{value}}",
+      "breadcrumbs": "Breadcrumbs",
+      "crumbsTrimmed": "Showing the last {{kept}} of {{total}}",
+      "crumbTime": "Time",
+      "crumbCategory": "Category",
+      "crumbMessage": "Message",
+      "crumbData": "Data",
+      "crumbDataCut": "data truncated",
+      "crumbExpand": "Expand",
+      "crumbCollapse": "Collapse",
+      "request": "Request",
+      "query": "Query",
+      "fragment": "Fragment",
+      "contentType": "Content type",
+      "headers": "Headers",
+      "body": "Body",
+      "context": "Context",
+      "user": "User",
+      "release": "Release",
+      "os": "OS",
+      "browser": "Browser",
+      "runtime": "Runtime",
+      "device": "Device",
+      "platform": "Platform",
+      "statuses": {
+        "unresolved": "Unresolved",
+        "resolved": "Resolved",
+        "ignored": "Archived",
+        "reprocessing": "Reprocessing"
+      },
+      "substatuses": {
+        "ongoing": "Ongoing",
+        "new": "New",
+        "regressed": "Regressed",
+        "escalating": "Escalating",
+        "archived_until_escalating": "Until escalating",
+        "archived_until_condition_met": "Until condition met",
+        "archived_forever": "Forever"
+      },
+      "priorities": {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low"
+      }
+    },
+    "notify": {
+      "status": "Sentry",
+      "statusNew_one": "Sentry · {{count}} new",
+      "statusNew_other": "Sentry · {{count}} new",
+      "title": "New Sentry issue · {{project}}",
+      "titleNoProject": "New Sentry issue",
+      "tooltipIdle": "Sentry: open tab",
+      "tooltipChecked": "{{connection}} — checked {{time}}",
+      "tooltipError": "{{connection}} — check failed {{time}}: {{error}}",
+      "tooltipPaused": "{{connection}} — Sentry rate limit, next check after {{time}}",
+      "checkNow": "Check now",
+      "checking": "Checking…",
+      "checkedAt": "Checked {{time}}",
+      "newIssues_one": "{{count}} new",
+      "newIssues_other": "{{count}} new",
+      "newIssuesHint": "Show new issues",
+      "checkNone": "No new issues",
+      "checkDone_one": "{{count}} new issue",
+      "checkDone_other": "{{count}} new issues",
+      "checkFailed": "Check failed: {{error}}"
+    },
+    "actions": {
+      "resolve": "Resolve",
+      "resolveNextRelease": "Resolve in next release",
+      "unresolve": "Unresolve",
+      "archive": "Archive",
+      "archiveUntilEscalating": "Until escalating",
+      "archiveForHours_one": "For {{count, number}} hour",
+      "archiveForHours_other": "For {{count, number}} hours",
+      "archiveForDays_one": "For {{count, number}} day",
+      "archiveForDays_other": "For {{count, number}} days",
+      "archiveForever": "Forever",
+      "archiveForeverTitle": "Archive forever?",
+      "archiveForeverText": "The issue will stay archived even if it escalates — new events will not bring it back to the unresolved list.",
+      "archiveForeverOk": "Archive forever",
+      "assign": "Assign",
+      "assignMe": "Assign to me",
+      "unassign": "Unassign",
+      "members": "Members",
+      "teams": "Teams",
+      "searchPeople": "Find a member or team…",
+      "noAccess": "No access",
+      "nobody": "Nobody here",
+      "loading": "Loading…",
+      "bookmark": "Bookmark",
+      "unbookmark": "Remove bookmark",
+      "markSeen": "Mark as seen",
+      "timeoutRechecked": "Sentry did not respond in time — the action may have been applied; re-reading the issue",
+      "done": {
+        "resolved": "Resolved",
+        "resolvedNextRelease": "Resolved in next release",
+        "archived": "Archived",
+        "unresolved": "Unresolved",
+        "assigned": "Assigned to {{name}}",
+        "unassigned": "Unassigned",
+        "bookmarked": "Bookmarked",
+        "unbookmarked": "Bookmark removed",
+        "seen": "Marked as seen"
+      }
+    },
+    "tab": {
+      "open": "Open in tab",
+      "opened": "Sentry tab opened",
+      "pickIssue": "Select an issue in the list",
+      "pickIssueHint": "Its stack trace, tags and breadcrumbs will appear here.",
+      "toggleList": "Issue list"
+    },
+    "frame": {
+      "open": "Open in the editor: {{path}}",
+      "notFound": "File not found in the current workspace",
+      "noWorkspace": "No workspace to open the file in — select a workspace in Orca and try again"
+    },
+    "error": {
+      "connection_not_found": "Connection not found — refresh the list",
+      "no_active_connection": "No active Sentry connection",
+      "invalid_url": "Invalid Sentry URL: it must start with https:// or http:// and contain no username or password",
+      "invalid_org": "Enter the organization slug (as in the Sentry URL: …/organizations/<slug>/)",
+      "invalid_token": "The token is missing or invalid — enter it in the connection settings",
+      "secrets_unavailable": "Secret storage is unavailable (no OS keyring) — the token cannot be saved",
+      "sentry_unauthorized": "Sentry rejected the token — it is invalid or expired",
+      "sentry_forbidden": "Access denied — the token lacks permissions. Check its scopes (the permissions table is in the connection form)",
+      "sentry_not_found": "Not found — check the URL and the organization slug",
+      "sentry_rate_limited": "Too many requests to Sentry — try again in a minute",
+      "sentry_unavailable": "Sentry server error — try again later",
+      "network_error": "Sentry is unreachable — check the URL and your network",
+      "timeout": "Sentry did not respond in time",
+      "bad_response": "The response does not look like the Sentry API — check the URL",
+      "answer_too_large": "The response is too large to show",
+      "answer_expired": "The response is no longer available — refresh",
+      "invalid_params": "Invalid request parameters",
+      "workspace_not_found": "No workspace to open the tab in — select a workspace in Orca and try again",
+      "workspace_remote": "The workspace is on another host — the Sentry tab and files open only in workspaces on this computer",
+      "tab_open_failed": "Orca could not open the Sentry tab — try again",
+      "marker_not_file": "Sentry.sentry in the workspace root is a link or a folder, not a file — remove it and try again",
+      "file_open_failed": "Orca could not open the file in the editor — try again"
+    }
+  },
+  "ru": {
+    "common": {
+      "cancel": "Отмена",
+      "confirm": "Подтвердить",
+      "ok": "OK",
+      "save": "Сохранить",
+      "add": "Добавить",
+      "check": "Проверить",
+      "edit": "Изменить",
+      "delete": "Удалить",
+      "retry": "Повторить",
+      "reload": "Перезагрузить",
+      "refresh": "Обновить",
+      "actions": "Действия",
+      "openInSentry": "Открыть в Sentry"
+    },
+    "app": {
+      "openInOrca": "Откройте панель внутри Orca"
+    },
+    "update": {
+      "message": "Плагин Sentry обновлён. Перезагрузите панель (если Orca попросит — сначала одобрите)."
+    },
+    "time": {
+      "justNow": "только что"
+    },
+    "toast": {
+      "connectionAdded": "Подключение добавлено",
+      "connectionSaved": "Подключение сохранено",
+      "connectionDeleted": "Подключение удалено",
+      "workerNoReply": "Воркер не отвечает: {{error}}"
+    },
+    "scopes": {
+      "eventRead": {
+        "gives": "список issues, события, стектрейсы, теги, breadcrumbs"
+      },
+      "eventWrite": {
+        "gives": "Resolve, Archive, Unresolve, Assign, Bookmark, Mark as seen"
+      },
+      "orgRead": {
+        "gives": "проверка подключения, данные организации"
+      },
+      "projectRead": {
+        "gives": "фильтр и имена проектов"
+      },
+      "memberRead": {
+        "gives": "список участников для Assign"
+      },
+      "teamRead": {
+        "gives": "Assign на команду"
+      },
+      "hint": "Нужно право {{section}}: {{level}} ({{scope}}) — {{gives}}",
+      "hintUnknown": "Нужен scope {{scope}}",
+      "notChecked": "не проверено",
+      "notCheckedHint": "Права токена не проверены — «Проверить» в меню подключения",
+      "missing": "нет прав: {{list}}",
+      "required": " (обязательно)",
+      "sectionNeeds": "{{section}}: нужен {{level}}{{required}} — {{gives}}",
+      "warning": {
+        "orgToken": "Organization Token (sntrys_) имеет только scope org:ci — для issues нужен Personal Token (sntryu_).",
+        "missingScope": "У токена нет scope {{scope}}"
+      },
+      "helpSummary": "Какие права выбрать при создании токена",
+      "colSection": "Раздел формы",
+      "colChoose": "Выбрать",
+      "colGives": "Что даёт в плагине",
+      "helpNote": "* обязательно — без них issues не загрузятся; остальное включает отдельные действия. «Assign to me» — только Personal Token."
+    },
+    "connections": {
+      "title": "Подключения",
+      "empty": "Нет подключений",
+      "emptyText": "Подключите self-hosted Sentry или sentry.io, чтобы видеть issues.",
+      "loadFailed": "Не удалось загрузить подключения",
+      "newTitle": "Новое подключение",
+      "editTitle": "Изменить подключение",
+      "fieldName": "Название",
+      "fieldUrl": "URL Sentry",
+      "urlHint": "sentry.io — https://sentry.io (регион: https://de.sentry.io); self-hosted — адрес вашего сервера",
+      "fieldOrg": "Организация (slug)",
+      "fieldToken": "Токен",
+      "fieldTokenNew": "Новый токен",
+      "tokenKeep": "Пусто — оставить текущий",
+      "tokenHint": "Personal Token (sntryu_). Хранится в системной связке ключей.",
+      "testing": "Проверяю подключение…",
+      "testOrg": "Организация: {{name}} ({{slug}})",
+      "testUser": "Пользователь: {{name}}",
+      "testNoUser": "Токен без пользователя (internal integration)",
+      "testScopes": "Scopes: {{list}}",
+      "testWarn": "Подключено, но есть предупреждения",
+      "testBad": "Токен не подходит",
+      "testOk": "Подключение работает",
+      "working": "{{name}}: подключение работает",
+      "workingOrg": "{{name}}: подключение работает ({{org}})",
+      "deleteTitle": "Удалить подключение?",
+      "deleteMessage": "«{{name}}» и его токен будут удалены.",
+      "makeActive": "Сделать активным",
+      "activeTitle": "Активное подключение",
+      "noToken": "нет токена",
+      "noTokenHint": "Токен не найден — измените подключение"
+    },
+    "periods": {
+      "h1": "1 час",
+      "h24": "24 часа",
+      "d7": "7 дней",
+      "d14": "14 дней",
+      "d30": "30 дней",
+      "d90": "90 дней"
+    },
+    "sorts": {
+      "date": "Последние",
+      "new": "Новые",
+      "freq": "Частые",
+      "user": "По пользователям"
+    },
+    "issues": {
+      "allProjects": "Все проекты",
+      "allEnvironments": "Все окружения",
+      "project": "Проект",
+      "environment": "Окружение",
+      "period": "Период",
+      "sort": "Сортировка",
+      "lookupFailed": "Справочник не загружен: {{error}}",
+      "untitled": "(без заголовка)",
+      "lastEvent": "Последнее событие: {{date}}",
+      "assignedTo": "Назначено: {{name}}",
+      "eventsTitle": "Событий: {{count, number}}",
+      "usersTitle": "Пользователей: {{count, number}}",
+      "eventsIn24h_one": "{{count, number}} событие за 24 ч",
+      "eventsIn24h_few": "{{count, number}} события за 24 ч",
+      "eventsIn24h_many": "{{count, number}} событий за 24 ч",
+      "eventsIn24h_other": "{{count, number}} события за 24 ч",
+      "noLink": "Нет ссылки на issue",
+      "openCancelled": "Открытие отменено",
+      "loadFailed": "Не удалось загрузить issues",
+      "scopesHint": "Проверьте scopes токена: для списка issues нужен event:read.",
+      "empty": "Issues не найдены",
+      "emptyHint": "Измените запрос, фильтры или период.",
+      "loadMore": "Ещё",
+      "loadingMore": "Загрузка…",
+      "search": "Поиск issues",
+      "searchHint": "Синтаксис поиска Sentry: is:unresolved, level:error, assigned:me, release:latest, свободный текст",
+      "backToList": "К списку issues"
+    },
+    "card": {
+      "back": "Назад",
+      "issueFailed": "Не удалось загрузить issue",
+      "eventFailed": "Не удалось загрузить событие",
+      "issueNotFound": "Issue не найден — возможно, удалён или объединён с другим",
+      "eventNotFound": "Событие не найдено — удалено или вышло за срок хранения",
+      "eventTrimmed": "Событие слишком большое — часть данных урезана, чтобы уместиться в панели. Полностью — в Sentry.",
+      "loadingEvent": "Загрузка события…",
+      "unassigned": "Не назначено",
+      "bookmarked": "В закладках",
+      "priority": "Приоритет",
+      "events": "События",
+      "users": "Пользователи",
+      "firstSeen": "Впервые",
+      "lastSeen": "Последнее",
+      "firstRelease": "Первый релиз",
+      "lastRelease": "Последний релиз",
+      "oldest": "Самое раннее событие",
+      "prev": "Предыдущее событие",
+      "next": "Следующее событие",
+      "latest": "Последнее событие",
+      "eventHeadId": "ID: {{id}}",
+      "eventHeadCopy": "Скопировать ID события {{id}}",
+      "eventHeadCopied": "ID скопирован",
+      "eventHeadCopyManual": "Скопируйте вручную",
+      "eventHeadJson": "JSON",
+      "eventHeadJsonTitle": "JSON события в Sentry (откроется в браузере, нужна сессия Sentry)",
+      "eventHeadOpen": "Событие в Sentry",
+      "eventHeadOpenTitle": "Открыть событие в Sentry",
+      "stacktrace": "Стектрейс",
+      "newestFirst": "Последний вызов сверху",
+      "oldestFirst": "Последний вызов снизу",
+      "unhandled": "не обработано",
+      "noFrames": "Нет кадров стека",
+      "thread": "Поток {{id}}",
+      "systemFrames_one": "{{count, number}} системный кадр",
+      "systemFrames_few": "{{count, number}} системных кадра",
+      "systemFrames_many": "{{count, number}} системных кадров",
+      "systemFrames_other": "{{count, number}} системного кадра",
+      "tags": "Теги",
+      "tagDist": "Распределение тегов",
+      "tagDistFailed": "Не удалось загрузить распределение тегов: {{error}}",
+      "tagDistOther": "Остальные значения",
+      "tagDistMore": "Ещё теги: {{count}}",
+      "tagDistLess": "Скрыть теги",
+      "tagDistLead": "{{pct}} {{value}}",
+      "breadcrumbs": "Breadcrumbs",
+      "crumbsTrimmed": "Показаны последние {{kept}} из {{total}}",
+      "crumbTime": "Время",
+      "crumbCategory": "Категория",
+      "crumbMessage": "Сообщение",
+      "crumbData": "Данные",
+      "crumbDataCut": "данные обрезаны",
+      "crumbExpand": "Развернуть",
+      "crumbCollapse": "Свернуть",
+      "request": "Запрос",
+      "query": "Query",
+      "fragment": "Fragment",
+      "contentType": "Тип содержимого",
+      "headers": "Заголовки",
+      "body": "Тело",
+      "context": "Контекст",
+      "user": "Пользователь",
+      "release": "Релиз",
+      "os": "ОС",
+      "browser": "Браузер",
+      "runtime": "Среда выполнения",
+      "device": "Устройство",
+      "platform": "Платформа",
+      "statuses": {
+        "unresolved": "Не решено",
+        "resolved": "Решено",
+        "ignored": "В архиве",
+        "reprocessing": "Переобработка"
+      },
+      "substatuses": {
+        "ongoing": "Продолжается",
+        "new": "Новое",
+        "regressed": "Регрессия",
+        "escalating": "Нарастает",
+        "archived_until_escalating": "До нарастания",
+        "archived_until_condition_met": "До условия",
+        "archived_forever": "Навсегда"
+      },
+      "priorities": {
+        "high": "Высокий",
+        "medium": "Средний",
+        "low": "Низкий"
+      }
+    },
+    "notify": {
+      "status": "Sentry",
+      "statusNew_one": "Sentry · {{count}} новый",
+      "statusNew_few": "Sentry · {{count}} новых",
+      "statusNew_many": "Sentry · {{count}} новых",
+      "statusNew_other": "Sentry · {{count}} новых",
+      "title": "Новый issue Sentry · {{project}}",
+      "titleNoProject": "Новый issue Sentry",
+      "tooltipIdle": "Sentry: открыть таб",
+      "tooltipChecked": "{{connection}} — проверено {{time}}",
+      "tooltipError": "{{connection}} — проверка не удалась {{time}}: {{error}}",
+      "tooltipPaused": "{{connection}} — лимит запросов Sentry, следующая проверка после {{time}}",
+      "checkNow": "Проверить сейчас",
+      "checking": "Проверка…",
+      "checkedAt": "Проверено {{time}}",
+      "newIssues_one": "{{count}} новый",
+      "newIssues_few": "{{count}} новых",
+      "newIssues_many": "{{count}} новых",
+      "newIssues_other": "{{count}} новых",
+      "newIssuesHint": "Показать новые issues",
+      "checkNone": "Новых issues нет",
+      "checkDone_one": "{{count}} новый issue",
+      "checkDone_few": "{{count}} новых issues",
+      "checkDone_many": "{{count}} новых issues",
+      "checkDone_other": "{{count}} новых issues",
+      "checkFailed": "Проверка не удалась: {{error}}"
+    },
+    "actions": {
+      "resolve": "Решить",
+      "resolveNextRelease": "Решить в следующем релизе",
+      "unresolve": "Вернуть в нерешённые",
+      "archive": "В архив",
+      "archiveUntilEscalating": "До нарастания",
+      "archiveForHours_one": "На {{count, number}} час",
+      "archiveForHours_few": "На {{count, number}} часа",
+      "archiveForHours_many": "На {{count, number}} часов",
+      "archiveForHours_other": "На {{count, number}} часа",
+      "archiveForDays_one": "На {{count, number}} день",
+      "archiveForDays_few": "На {{count, number}} дня",
+      "archiveForDays_many": "На {{count, number}} дней",
+      "archiveForDays_other": "На {{count, number}} дня",
+      "archiveForever": "Навсегда",
+      "archiveForeverTitle": "Архивировать навсегда?",
+      "archiveForeverText": "Issue останется в архиве, даже если начнёт нарастать, — новые события не вернут её в список нерешённых.",
+      "archiveForeverOk": "В архив навсегда",
+      "assign": "Назначить",
+      "assignMe": "Назначить на меня",
+      "unassign": "Снять назначение",
+      "members": "Участники",
+      "teams": "Команды",
+      "searchPeople": "Найти участника или команду…",
+      "noAccess": "Нет доступа",
+      "nobody": "Никого нет",
+      "loading": "Загрузка…",
+      "bookmark": "В закладки",
+      "unbookmark": "Убрать из закладок",
+      "markSeen": "Отметить просмотренной",
+      "timeoutRechecked": "Sentry не ответил вовремя — действие могло примениться; перечитываю issue",
+      "done": {
+        "resolved": "Решено",
+        "resolvedNextRelease": "Решено в следующем релизе",
+        "archived": "В архиве",
+        "unresolved": "Возвращено в нерешённые",
+        "assigned": "Назначено: {{name}}",
+        "unassigned": "Назначение снято",
+        "bookmarked": "Добавлено в закладки",
+        "unbookmarked": "Убрано из закладок",
+        "seen": "Отмечено просмотренной"
+      }
+    },
+    "tab": {
+      "open": "Открыть в табе",
+      "opened": "Таб Sentry открыт",
+      "pickIssue": "Выберите issue в списке",
+      "pickIssueHint": "Здесь появятся её стектрейс, теги и breadcrumbs.",
+      "toggleList": "Список issues"
+    },
+    "frame": {
+      "open": "Открыть в редакторе: {{path}}",
+      "notFound": "Файл не найден в текущем workspace",
+      "noWorkspace": "Нет workspace, в котором открыть файл, — выберите workspace в Orca и повторите"
+    },
+    "error": {
+      "connection_not_found": "Подключение не найдено — обновите список",
+      "no_active_connection": "Нет активного подключения к Sentry",
+      "invalid_url": "Неверный URL Sentry: он должен начинаться с https:// или http:// и не содержать логин и пароль",
+      "invalid_org": "Укажите slug организации (как в URL Sentry: …/organizations/<slug>/)",
+      "invalid_token": "Токен не указан или не подходит — введите его в настройках подключения",
+      "secrets_unavailable": "Хранилище секретов недоступно (нет OS keyring) — токен сохранить нельзя",
+      "sentry_unauthorized": "Sentry отклонил токен — он неверный или истёк",
+      "sentry_forbidden": "Нет доступа — у токена не хватает прав. Проверьте scopes (таблица прав — в форме подключения)",
+      "sentry_not_found": "Не найдено — проверьте URL и slug организации",
+      "sentry_rate_limited": "Слишком много запросов к Sentry — повторите через минуту",
+      "sentry_unavailable": "Ошибка сервера Sentry — повторите позже",
+      "network_error": "Sentry недоступен — проверьте URL и сеть",
+      "timeout": "Sentry не ответил вовремя",
+      "bad_response": "Ответ не похож на Sentry API — проверьте URL",
+      "answer_too_large": "Ответ слишком большой, чтобы его показать",
+      "answer_expired": "Ответ больше недоступен — обновите",
+      "invalid_params": "Неверные параметры запроса",
+      "workspace_not_found": "Не найден workspace для таба — выберите workspace в Orca и повторите",
+      "workspace_remote": "Workspace на другом хосте — таб Sentry и файлы открываются только в workspace на этом компьютере",
+      "tab_open_failed": "Orca не смогла открыть таб Sentry — повторите",
+      "marker_not_file": "Sentry.sentry в корне workspace — ссылка или папка, а не файл. Удалите его и повторите",
+      "file_open_failed": "Orca не смогла открыть файл в редакторе — повторите"
+    }
+  }
+} /*@end*/;
 
 /** BCP-47 из настройки Orca → поддерживаемый язык ('ru' | 'en'); неизвестный/пустой → 'en'. */
 function pickLocale(tag) {
@@ -1826,6 +2506,7 @@ function createI18n(locale, catalogs) {
 const LOCALE = pickLocale(globalThis.window?.orca?.locale);
 const { t, exists: tExists, fmtDate, fmtRelative, fmtNumber } = createI18n(LOCALE, I18N_CATALOGS);
 
+/* ==== panel/core/dom.js ==== */
 const $ = (sel, root = document) => root.querySelector(sel);
 
 function h(tag, props, ...children) {
@@ -1914,6 +2595,7 @@ function icon(name, size = 14) {
   return s;
 }
 
+/* ==== panel/core/errors.js ==== */
 /**
  * Текст ошибки для пользователя. Воркер кладёт стабильный код префиксом message: `[sentry_forbidden] Access denied
  * (403): detail` (ADR 0007). Известный код → перевод, `detail` Sentry (после первого ': ') — как есть;
@@ -1934,6 +2616,7 @@ function errText(e) {
 
 const errCode = (e) => ERROR_PREFIX.exec(e?.message || '')?.[1];
 
+/* ==== panel/core/overlays.js ==== */
 function toast(msg, kind = 'ok', ms, action) {
   const el = h(
     'div',
@@ -2244,6 +2927,7 @@ function menu(anchor, items, opts = {}) {
   return el;
 }
 
+/* ==== panel/core/transport.js ==== */
 // Подставляется tools/build.mjs из worker/protocol.mjs — не редактировать руками.
 const REQ = /*@protocol*/ {"ping":"ping","answerPart":"answer.part","connectionsList":"connections.list","connectionsSave":"connections.save","connectionsDelete":"connections.delete","connectionsSetActive":"connections.setActive","connectionsTest":"connections.test","issuesList":"issues.list","issuesGet":"issues.get","issuesEvent":"issues.event","issuesTags":"issues.tags","projectsList":"projects.list","environmentsList":"environments.list","notifyCheck":"notify.check","notifyLocale":"notify.locale","issuesUpdate":"issues.update","membersList":"members.list","teamsList":"teams.list","usersMe":"users.me","tabOpen":"tab.open","frameOpen":"frame.open"} /*@end*/
 
@@ -2300,6 +2984,7 @@ function pluginUpdated() {
   );
 }
 
+/* ==== panel/core/external.js ==== */
 async function openInSentry(url) {
   // permalink приходит из Sentry — открываем только http(s).
   if (!hasOrca || typeof url !== 'string' || !/^https?:\/\//i.test(url)) {
@@ -2316,6 +3001,7 @@ async function openInSentry(url) {
   }
 }
 
+/* ==== panel/core/theme.js ==== */
 // Светлая/тёмная тема — класс html.light (палитра — styles/theme.css); определяем по яркости фона из --orca-background.
 function syncTheme() {
   const probe = h('div', {
@@ -2349,6 +3035,7 @@ function initTheme() {
   }
 }
 
+/* ==== panel/core/router.js ==== */
 // Роутер экранов панели (ADR 0011): маршрут — { name, params }, текущий и стек «Назад» живут в самом роутере, а не в
 // location.hash/history — во фрейме Orca они не проверены. Модуль без DOM и импортов: тесты берут его как есть.
 
@@ -2452,6 +3139,7 @@ function createRouter(initial = DEFAULT_ROUTE) {
 
 const router = createRouter();
 
+/* ==== panel/core/state.js ==== */
 // Какой экран открыт — в router (core/router.js). backScroll: позиция списка при уходе в карточку; viewIssues
 // восстанавливает её один раз.
 // pinConn/pinnedId: таб (ORC-6) держит своё подключение — из маркера или выбранное в нём, сайдбар следует активному.
@@ -2526,6 +3214,7 @@ const card = {
   listScroll: 0,
 };
 
+/* ==== panel/core/format.js ==== */
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 // Время и числа — Intl.* из i18n.js (fmtRelative/fmtDate/fmtNumber) с языком Orca.
@@ -2618,6 +3307,7 @@ function crumbParts(b) {
   return { summary, source, messageJson, data: dataDup ? null : dataVal, dataCut };
 }
 
+/* ==== panel/core/scopes.js ==== */
 // Карта scopes (ORC-10) — синхронно с SCOPES в worker/connections.mjs; section/level — как в форме токена Sentry.
 const SCOPE_MAP = [
   {
@@ -2737,6 +3427,7 @@ const scopeHelp = () =>
     h('div', null, t('scopes.helpNote')),
   );
 
+/* ==== panel/views/connections.js ==== */
 const TEST_TIMEOUT_MS = 40000; // два запроса к Sentry по 15 с
 
 const hostOf = (url) => {
@@ -2958,6 +3649,7 @@ async function viewConnections(prefetched) {
   );
 }
 
+/* ==== panel/views/notify-bar.js ==== */
 const CHECK_TIMEOUT_MS = 40000;
 
 function fillNotifyBar(bar) {
@@ -3011,6 +3703,7 @@ async function checkNow() {
   }
 }
 
+/* ==== panel/views/frame-open.js ==== */
 // Воркер ищет файл stat'ами и ждёт CLI Orca (до 15 с) — запас сверху.
 const FRAME_OPEN_TIMEOUT_MS = 20000;
 
@@ -3062,6 +3755,7 @@ function frameFile(f, file) {
   );
 }
 
+/* ==== panel/views/crumbs.js ==== */
 const CRUMB_LEVELS = ['fatal', 'error', 'warning', 'info', 'debug'];
 
 const crumbTimeFormat = new Intl.DateTimeFormat(LOCALE, {
@@ -3133,6 +3827,7 @@ function crumbRow(b) {
   );
 }
 
+/* ==== panel/views/issue-sections.js ==== */
 // null-дату Intl отформатировал бы как 1970 год.
 const when = (iso, fmt = relTime) => (iso ? fmt(iso) : '—');
 
@@ -3384,6 +4079,7 @@ function contextSection(ev) {
   return rows ? section('context', t('card.context'), rows) : null;
 }
 
+/* ==== panel/views/event-head.js ==== */
 // «.» и «..» encodeURIComponent не меняет, а в пути URL они — dot-segment: ссылка ушла бы на другой ресурс.
 const seg = (v) => (v === '.' || v === '..' ? null : encodeURIComponent(v));
 
@@ -3495,6 +4191,7 @@ function eventHead() {
   );
 }
 
+/* ==== panel/views/issues.js ==== */
 const PERIODS = [
   ['1h', t('periods.h1')],
   ['24h', t('periods.h24')],
@@ -3928,6 +4625,7 @@ async function viewIssues() {
   return node;
 }
 
+/* ==== panel/views/tag-dist.js ==== */
 // Теги — вторичная секция: запрос идёт параллельно карточке, не блокирует её и не показывает тост.
 const TAGS_TIMEOUT_MS = 20000;
 const COLLAPSED_TAGS = 6;
@@ -4109,6 +4807,7 @@ async function loadTagDist() {
   }
 }
 
+/* ==== panel/views/issue.js ==== */
 // Событие приходит урезанным воркером (worker/trim-event.mjs) — до 900 KiB, разбор может занять время.
 const CARD_TIMEOUT_MS = 40000;
 
@@ -4385,6 +5084,7 @@ async function viewIssue() {
   return node;
 }
 
+/* ==== panel/views/actions.js ==== */
 // EV_ISSUES_CHANGED: `{ ids, connectionId }` — после PUT (здесь); `{ fresh, checkedAt }` — поллер ORC-8 (notify-bar).
 const UPDATE_TIMEOUT_MS = 40000; // PUT + перечитывание issues — запросы к Sentry по 15 с
 
@@ -4779,6 +5479,7 @@ async function refreshChanged(ids, connectionId) {
   rerenderIssues(foreign);
 }
 
+/* ==== panel/shell.js ==== */
 // Экран маршрута → вьюха (async: запросы к воркеру). Новый экран — модуль в views/, маршрут в core/router.js и строка тут.
 const views = { connections: viewConnections, issues: viewIssues, issue: viewIssue };
 
@@ -4866,6 +5567,7 @@ async function renderMain() {
   }
 }
 
+/* ==== panel/layouts/tab.js ==== */
 // Раскладка полноэкранного таба (ORC-6, ADR 0012): слева список (aside#side), справа экран маршрута (main) — карточка,
 // подключения или подсказка. Вьюхи те же, что в сайдбаре; таб — custom editor файла-маркера Sentry.sentry: с чего
 // начать и что показать после повторного tab.open, говорит маркер { connectionId, issueId } и событие tab.show.
@@ -5068,6 +5770,7 @@ async function mountTab() {
   });
 }
 
+/* ==== panel/app.js ==== */
 // Панель Orca Sentry: plain JS без зависимостей, общий для сайдбара и таба. Точка входа — тема, роутер, раскладка,
 // подписки на события воркера; экраны — views/*.js, общее — core/*.js (ADR 0011), раскладка таба — layouts/tab.js
 // (ADR 0012). tools/build.mjs склеивает модули в один <script type="module">: порядок — MODULES в tools/build.mjs.

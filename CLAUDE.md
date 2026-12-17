@@ -20,11 +20,11 @@ Assign, Bookmark…), несколько подключений (self-hosted ≥
 
 ```bash
 bun install                          # один раз в воркспейсе: dev-инструмент Biome (runtime-зависимостей нет)
-bun run format                       # Biome: формат + автофиксы линта (biome.jsonc); правит файлы
-bun run check                        # гейт: build → biome check → тесты → orca plugin validate → check
-node tools/build.mjs                 # собрать panel/sidebar.html и panel/tab-built.html из
-                                     # index.html/tab.html + стили (STYLES) + app.js (инлайн: web-клиент
-                                     # Orca грузит фрейм одним sandboxed-документом)
+bun run format                       # build + Biome: формат + автофиксы линта (biome.jsonc); правит файлы
+bun run check                        # гейт: build --check → biome check → тесты → orca plugin validate → check
+node tools/build.mjs [--check]       # собрать panel/sidebar.html и panel/tab-built.html из
+                                     # index.html/tab.html + стили (STYLES) + модули (инлайн, блоки под баннерами
+                                     # файлов: телефон получает только entry); --check — свежесть без записи
 node --test 'tests/**/*.test.mjs' '.claude/hooks/*.test.mjs'   # все тесты (node:test, без зависимостей)
 orca plugin validate .               # манифест и файлы так, как их загрузит Orca
 orca plugin inspect .                # что плагин контрибьютит и какой доступ просит
@@ -51,7 +51,7 @@ capabilities), `worker/` (`main.mjs` — активация; хендлеры п
 и `.css` рядом с модулем (`views/*.css`, `layouts/tab.css`), слои `@layer` и порядок — `STYLES`,
 [ADR 0011](.claude/docs/decisions/0011-panel-modules-router.md), таб —
 [ADR 0012](.claude/docs/decisions/0012-tab-marker-layout.md);
-`sidebar.html`, `tab-built.html` — сборка, не править руками),
+`sidebar.html`, `tab-built.html` — сборка в коммитах, не править руками; `linguist-generated` в `.gitattributes`),
 `tools/` (build, check-commit-msg, release, css-nesting), `tests/` (node:test), `assets/` (icon.png),
 `biome.jsonc` + `package.json` (только dev-скрипты и Biome), `.githooks/` (pre-commit, commit-msg),
 `.changeset/` (описания изменений по тикетам — [ADR 0002](.claude/docs/decisions/0002-release-model.md);
