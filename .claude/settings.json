@@ -3,6 +3,9 @@
     "allow": [
       "Bash(node tools/*)",
       "Bash(node --test *)",
+      "Bash(bun install)",
+      "Bash(bun run *)",
+      "Bash(bunx biome *)",
       "Bash(orca plugin validate *)",
       "Bash(orca plugin inspect *)",
       "Bash(orca plugin check *)",
