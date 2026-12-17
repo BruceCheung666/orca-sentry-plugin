@@ -98,6 +98,10 @@ Git Control v0.17.1; docs.sentry.io). Новый камень — отдельн
 - Dev-цикл: `orca plugin dev load <dir> --approve <fp>`; изменение capabilities
   требует нового fingerprint; `dev watch` стримит логи и перезагрузки; `dev request`
   зовёт хендлер без панели.
+- (2026-12-17, ORC-3) Fingerprint dev-загрузки привязан к `contentIdentity: dev:<путь
+  папки>` — каждый новый воркспейс даёт новый fp при неизменных манифесте и доступе.
+  Правки кода внутри той же папки нового одобрения не требуют; координатор перед
+  одобрением сверяет список доступа в `orca plugin dev load <dir> --json` (без `--approve`).
 
 ## Sentry API
 
