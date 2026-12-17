@@ -8,7 +8,8 @@
 
 - Затронутый тест-файл: `node --test tests/<файл>.test.mjs > .tmp/test.log
   2>&1; tail -n 15 .tmp/test.log` (`.tmp/` воркспейса — в `.gitignore`).
-- После правки `panel/*` — `node tools/build.mjs` (иначе сборка в диффе отстанет).
+- Страниц панели в git нет (ORC-32): в воркспейсе после `bun install` и после правки `panel/*` — `node tools/build.mjs`
+  перед `dev load`/`validate`/`shot` (`bun run check` и `format` собирают сами).
 - Хендлер воркера без UI — `orca plugin dev request . <name> --data '<json>'` (нужен
   загруженный dev-плагин; одна dev-папка на ключ — [process/workspaces.md](process/workspaces.md)).
 
@@ -16,7 +17,7 @@
 
 ```bash
 bun run format          # build + Biome: формат + автофиксы линта (biome.jsonc); правит файлы
-bun run check           # = build --check (сборка свежая) → biome check → тесты → orca plugin validate → orca plugin check
+bun run check           # = build → biome check → тесты → orca plugin validate → orca plugin check
 orca plugin inspect .   # глазами: capabilities не выросли без решения в тикете
 ```
 
@@ -31,7 +32,7 @@ orca plugin inspect .   # глазами: capabilities не выросли бе�
 
 Когда тикет менял манифест, панель, таб или контракт запросов:
 
-1. `orca plugin dev load <папка> --approve <fp>` (fp печатает первый запуск; новые
+1. `node tools/build.mjs`, затем `orca plugin dev load <папка> --approve <fp>` (fp печатает первый запуск; новые
    capabilities требуют нового одобрения — его даёт владелец).
 2. `orca plugin open <ключ> --panel sentry` — панель открылась, тема (светлая/тёмная)
    применилась, нет ошибок в `orca plugin logs <ключ>`.
@@ -51,6 +52,6 @@ orca plugin inspect .   # глазами: capabilities не выросли бе�
 ## Красный прогон
 
 Перед диагностикой проверить: чужой параллельный прогон (`ps aux | grep "node
---test"`), устаревшая база воркспейса (`git log -1` против main), несвежая сборка
-панели. Фикс теста начинать только когда шум исключён; файл из скоупа обязан
+--test"`), устаревшая база воркспейса (`git log -1` против main), несобранная или
+несвежая сборка панели (`node tools/build.mjs`). Фикс теста начинать только когда шум исключён; файл из скоупа обязан
 пройти и соло, и в полном прогоне.

@@ -8,7 +8,7 @@
     "check:format": "biome check .",
     "test": "node --test 'tests/**/*.test.mjs' '.claude/hooks/*.test.mjs'",
     "build": "node tools/build.mjs",
-    "check": "node tools/build.mjs --check && bun run check:format && bun run test && orca plugin validate . && orca plugin check ."
+    "check": "node tools/build.mjs && bun run check:format && bun run test && orca plugin validate . && orca plugin check ."
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.15"

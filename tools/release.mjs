@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 // Релиз из changesets (.claude/docs/decisions/0002-release-model.md): бамп version в
 // orca-plugin.json, секция в CHANGELOG.md, удаление применённых .changeset/*.md.
-//   node tools/release.mjs [--dry-run] [--root <dir>]
-// Git (коммит, тег) — за координатором, скрипт его не трогает.
+//   node tools/release.mjs [--dry-run] [--root <dir>] [--git]
+// Без --git git не трогается. С --git (ADR 0002, ORC-32): коммит версии на текущей ветке и отдельный релизный коммит
+// с собранными страницами панели на detached HEAD + аннотированный тег vX.Y.Z; ветка дальше коммита версии не
+// двигается, push — вручную, только по слову владельца.
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -89,11 +92,77 @@ export function applyRelease(plan, { root }) {
   }
 }
 
+const PAGES = ['panel/sidebar.html', 'panel/tab-built.html'];
+const BUILD = [process.execPath, 'tools/build.mjs'];
+const CHECKS = [
+  ['orca', 'plugin', 'validate', '.'],
+  ['orca', 'plugin', 'release-entry', '.'],
+];
+
+const run = (root, [cmd, ...args]) => {
+  try {
+    return execFileSync(cmd, args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  } catch (err) {
+    // Без stderr причина (хук, git, orca validate) теряется: в message execFileSync его нет.
+    throw new Error(`${[cmd, ...args].join(' ')}: ${String(err.stderr || err.stdout || err.message).trim()}`);
+  }
+};
+const git = (root, ...args) => run(root, ['git', ...args]);
+
+/**
+ * Релизный коммит: страницы панели в `main` не лежат (ADR 0011), а установка по Git URL берёт файлы коммита без
+ * сборки — поэтому сборка едет в отдельном коммите под тегом. Вызывать с HEAD на коммите версии, на ветке.
+ * Возвращает { sha, tag }; ветка остаётся на коммите версии.
+ */
+export function releaseBundle({ root, to, build = BUILD, checks = CHECKS }) {
+  const branch = git(root, 'symbolic-ref', '--short', '-q', 'HEAD');
+  const tag = `v${to}`;
+  git(root, 'switch', '--detach');
+  try {
+    run(root, build);
+    git(root, 'add', '-f', '--', ...PAGES);
+    git(root, 'commit', '-m', `chore: release bundle ${tag}`);
+    const sha = git(root, 'rev-parse', 'HEAD');
+    const files = git(root, 'ls-tree', '-r', '--name-only', 'HEAD').split('\n');
+    const missing = PAGES.filter((p) => !files.includes(p));
+    if (missing.length) {
+      throw new Error(`релизный коммит ${sha} без ${missing.join(', ')}`);
+    }
+    for (const check of checks) {
+      run(root, check);
+    }
+    git(root, 'tag', '-a', tag, '-m', `Release ${tag}`, sha);
+    return { sha, tag };
+  } finally {
+    git(root, 'switch', branch);
+    // Страницы отслеживались в релизном коммите, а в ветке их нет: switch удалил их с диска — вернуть сборку для dev.
+    run(root, build);
+  }
+}
+
+/** Применить релиз и закоммитить версию, затем релизный коммит с тегом. Дерево должно быть чистым, тега ещё нет. */
+export function releaseGit(plan, { root, ...rest }) {
+  if (git(root, 'status', '--porcelain')) {
+    throw new Error('рабочее дерево не чистое — закоммитьте или уберите правки до релиза');
+  }
+  git(root, 'symbolic-ref', '-q', 'HEAD');
+  const tag = `v${plan.to}`;
+  if (git(root, 'tag', '--list', tag)) {
+    throw new Error(`тег ${tag} уже есть`);
+  }
+  applyRelease(plan, { root });
+  git(root, 'add', '-A', '--', 'orca-plugin.json', 'CHANGELOG.md', '.changeset');
+  git(root, 'commit', '-m', `chore: release ${plan.to}`);
+  return releaseBundle({ root, to: plan.to, ...rest });
+}
+
 function parseArgs(argv) {
-  const opts = { dryRun: false, root: process.cwd() };
+  const opts = { dryRun: false, git: false, root: process.cwd() };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--dry-run') {
       opts.dryRun = true;
+    } else if (argv[i] === '--git') {
+      opts.git = true;
     } else if (argv[i] === '--root' && argv[i + 1]) {
       opts.root = resolve(argv[++i]);
     } else {
@@ -106,7 +175,7 @@ function parseArgs(argv) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const opts = parseArgs(process.argv.slice(2));
   if (!opts) {
-    console.error('usage: release.mjs [--dry-run] [--root <dir>]');
+    console.error('usage: release.mjs [--dry-run] [--git] [--root <dir>]');
     process.exit(2);
   }
   try {
@@ -118,6 +187,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(`\nCHANGELOG section:\n\n${plan.changelog}`);
     if (opts.dryRun) {
       console.log('dry run: no files changed');
+    } else if (opts.git) {
+      const { sha, tag } = releaseGit(plan, { root: opts.root });
+      console.log(`released ${plan.to}: version commit on the branch, tag ${tag} on release commit ${sha.slice(0, 9)}`);
+      console.log('not pushed: git push origin <branch> && git push origin ' + tag + " — only on the owner's word");
     } else {
       applyRelease(plan, { root: opts.root });
       console.log(`released ${plan.to}: orca-plugin.json and CHANGELOG.md updated, changesets removed`);

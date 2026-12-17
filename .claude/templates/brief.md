@@ -18,7 +18,7 @@ coordinator.md §2.1. Плейсхолдеры {{...}} заменить; пус�
 
 {{forbidden}}
 - Версию в `orca-plugin.json`; собранные `panel/sidebar.html`, `panel/tab-built.html`
-  руками (только через `node tools/build.mjs`); capabilities манифеста без решения в тикете.
+  руками (только через `node tools/build.mjs`; в git их нет); capabilities манифеста без решения в тикете.
 - Текстовые литералы в UI мимо `t()`; ключ только в одном из `locales/en.json` / `locales/ru.json`
   (каждая новая строка — сразу в оба, CLAUDE.md «Тексты — сразу English + Русский»).
 
@@ -39,7 +39,8 @@ coordinator.md §2.1. Плейсхолдеры {{...}} заменить; пус�
 - В процессе: `node --test tests/<файл>.test.mjs` — лог в `.tmp/test.log`, в чат только итог.
 - Перед сдачей, один раз, на финальном состоянии: `bun run format && bun run check`
   (format правит файлы — затем перепроверить дифф; check = build + biome + тесты +
-  validate + plugin check). Первый раз в воркспейсе — `bun install`.
+  validate + plugin check). Первый раз в воркспейсе — `bun install`, затем `node tools/build.mjs`
+  (страниц панели в git нет) — до `dev load`/`validate`.
 - Smoke в живой Orca (`orca plugin dev load`): {{devLoad}}
 
 ## Бюджет контекста

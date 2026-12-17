@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { applyRelease, planRelease } from '../tools/release.mjs';
+import { applyRelease, planRelease, releaseBundle, releaseGit } from '../tools/release.mjs';
 
 const SCRIPT = new URL('../tools/release.mjs', import.meta.url).pathname;
 const NOW = new Date('2026-12-16T23:30:00Z');
@@ -184,4 +184,130 @@ test('release: битый frontmatter, неизвестный уровень, п
 test('release: неизвестный флаг — exit 2', () => {
   const r = spawnSync(process.execPath, [SCRIPT, '--nope'], { encoding: 'utf8' });
   assert.equal(r.status, 2);
+});
+
+// Git-репо во временной папке .tmp/ воркспейса (не /tmp): настоящий git, подменены только сборка и orca-проверки.
+const TMP = new URL('../.tmp/', import.meta.url).pathname;
+const FAKE_BUILD = `import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+const v = JSON.parse(readFileSync('orca-plugin.json', 'utf8')).version;
+mkdirSync('panel', { recursive: true });
+writeFileSync('panel/sidebar.html', 'sidebar ' + v);
+writeFileSync('panel/tab-built.html', 'tab ' + v);
+`;
+const git = (root, ...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+
+function gitFixture() {
+  mkdirSync(TMP, { recursive: true });
+  const root = mkdtempSync(join(TMP, 'release-git-'));
+  mkdirSync(join(root, 'tools'));
+  writeFileSync(join(root, 'tools', 'build.mjs'), FAKE_BUILD);
+  writeFileSync(join(root, '.gitignore'), 'panel/sidebar.html\npanel/tab-built.html\n');
+  mkdirSync(join(root, '.changeset'));
+  writeFileSync(join(root, '.changeset', 'README.md'), '# Changesets\n');
+  writeFileSync(join(root, '.changeset', 'a.md'), cs('minor', 'Фича'));
+  writeFileSync(join(root, 'orca-plugin.json'), MANIFEST);
+  writeFileSync(join(root, 'CHANGELOG.md'), '# Changelog\n');
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'config', 'user.name', 'test');
+  git(root, 'config', 'user.email', 'test@example.com');
+  git(root, 'config', 'commit.gpgsign', 'false');
+  git(root, 'config', 'tag.gpgsign', 'false');
+  git(root, 'add', '.');
+  git(root, 'commit', '-q', '-m', 'init');
+  return root;
+}
+
+const NODE_BUILD = [process.execPath, 'tools/build.mjs'];
+const CHECK_PAGES = [
+  process.execPath,
+  '-e',
+  "for (const f of ['panel/sidebar.html', 'panel/tab-built.html']) require('node:fs').readFileSync(f)",
+];
+
+test('release --git: main — только коммит версии, тег на релизном коммите с обеими свежими страницами', () => {
+  const root = gitFixture();
+  try {
+    const base = git(root, 'rev-parse', 'HEAD');
+    const plan = planRelease({ root, now: NOW });
+    const { sha, tag } = releaseGit(plan, { root, build: NODE_BUILD, checks: [CHECK_PAGES] });
+    assert.equal(tag, 'v0.2.0');
+
+    assert.equal(git(root, 'symbolic-ref', '--short', 'HEAD'), 'main');
+    assert.deepEqual(git(root, 'rev-list', `${base}..main`).split('\n').length, 1, 'на main один новый коммит');
+    assert.equal(git(root, 'log', '-1', '--format=%s', 'main'), 'chore: release 0.2.0');
+    assert.equal(git(root, 'status', '--porcelain'), '');
+    const mainFiles = git(root, 'ls-tree', '-r', '--name-only', 'main').split('\n');
+    assert.ok(!mainFiles.some((f) => f.startsWith('panel/')), 'страниц в main нет');
+
+    assert.equal(git(root, 'rev-parse', `${tag}^{commit}`), sha);
+    assert.equal(git(root, 'cat-file', '-t', tag), 'tag', 'аннотированный');
+    assert.equal(git(root, 'rev-parse', `${sha}^`), git(root, 'rev-parse', 'main'), 'родитель — коммит версии');
+    assert.equal(git(root, 'show', `${tag}:panel/sidebar.html`), 'sidebar 0.2.0');
+    assert.equal(git(root, 'show', `${tag}:panel/tab-built.html`), 'tab 0.2.0');
+    assert.equal(git(root, 'show', `${tag}:orca-plugin.json`).includes('"0.2.0"'), true);
+    assert.equal(
+      git(root, 'branch', '--contains', sha, '--format=%(refname:short)'),
+      '',
+      'ни одна ветка не содержит релизный коммит',
+    );
+
+    assert.equal(
+      readFileSync(join(root, 'panel', 'sidebar.html'), 'utf8'),
+      'sidebar 0.2.0',
+      'сборка для dev осталась на диске',
+    );
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
+test('release --git: проверка релизного коммита упала — тега нет, ветка на коммите версии, сборка на диске', () => {
+  const root = gitFixture();
+  try {
+    const plan = planRelease({ root, now: NOW });
+    const failing = [process.execPath, '-e', 'process.exit(3)'];
+    assert.throws(() => releaseGit(plan, { root, build: NODE_BUILD, checks: [failing] }));
+    assert.equal(git(root, 'tag', '--list'), '');
+    assert.equal(git(root, 'symbolic-ref', '--short', 'HEAD'), 'main');
+    assert.equal(git(root, 'log', '-1', '--format=%s', 'main'), 'chore: release 0.2.0');
+    assert.equal(readFileSync(join(root, 'panel', 'tab-built.html'), 'utf8'), 'tab 0.2.0');
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
+test('release --git: сборка не создала страницу — релизный коммит не принимается', () => {
+  const root = gitFixture();
+  try {
+    const noop = [process.execPath, '-e', ''];
+    assert.throws(() => releaseBundle({ root, to: '0.1.0', build: noop, checks: [] }));
+    assert.equal(git(root, 'tag', '--list'), '');
+    assert.equal(git(root, 'symbolic-ref', '--short', 'HEAD'), 'main');
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
+test('release --git: грязное дерево, существующий тег, detached HEAD — отказ до любых правок', () => {
+  const root = gitFixture();
+  try {
+    const plan = planRelease({ root, now: NOW });
+    const opts = { root, build: NODE_BUILD, checks: [] };
+    writeFileSync(join(root, 'stray.txt'), 'x');
+    assert.throws(() => releaseGit(plan, opts), /не чистое/);
+    rmSync(join(root, 'stray.txt'));
+
+    git(root, 'tag', 'v0.2.0');
+    assert.throws(() => releaseGit(plan, opts), /уже есть/);
+    git(root, 'tag', '-d', 'v0.2.0');
+
+    git(root, 'switch', '-q', '--detach');
+    assert.throws(() => releaseGit(plan, opts));
+    git(root, 'switch', '-q', 'main');
+
+    assert.equal(JSON.parse(readFileSync(join(root, 'orca-plugin.json'), 'utf8')).version, '0.1.0');
+    assert.equal(git(root, 'rev-list', '--count', 'main'), '1');
+  } finally {
+    rmSync(root, { recursive: true });
+  }
 });

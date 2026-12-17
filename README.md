@@ -18,8 +18,14 @@
   регистрируются через обёртку из `worker/chunk.mjs` (ответ — plain JSON, больше
   960 KiB — частями через `answer.part`); имена хендлеров — `worker/protocol.mjs`.
 - `panel/index.html`, `app.js`, стили (`styles/`, `views/*.css`, `layouts/tab.css`) — исходники панели;
-  `panel/sidebar.html` — результат `node tools/build.mjs` (CSS/JS и протокол инлайнятся), руками не править
-  и коммитить вместе с исходниками.
+  `panel/sidebar.html`, `panel/tab-built.html` — результат `node tools/build.mjs` (CSS/JS и протокол инлайнятся), руками
+  не править; в git их нет (в `.gitignore`), в репозиторий они попадают только в релизном коммите под тегом.
+
+## Установка
+
+Ставьте плагин **с тега релиза** (`vX.Y.Z`): Orca берёт файлы коммита без сборки, а собранные страницы панели лежат
+только в релизном коммите. `orca plugin install owner/repo` из `main` не сработает — страниц панели там нет. Для
+разработки — `bun install && node tools/build.mjs`, затем `orca plugin dev load .`.
 
 ```bash
 node tools/build.mjs                                   # собрать панели

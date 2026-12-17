@@ -149,7 +149,14 @@ Git Control v0.17.1; docs.sentry.io). Новый камень — отдельн
   кроме корневого `.git/`** — `node_modules/` входит, а симлинк `node_modules/.bin/biome` от
   `bun install` даёт «unsafe file path or symlink» (то же у `plugin inspect`). Ignore-механизма
   и списка файлов в манифесте нет. `dev load` пропускает `node_modules/`, `.orca/`, `.git/`.
-  Ставить из папки — только снимок `git archive HEAD | tar -x -C <dir>`; штатно — по Git URL.
+  Ставить из папки — только снимок `git archive <тег> | tar -x -C <dir>`; штатно — по Git URL с тега.
+- (2026-12-17, ORC-32) **Сборка панели (`panel/sidebar.html`, `panel/tab-built.html`) не в `main`** — в
+  `.gitignore`. Установка Orca (Git URL, каталог) берёт файлы коммита без шага сборки, поэтому
+  `orca plugin install owner/repo` из `main` падает (entry нет), а с тега `vX.Y.Z` работает: релизный коммит
+  делает `node tools/release.mjs --git` ([ADR 0011](decisions/0011-panel-modules-router.md), дополнение ORC-21).
+  Ветка воркспейса и свежий clone без `node tools/build.mjs` — без панели: `orca plugin validate`/`dev load`
+  жалуются на отсутствующий entry. `git switch` с релизного коммита на ветку удаляет страницы с диска (были
+  отслеживаемыми) — release.mjs пересобирает их сам.
 - (2026-12-17, ORC-8) Dev-папка на ключ одна: пока ключ занят папкой воркспейса, `dev load`/`dev reload` другой
   папки с тем же ключом падает `plugin_invalid … no plugin found`. Возврат на main при приёмке — сначала
   `orca plugin dev unload <папка воркспейса>`, затем `dev load <main>`.

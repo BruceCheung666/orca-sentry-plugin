@@ -13,40 +13,19 @@ import {
   inlinePage,
   listCss,
   prepareAssets,
-  staleOutputs,
 } from '../tools/build.mjs';
 import { REQUESTS } from '../worker/protocol.mjs';
 
 const HTML =
   '<html><head></head><body><link rel="stylesheet" href="app.css" /><script type="module" src="app.js"></script></body></html>';
 
-test('build: закоммиченные страницы совпадают со свежей сборкой (повторный запуск ничего не меняет)', () => {
+test('build: страницы — по записи PAGES на каждую, сборка детерминирована', () => {
   const pages = build();
   assert.deepEqual(
     Object.keys(pages),
     PAGES.map(([, out]) => out),
   );
-  for (const [out, html] of Object.entries(pages)) {
-    assert.equal(
-      readFileSync(new URL(`../panel/${out}`, import.meta.url), 'utf8'),
-      html,
-      `panel/${out} устарел — node tools/build.mjs`,
-    );
-  }
   assert.deepEqual(build(), pages, 'сборка детерминирована');
-});
-
-test('build --check: устаревший или отсутствующий собранный файл — в списке, свежий — нет', () => {
-  const pages = { 'a.html': 'A', 'b.html': 'B', 'c.html': 'C' };
-  const disk = { 'a.html': 'A', 'b.html': 'old' };
-  const readOut = (out) => {
-    if (!Object.hasOwn(disk, out)) {
-      throw new Error('ENOENT');
-    }
-    return disk[out];
-  };
-  assert.deepEqual(staleOutputs(pages, readOut), ['panel/b.html', 'panel/c.html']);
-  assert.deepEqual(staleOutputs(), [], 'закоммиченная сборка свежая');
 });
 
 test('build: каждый исходник — блок под своим баннером, в порядке STYLES, вендоров, i18n.js и MODULES', () => {

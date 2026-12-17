@@ -131,7 +131,7 @@ main-дереве выглядят одинаково). Затёр чужой �
 
 ### 3.2. Мерж и гейт
 
-Rebase ветки на main → `git merge --ff-only` в main-дерево → гейт в main-дереве
+Rebase ветки на main → `git merge --ff-only` в main-дерево → `node tools/build.mjs` в main-дереве (страниц панели в git нет: после мержа/смены ветки их нет или они устарели — dev-плагин владельца остался бы без панели) → гейт в main-дереве
 ([../verification.md](../verification.md): build, тесты, validate; smoke в живой
 Orca — если тикет менял UI или манифест) → красный гейт: `git reset --hard
 <preMerge>` **только если дерево было чистым**, иначе чинить в воркспейсе.
@@ -159,8 +159,9 @@ dev-папка на ключ одна, smoke воркера её перехва�
   `.changeset/<slug>.md` (формат и уровни — `.changeset/README.md`, модель —
   [../decisions/0002-release-model.md](../decisions/0002-release-model.md)); релиз —
   `node tools/release.mjs` (применяет changesets: бамп версии, `CHANGELOG.md`, удаление
-  файлов) → релиз-коммит `chore: release X.Y.Z` → тег. `orca plugin release-entry .`
-  печатает запись для каталога. Неясно — пикер: «1 — пуш», «2 — тег», «оба».
+  файлов) → коммит версии `chore: release X.Y.Z`; **сборка панели в `main` не попадает** — отдельный релизный
+  коммит под тегом `vX.Y.Z`. Всё это за один вызов `node tools/release.mjs --git` (чистое дерево, ветка main; без
+  push); `orca plugin release-entry .` на теге печатает запись для каталога. Пуш ветки и тега — по слову владельца. Неясно — пикер: «1 — пуш», «2 — тег», «оба».
 - При приёмке (§3) проверять наличие changeset в диффе тикета; нет — вернуть воркеру
   или добавить самому при мерже (отметить в completion-комментарии).
 - Чужой uncommitted WIP в main — §3.

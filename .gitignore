@@ -14,3 +14,7 @@ node_modules/
 
 # Временные файлы агентов: логи тестов, тела писем и отчётов, фейковый Sentry, распаковки (CLAUDE.md)
 .tmp/
+
+# Сборка tools/build.mjs (ADR 0011): в main её нет, в коммит попадает только релизный (tools/release.mjs, git add -f)
+panel/sidebar.html
+panel/tab-built.html

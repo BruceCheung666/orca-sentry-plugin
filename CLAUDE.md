@@ -21,10 +21,11 @@ Assign, Bookmark…), несколько подключений (self-hosted ≥
 ```bash
 bun install                          # один раз в воркспейсе: dev-инструмент Biome (runtime-зависимостей нет)
 bun run format                       # build + Biome: формат + автофиксы линта (biome.jsonc); правит файлы
-bun run check                        # гейт: build --check → biome check → тесты → orca plugin validate → check
-node tools/build.mjs [--check]       # собрать panel/sidebar.html и panel/tab-built.html из
+bun run check                        # гейт: build → biome check → тесты → orca plugin validate → check
+node tools/build.mjs                 # собрать panel/sidebar.html и panel/tab-built.html из
                                      # index.html/tab.html + стили (STYLES) + модули (инлайн, блоки под баннерами
-                                     # файлов: телефон получает только entry); --check — свежесть без записи
+                                     # файлов: телефон получает только entry); в git их нет — после clone/merge/
+                                     # смены ветки пересобрать до dev load/validate
 node --test 'tests/**/*.test.mjs' '.claude/hooks/*.test.mjs'   # все тесты (node:test, без зависимостей)
 orca plugin validate .               # манифест и файлы так, как их загрузит Orca
 orca plugin inspect .                # что плагин контрибьютит и какой доступ просит
@@ -32,8 +33,9 @@ orca plugin dev load . --approve <fp> # загрузить папку в Orca к
 orca plugin dev watch .              # то же + стрим логов и перезагрузок
 orca plugin dev request . <name> --data '<json>'  # вызвать хендлер воркера как panel.request
 orca plugin shot . --panel <id> <out.png>          # PNG панели как её рисует Orca
-node tools/release.mjs [--dry-run]   # релиз: применить .changeset/*.md → version в манифесте,
-                                     # CHANGELOG.md (только координатор, по слову владельца)
+node tools/release.mjs [--dry-run] [--git]  # релиз: применить .changeset/*.md → version в манифесте,
+                                     # CHANGELOG.md (только координатор, по слову владельца); --git — ещё коммит версии
+                                     # на ветке и релизный коммит со сборкой под тегом vX.Y.Z (без push)
 git config core.hooksPath .githooks  # один раз: хуки pre-commit (biome check) и commit-msg (формат сообщения)
 ```
 
@@ -51,7 +53,8 @@ capabilities), `worker/` (`main.mjs` — активация; хендлеры п
 и `.css` рядом с модулем (`views/*.css`, `layouts/tab.css`), слои `@layer` и порядок — `STYLES`,
 [ADR 0011](.claude/docs/decisions/0011-panel-modules-router.md), таб —
 [ADR 0012](.claude/docs/decisions/0012-tab-marker-layout.md);
-`sidebar.html`, `tab-built.html` — сборка в коммитах, не править руками; `linguist-generated` в `.gitattributes`),
+`sidebar.html`, `tab-built.html` — сборка, в `.gitignore`: в `main` её нет, в git она только в релизном коммите под тегом
+(ADR 0011, ORC-32); не править руками),
 `tools/` (build, check-commit-msg, release, css-nesting), `tests/` (node:test), `assets/` (icon.png),
 `biome.jsonc` + `package.json` (только dev-скрипты и Biome), `.githooks/` (pre-commit, commit-msg),
 `.changeset/` (описания изменений по тикетам — [ADR 0002](.claude/docs/decisions/0002-release-model.md);

@@ -3,7 +3,7 @@
 // (ADR 0011, дополнение ORC-21), поэтому CSS (один <style> со слоями @layer), JS (все модули в одном
 // <script type="module">) и каталоги переводов (locales/*.json) инлайнятся; каждый файл — блок с баннером.
 // Вендоры (panel/vendor/) — отдельным путём bundleVendor, каждый в своей области видимости.
-// Запуск после правки исходников панели: node tools/build.mjs; проверка свежести без записи: --check (гейт).
+// Запуск: node tools/build.mjs. Результат не в git (ADR 0011, ORC-32): в коммит он попадает только в релизном (tools/release.mjs).
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -356,32 +356,9 @@ export function build() {
   );
 }
 
-/** Собранные файлы, которые на диске отличаются от свежей сборки (или отсутствуют). */
-export function staleOutputs(pages = build(), readOut = (out) => readFileSync(path.join(panel, out), 'utf8')) {
-  return Object.entries(pages)
-    .filter(([out, html]) => {
-      try {
-        return readOut(out) !== html;
-      } catch {
-        return true;
-      }
-    })
-    .map(([out]) => `panel/${out}`);
-}
-
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const pages = build();
-  if (process.argv.includes('--check')) {
-    const stale = staleOutputs(pages);
-    if (stale.length) {
-      console.error(`${stale.join(', ')}: сборка устарела — node tools/build.mjs`);
-      process.exit(1);
-    }
-    console.log('panel: сборка свежая');
-  } else {
-    for (const [out, html] of Object.entries(pages)) {
-      writeFileSync(path.join(panel, out), html);
-      console.log(`panel/${out}: ${(Buffer.byteLength(html) / 1024).toFixed(0)} KB`);
-    }
+  for (const [out, html] of Object.entries(build())) {
+    writeFileSync(path.join(panel, out), html);
+    console.log(`panel/${out}: ${(Buffer.byteLength(html) / 1024).toFixed(0)} KB`);
   }
 }
