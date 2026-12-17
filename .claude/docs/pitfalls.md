@@ -232,11 +232,37 @@ Git Control v0.17.1; docs.sentry.io). Новый камень — отдельн
   колбэк без аргумента переоценивает фокус и будит наблюдателей, а `false` ставит повторы на паузу (blur фрейма в
   Orca — не повод). `networkMode` по умолчанию `'online'` смотрит `navigator.onLine` фрейма — для запросов к воркеру
   по IPC это ложный сигнал, нужен `'always'`. В Node `isServer === true`: `gcTime` по умолчанию `Infinity`.
+- (2026-12-17, ORC-25; подтверждено на 5.108.8) `client.mount()` обязателен; `isServer === true` в Node, так что
+  `gcTime` по умолчанию `Infinity` и таймеров сборки мусора нет. Камни обёртки (`kit/panel/query.js`): слушатели
+  `QueryObserver` зовутся **синхронно**, в том числе изнутри `subscribe`, — kit оборачивает их в
+  `notifyManager.batchCalls`; `undefined` в опциях наблюдателя перекрывает умолчания клиента (`staleTime: undefined` →
+  0) — пустые поля выбрасываются; `refetch`/`fetchNextPage` с `cancelRefetch: true` по умолчанию отменяют идущий запрос —
+  kit передаёт `false` (двойной клик не плодит запросы); `MutationObserver` держит мутацию с `variables` в
+  `MutationCache`, пока он к ней привязан, а `gcTime: 0` этого не меняет (и вместе с `reset` зацикливает `scheduleGc` у
+  идущей мутации) — для `secret: true` kit убирает запись из кеша на `success`/`error`, `variables` при этом живут в памяти
+  наблюдателя до `reset`/следующего `mutate`/`destroy` компонента (в storage, файлы и логи не попадают); колбэки мутаций в 5.108 получают последним аргументом контекст клиента (kit подменяет его
+  на себя). `fetching`/`mutating` доставляют первое значение асинхронно (состояние на момент доставки), далее — при изменении.
 - (2026-12-17, ORC-24) Сборка вендора (`bundleVendor`, `tools/build.mjs`) понимает только форму ESM из
   `build/modern` 5.108.8: одностроч/многострочные `import { a, b as c } from "./x.js";` и `export { a, b as c };`
   (классы — `var X = class`, без `export const`/`export *`); другая форма в новой версии — ошибка сборки, не молчание.
   Деструктуризация импорта — снимок: build допускает в экспортах только `const`/`function`/`class`/`var X = class|function|{`. Граф файлов пакета без
   циклов, все 23 файла достижимы из `index.js`. Документ панели с вендором ~382 KB (было ~202 KB), тест держит ≤ 768 KiB.
+
+- (2026-12-17, ORC-25, smoke на desktop: временный лог событий во фрейме + `createQueryKit` с `focus: { window, document }`,
+  `refetchOnFocus`, `staleTime: 0`; правка убрана) **Сайдбар, `whenHidden: keep`:** `visibilitychange` (и `hidden`, и `visible`),
+  `window` `focus` и `blur` во фрейм **доходят**. Показ панели (`orca plugin open`, `plugin shot`) даёт `visibilitychange` →
+  `visible` и через ~0.2 с `focus` (`document.hasFocus()` в момент `visible` ещё `false`); `blur` приходит сам по себе (~1 с после
+  показа) — поэтому kit не снимает фокус по `blur`. Свёрнутая панель получает `hidden`. Запросы kit ушли на каждый `visible`/`focus`
+  и не уходили на `hidden`/`blur`: свой `focusManager`-слушатель работает во фрейме Orca. **Таб:** при показе страница получает
+  `hidden` → `visible` за ~0.1 с после загрузки; других переходов не проверяли. Не проверено без рук владельца: смена окна
+  приложения, клик в терминал и обратно, смена таба Orca (`orca worktree activate` туда-обратно событий видимости надёжно не
+  отличил от шума `shot`), web-клиент. Решение: `refetchOnFocus` у списка оставить — `staleTime: 15_000` отсекает лишние запросы.
+  **`window.__REDUX_DEVTOOLS_EXTENSION__`:** `undefined` и во фрейме сайдбара, и во фрейме таба (desktop); `connectDevtools` без
+  расширения — no-op без ошибок. Web-клиент в Chrome с расширением не проверялся. `orca plugin dev request <dir> tab.open` пишет
+  маркер `Sentry.sentry` в **текущий** воркспейс Orca (после `worktree activate main` — в рабочее дерево main): перед ним активируйте свой.
+
+- (2026-12-17, ORC-25) Известное ограничение сборки: проверка дублей `bundleModules` не знает имена верхнего уровня `i18n.js`
+  (он вне `MODULES`) — имя из kit/панели, совпавшее с ними, проявится `SyntaxError` в странице, а не ошибкой build.
 
 ## Процесс (локальные камни)
 

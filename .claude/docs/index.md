@@ -11,6 +11,10 @@ CLAUDE.md автозагружает только каркас: команды, 
 | `researcher` — исследование без правок кода | [pitfalls.md](pitfalls.md) | [decisions/](decisions/README.md), [reviews/](reviews/), типы Orca, docs.sentry.io | — |
 | `worker` — воркер кода в orca-воркспейсе | [process/worker.md](process/worker.md), [process/commits.md](process/commits.md), [pitfalls.md](pitfalls.md) | [process/linear.md](process/linear.md) (отчёт-комментарий), [verification.md](verification.md), [decisions/](decisions/README.md) | [process/coordinator.md](process/coordinator.md) (роль принимающей стороны) |
 
+Код `kit/` (ядро панелей: компонент, store, query-обёртка, логгер/DevTools) и `panel/vendor/` (чужой код как есть) — контракт
+в [decisions/0014-kit.md](decisions/0014-kit.md); правила границ — `tests/kit-boundary.test.mjs`, вендор правится только
+`node tools/vendor.mjs`.
+
 Спорный случай — читай обе обязательные колонки. Шаблон постановки тикета —
 [templates/ticket.md](../templates/ticket.md); разметка Linear — [process/linear.md](process/linear.md).
 Проверки после задач — [verification.md](verification.md). Ревью и ресёрчи —

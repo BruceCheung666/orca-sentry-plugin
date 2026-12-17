@@ -55,6 +55,10 @@ capabilities), `worker/` (`main.mjs` — активация; хендлеры п
 [ADR 0012](.claude/docs/decisions/0012-tab-marker-layout.md);
 `sidebar.html`, `tab-built.html` — сборка, в `.gitignore`: в `main` её нет, в git она только в релизном коммите под тегом
 (ADR 0011, ORC-32); не править руками),
+`kit/` (универсальное ядро панелей Orca-плагинов: `kit/panel/{component,store,query,logger,devtools,report}.js`; kit
+ничего не импортирует из плагина, вендор — только из `query.js`; в сборке — область `__kit`, список — `KIT` в `tools/build.mjs`,
+[ADR 0014](.claude/docs/decisions/0014-kit.md)), `panel/vendor/` (`@tanstack/query-core` как есть, обновляется
+`tools/vendor.mjs`, Biome его не трогает),
 `tools/` (build, check-commit-msg, release, css-nesting), `tests/` (node:test), `assets/` (icon.png),
 `biome.jsonc` + `package.json` (только dev-скрипты и Biome), `.githooks/` (pre-commit, commit-msg),
 `.changeset/` (описания изменений по тикетам — [ADR 0002](.claude/docs/decisions/0002-release-model.md);

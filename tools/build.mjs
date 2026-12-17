@@ -2,7 +2,8 @@
 // Не-desktop клиенты Orca (телефон, browser fallback) получают только текст entry в документе с CSP без 'self'
 // (ADR 0011, дополнение ORC-21), поэтому CSS (один <style> со слоями @layer), JS (все модули в одном
 // <script type="module">) и каталоги переводов (locales/*.json) инлайнятся; каждый файл — блок с баннером.
-// Вендоры (panel/vendor/) — отдельным путём bundleVendor, каждый в своей области видимости.
+// Вендоры (panel/vendor/) — отдельным путём bundleVendor, каждый в своей области видимости; kit/ — своя область __kit
+// (bundleKit), панель и kit получают чужие имена одной деструктуризацией (ADR 0014 п. 7).
 // Запуск: node tools/build.mjs. Результат не в git (ADR 0011, ORC-32): в коммит он попадает только в релизном (tools/release.mjs).
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -12,6 +13,7 @@ import { REQUESTS } from '../worker/protocol.mjs';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const panel = path.join(root, 'panel');
 const read = (f) => readFileSync(path.join(panel, f), 'utf8');
+const readRoot = (f) => readFileSync(path.join(root, f), 'utf8');
 export const LANGS = ['en', 'ru'];
 
 /** locales/<lang>.json → { en: {…}, ru: {…} } (вложенные объекты как в файлах). */
@@ -52,6 +54,20 @@ export const MODULES = [
 // `__vendor_<name>`. Страница: вендоры → i18n.js → MODULES. Обновление пакета — node tools/vendor.mjs.
 export const VENDORS = [{ name: 'query-core', dir: 'vendor/query-core', entry: 'index.js' }];
 
+// kit (ADR 0014 п. 7): универсальное ядро панелей Orca-плагинов, пути от корня репо; зависимости раньше зависимых.
+// Страница: вендоры → kit → i18n.js → MODULES. Модуль kit без строки здесь build не принимает (тест).
+export const KIT = [
+  'kit/panel/report.js',
+  'kit/panel/store.js',
+  'kit/panel/component.js',
+  'kit/panel/logger.js',
+  'kit/panel/devtools.js',
+  'kit/panel/query.js',
+];
+
+const KIT_VAR = '__kit';
+const vendorVar = (v) => `__vendor_${v.name.replace(/\W/g, '_')}`;
+
 // Каскадные слои панели в порядке приоритета (ADR 0011): позже объявленный слой перекрывает ранний независимо от
 // специфичности селектора. theme — только цвета, tokens — размеры и шрифты, base — сброс, шапка, анимации,
 // overlays — тосты/диалоги/меню, views — общие компоненты и экраны (компонент живёт в одном слое с теми, кого
@@ -88,29 +104,54 @@ const LINK_TAG = /<link rel="stylesheet" href="app\.css"\s*\/?>/;
 const CATALOGS = /\/\*@catalogs\*\/[\s\S]*?\/\*@end\*\//;
 const SCRIPT_TAG = /<script type="module" src="app\.js"><\/script>/;
 const PROTOCOL = /\/\*@protocol\*\/[\s\S]*?\/\*@end\*\//;
-const IMPORT = /^import\b[^;]*?\bfrom\s+'([^']+)';[ \t]*\r?\n/gm;
+const IMPORT = /^import\b([^;]*?)\bfrom\s+'([^']+)';[ \t]*\r?\n/gm;
 const EXPORT = /^export (?=(?:async function|function|const|let|class)\b)/gm;
 const TOP_DECL = /^(?:async function|function|const|let|class)\s+([A-Za-z_$][\w$]*)/gm;
+const EXPORT_NAME = /^export (?:async function|function|const|let|class)\s+([A-Za-z_$][\w$]*)/gm;
 
 /** Заголовок блока исходника в собранной странице: по нему видно, откуда кусок и где его править. */
-export const banner = (file) => `/* ==== panel/${file} ==== */`;
+export const banner = (file) => `/* ==== ${file.startsWith('kit/') ? file : `panel/${file}`} ==== */`;
 
 /**
- * Модули панели → один код: каждый модуль — блок под баннером, исходное форматирование сохранено; `import`
- * срезаются (все модули в общей области видимости, имена не должны повторяться), `export` — тоже. Ошибка: импорт
- * модуля вне списка, дубль имени верхнего уровня.
+ * Модули → один код: каждый модуль — блок под баннером, исходное форматирование сохранено; `import` срезаются (все
+ * модули в общей области видимости, имена не должны повторяться), `export` — тоже. Импорты из `externals`
+ * ({ путь модуля → имя переменной области }: kit для панели, вендор для kit) срезаются, а их имена одной
+ * деструктуризацией `const { … } = <область>;` ставятся в начало кода; эти имена регистрируются в `declared` до
+ * модулей, поэтому столкновение с именем верхнего уровня — ошибка сборки, а не SyntaxError в странице.
+ * Ошибка: импорт модуля вне списка, алиас/default/namespace в импорте из externals, дубль имени верхнего уровня.
  * @param {{ file: string, source: string }[]} modules в порядке склейки
+ * @param {{ externals?: Record<string, string> }} [opts]
  */
-export function bundleModules(modules) {
+export function bundleModules(modules, { externals = {} } = {}) {
   const known = new Set(modules.map((m) => path.posix.normalize(m.file)));
   const declared = new Map();
-  const parts = modules.map(({ file, source }) => {
-    for (const [, spec] of source.matchAll(IMPORT)) {
+  const outer = new Map();
+  for (const { file, source } of modules) {
+    for (const [, clause, spec] of source.matchAll(IMPORT)) {
       const target = path.posix.join(path.posix.dirname(file), spec);
-      if (!known.has(target) && target !== 'i18n.js') {
-        throw new Error(`${file}: импорт '${spec}' — модуля нет в MODULES (tools/build.mjs)`);
+      if (!Object.hasOwn(externals, target)) {
+        if (!known.has(target) && target !== 'i18n.js') {
+          throw new Error(`${file}: импорт '${spec}' — модуля нет в MODULES (tools/build.mjs)`);
+        }
+        continue;
+      }
+      const list = clause.match(/^\s*\{([^}]*)\}\s*$/);
+      if (!list) {
+        throw new Error(`${file}: импорт '${spec}' — только { имена }: без default и namespace`);
+      }
+      for (const [from, to] of specifiers(list[1])) {
+        if (from !== to) {
+          throw new Error(`${file}: алиас '${from} as ${to}' в импорте '${spec}' не поддержан — только { имена }`);
+        }
+        if (declared.has(from) && declared.get(from) !== target) {
+          throw new Error(`${file}: ${from} уже объявлен в ${declared.get(from)} — импорт '${spec}' конфликтует`);
+        }
+        declared.set(from, target);
+        outer.set(externals[target], [...(outer.get(externals[target]) ?? []), from]);
       }
     }
+  }
+  const parts = modules.map(({ file, source }) => {
     const code = source.replace(IMPORT, '').replace(EXPORT, '');
     for (const [, name] of code.matchAll(TOP_DECL)) {
       if (declared.has(name)) {
@@ -120,7 +161,25 @@ export function bundleModules(modules) {
     }
     return `${banner(file)}\n${code.trim()}`;
   });
-  return `${parts.join('\n\n')}\n`;
+  const heads = [...outer].map(([area, names]) => `const { ${[...new Set(names)].sort().join(', ')} } = ${area};`);
+  return `${[...heads, ...parts].join('\n\n')}\n`;
+}
+
+/**
+ * kit → `const __kit = (() => { …модули…; return { экспорты }; })();`: своя область видимости (дубль имени внутри kit —
+ * ошибка), вендор приходит деструктуризацией в начале области. Экспорты — только формы `export function|const|class`.
+ * @param {{ file: string, source: string }[]} modules модули KIT с путями от корня репо
+ * @param {Record<string, string>} externals вендоры: путь entry от корня репо → имя переменной
+ */
+export function bundleKit(modules, externals) {
+  const body = bundleModules(modules, { externals });
+  if (/^(?:export|import)\b/m.test(body)) {
+    throw new Error(
+      'kit: export/import не в форме, которую понимает build (export function|const|class, import { … })',
+    );
+  }
+  const names = modules.flatMap(({ source }) => [...source.matchAll(EXPORT_NAME)].map((m) => m[1]));
+  return `const ${KIT_VAR} = (() => {\n${body}\nreturn { ${names.join(', ')} };\n})();\n`;
 }
 
 const V_IMPORT = /^import \{([^}]*)\} from "([^"]+)";[ \t]*\r?\n/gm;
@@ -243,7 +302,7 @@ export function bundleVendor({ name, dir, entry }, files, license) {
   if (license.includes('*/')) {
     throw new Error(`${dir}/LICENSE: «*/» оборвёт комментарий`);
   }
-  const v = `__vendor_${name.replace(/\W/g, '_')}`;
+  const v = vendorVar({ name });
   return `${banner(`${dir}/LICENSE`)}\n/*\n${license.trim()}\n*/\nconst ${v} = (() => {\n${blocks.join('\n\n')}\n\nreturn ${varOf(entry)};\n})();\n`;
 }
 
@@ -295,9 +354,9 @@ export function bundleStyles(styles, sources, layers = LAYERS) {
 
 /**
  * Подставить протокол в код модулей, при `i18n` — каталоги в i18n.js (без `export`) перед ним в тот же модуль,
- * при `vendor` — код вендоров самым первым, и экранировать закрывающие теги, которые оборвали бы инлайн-блок.
+ * при `vendor` и `kit` — их код самым первым (вендоры, затем kit), и экранировать закрывающие теги, которые оборвали бы инлайн-блок.
  */
-export function prepareAssets(css, js, requests = REQUESTS, i18n, vendor = '') {
+export function prepareAssets(css, js, requests = REQUESTS, i18n, vendor = '', kit = '') {
   if (!PROTOCOL.test(js)) {
     throw new Error('модули панели: нет плейсхолдера /*@protocol*/ … /*@end*/ (core/transport.js)');
   }
@@ -311,8 +370,9 @@ export function prepareAssets(css, js, requests = REQUESTS, i18n, vendor = '') {
       .replace(EXPORT, '');
     code = `${banner('i18n.js')}\n${head.trim()}\n\n${code}`;
   }
-  if (vendor) {
-    code = `${vendor}\n${code}`;
+  const head = [vendor, kit].filter(Boolean).join('\n');
+  if (head) {
+    code = `${head}\n${code}`;
   }
   return {
     css: css.replace(/<\/style/gi, '<\\/style'),
@@ -330,7 +390,7 @@ export function inlinePage(html, css, js, src) {
     .replace(
       '<head>',
       () =>
-        `<head>\n    <!-- Сгенерировано tools/build.mjs из ${src}, стилей (STYLES), вендоров (VENDORS), i18n.js, locales/*.json и модулей панели (MODULES). Не редактировать. -->`,
+        `<head>\n    <!-- Сгенерировано tools/build.mjs из ${src}, стилей (STYLES), вендоров (VENDORS), kit (KIT), i18n.js, locales/*.json и модулей панели (MODULES). Не редактировать. -->`,
     );
 }
 
@@ -342,12 +402,18 @@ export function build() {
     const { files, license } = readVendor(v);
     return bundleVendor(v, files, license);
   }).join('\n');
+  const kit = bundleKit(
+    KIT.map((file) => ({ file, source: readRoot(file) })),
+    Object.fromEntries(VENDORS.map((v) => [`panel/${v.dir}/${v.entry}`, vendorVar(v)])),
+  );
+  const fromKit = Object.fromEntries(KIT.map((file) => [path.posix.relative('panel', file), KIT_VAR]));
   const { css, js } = prepareAssets(
     bundleStyles(STYLES, sources),
-    bundleModules(modules),
+    bundleModules(modules, { externals: fromKit }),
     REQUESTS,
     { js: read('i18n.js'), catalogs: readCatalogs() },
     vendor,
+    kit,
   );
   return Object.fromEntries(
     PAGES.map(([src, out]) => {

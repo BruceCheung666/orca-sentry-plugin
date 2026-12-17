@@ -4,6 +4,7 @@
     "includes": [
       "worker/**",
       "panel/**",
+      "kit/**",
       "tools/**",
       "tests/**",
       ".claude/hooks/**",

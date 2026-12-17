@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createI18n, pickLocale } from '../panel/i18n.js';
-import { MODULES } from '../tools/build.mjs';
+import { KIT, MODULES } from '../tools/build.mjs';
 import { ERROR_CODES } from '../worker/protocol.mjs';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
@@ -140,6 +140,15 @@ test('модули панели: нет кириллицы вне коммент
   assert.ok(keys.length > 50, 'ключи найдены');
   for (const key of keys) {
     assert.ok(en.has(key) || [...en.keys()].some((k) => base(k) === key), `t('${key}') — нет в en.json`);
+  }
+});
+
+// В kit пользовательских строк нет: подписи приходят снаружи, сообщения исключений — для разработчика, на английском.
+test('kit: нет t() и кириллицы вне комментариев', () => {
+  for (const file of KIT) {
+    const code = stripComments(read(file));
+    assert.deepEqual(code.match(/^.*[А-Яа-яЁё].*$/gm) ?? [], [], `кириллица в строках ${file}`);
+    assert.deepEqual(code.match(/(^|[^\w$.])t\(/gm) ?? [], [], `t() в ${file}`);
   }
 });
 

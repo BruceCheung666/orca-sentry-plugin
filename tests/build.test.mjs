@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import {
+  KIT,
   LAYERS,
   MODULES,
   PAGES,
   STYLES,
   banner,
   build,
+  bundleKit,
   bundleModules,
   bundleStyles,
   inlinePage,
@@ -28,24 +30,28 @@ test('build: страницы — по записи PAGES на каждую, с�
   assert.deepEqual(build(), pages, 'сборка детерминирована');
 });
 
-test('build: каждый исходник — блок под своим баннером, в порядке STYLES, вендоров, i18n.js и MODULES', () => {
+test('build: каждый исходник — блок под своим баннером, в порядке STYLES, вендоров, kit, i18n.js и MODULES', () => {
   for (const [out, html] of Object.entries(build())) {
-    const order = [...html.matchAll(/^\/\* ==== panel\/(\S+) ==== \*\/$/gm)].map((m) => m[1]);
+    const order = [...html.matchAll(/^\/\* ==== (\S+) ==== \*\/$/gm)].map((m) => m[1].replace(/^panel\//, ''));
     const vendors = order.filter((f) => f.startsWith('vendor/'));
+    const kit = order.filter((f) => f.startsWith('kit/'));
     assert.deepEqual(
-      order.filter((f) => !f.startsWith('vendor/')),
+      order.filter((f) => !f.startsWith('vendor/') && !f.startsWith('kit/')),
       [...STYLES.map(([, f]) => f), 'i18n.js', ...MODULES],
       `${out}: баннеры`,
     );
+    assert.deepEqual(kit, KIT, `${out}: kit — по порядку KIT, пути от корня репо`);
     const vendorsAt = order.indexOf(vendors[0]);
+    assert.deepEqual(order.slice(vendorsAt, vendorsAt + vendors.length), vendors, `${out}: вендоры идут подряд`);
     assert.deepEqual(
-      order.slice(vendorsAt, vendorsAt + vendors.length),
-      vendors,
-      `${out}: вендоры идут подряд, перед i18n.js`,
+      order.slice(vendorsAt + vendors.length, vendorsAt + vendors.length + kit.length),
+      kit,
+      `${out}: kit сразу за вендорами`,
     );
-    assert.ok(order.indexOf('i18n.js') === vendorsAt + vendors.length, `${out}: i18n.js сразу за вендорами`);
+    assert.ok(order.indexOf('i18n.js') === vendorsAt + vendors.length + kit.length, `${out}: i18n.js сразу за kit`);
   }
   assert.equal(banner('views/issues.js'), '/* ==== panel/views/issues.js ==== */');
+  assert.equal(banner('kit/panel/store.js'), '/* ==== kit/panel/store.js ==== */');
 });
 
 test('build: исходное форматирование модуля сохранено — тело модуля в сборке совпадает с файлом без import/export', () => {
@@ -274,4 +280,137 @@ test('стили: цвет и --orca-* — только в слое темы; п
     }
   }
   assert.ok(cssSources()['styles/theme.css'].includes('--orca-background'));
+});
+
+const rootDir = new URL('../', import.meta.url);
+const kitFiles = readdirSync(new URL('kit/panel/', rootDir))
+  .filter((f) => f.endsWith('.js'))
+  .map((f) => `kit/panel/${f}`);
+
+test('build: KIT — все файлы kit/panel/ без лишнего; kit/worker зарезервирован, пуст; модуль ≤ 400 строк', () => {
+  assert.deepEqual([...KIT].sort(), kitFiles.sort(), 'новый модуль kit — строка в KIT (tools/build.mjs)');
+  // Пустой каталог git не хранит: kit/worker либо отсутствует, либо пуст.
+  assert.deepEqual(
+    readdirSync(new URL('kit/', rootDir)).includes('worker') ? readdirSync(new URL('kit/worker/', rootDir)) : [],
+    [],
+  );
+  for (const file of KIT) {
+    const lines = readFileSync(new URL(file, rootDir), 'utf8').split('\n').length;
+    assert.ok(lines <= 400, `${file}: ${lines} строк`);
+  }
+});
+
+test('kit: модули грузятся в Node без DOM и window', async () => {
+  for (const file of KIT) {
+    await import(new URL(file, rootDir));
+  }
+});
+
+test('build: импорты из externals срезаются, имена — одной деструктуризацией; алиасы, default и конфликты — ошибка', () => {
+  const ext = { externals: { '../kit/panel/c.js': '__kit', '../kit/panel/q.js': '__kit' } };
+  const a = {
+    file: 'views/a.js',
+    source: "import {\n  Outlet,\n  Component,\n} from '../../kit/panel/c.js';\nexport class A extends Component {}\n",
+  };
+  const b = {
+    file: 'app.js',
+    source:
+      "import { Component } from '../kit/panel/c.js';\nimport { createStore } from '../kit/panel/q.js';\nconst s = 1;\n",
+  };
+  assert.equal(
+    bundleModules([a, b], ext),
+    'const { Component, Outlet, createStore } = __kit;\n\n/* ==== panel/views/a.js ==== */\nclass A extends Component {}\n\n/* ==== panel/app.js ==== */\nconst s = 1;\n',
+  );
+  const one = (source) => bundleModules([{ file: 'app.js', source }], ext);
+  assert.throws(() => one("import { Component as C } from '../kit/panel/c.js';\n"), /алиас 'Component as C'/);
+  assert.throws(() => one("import Component from '../kit/panel/c.js';\n"), /только \{ имена \}/);
+  assert.throws(() => one("import * as k from '../kit/panel/c.js';\n"), /только \{ имена \}/);
+  assert.throws(() => one("import { x } from '../kit/panel/other.js';\n"), /нет в MODULES/);
+  // Деструктуризацию TOP_DECL не видит — без предрегистрации имя kit и верхнего уровня панели дало бы SyntaxError.
+  assert.throws(
+    () => bundleModules([a, { file: 'core/x.js', source: 'function Outlet() {}\n' }], ext),
+    /core\/x\.js: Outlet уже объявлен в \.\.\/kit\/panel\/c\.js/,
+  );
+  assert.throws(
+    () => bundleModules([{ file: 'core/x.js', source: 'const Component = 1;\n' }, a], ext),
+    /Component уже объявлен/,
+  );
+  assert.throws(
+    () =>
+      bundleModules([a, { file: 'app.js', source: "import { Outlet } from '../kit/panel/q.js';\nconst k = 1;\n" }], {
+        externals: { '../kit/panel/c.js': '__kit', '../kit/panel/q.js': '__other' },
+      }),
+    /Outlet уже объявлен/,
+  );
+});
+
+test('build: bundleKit — своя область __kit, вендор деструктуризацией в начале, дубль имён и неизвестный export — ошибки', () => {
+  const ext = { 'panel/vendor/v/index.js': '__vendor_v' };
+  const code = bundleKit(
+    [
+      { file: 'kit/panel/a.js', source: 'export function a() {}\nexport const B = 1;\n' },
+      {
+        file: 'kit/panel/q.js',
+        source: "import { V } from '../../panel/vendor/v/index.js';\nexport class Q extends V {}\n",
+      },
+    ],
+    ext,
+  );
+  assert.equal(
+    code,
+    'const __kit = (() => {\nconst { V } = __vendor_v;\n\n/* ==== kit/panel/a.js ==== */\nfunction a() {}\nconst B = 1;\n\n/* ==== kit/panel/q.js ==== */\nclass Q extends V {}\n\nreturn { a, B, Q };\n})();\n',
+  );
+  assert.throws(
+    () =>
+      bundleKit(
+        [
+          { file: 'kit/panel/a.js', source: 'export function a() {}\n' },
+          { file: 'kit/panel/b.js', source: 'const a = 1;\n' },
+        ],
+        ext,
+      ),
+    /a уже объявлен в kit\/panel\/a\.js/,
+  );
+  assert.throws(
+    () => bundleKit([{ file: 'kit/panel/a.js', source: 'const a = 1;\nexport { a };\n' }], ext),
+    /export\/import не в форме/,
+  );
+  assert.throws(
+    () =>
+      bundleKit([{ file: 'kit/panel/a.js', source: "import { V as W } from '../../panel/vendor/v/index.js';\n" }], ext),
+    /алиас/,
+  );
+  assert.throws(
+    () => bundleKit([{ file: 'kit/panel/a.js', source: "import { x } from '../../panel/core/dom.js';\n" }], ext),
+    /нет в MODULES/,
+    'kit не импортирует плагин',
+  );
+});
+
+test('build: в странице kit — отдельная область: внутренние имена kit панели не видны, вендор не торчит наружу', () => {
+  const script = build()['sidebar.html'].match(/<script type="module">\n([\s\S]*)\n<\/script>/)[1];
+  const marker = 'router.mount(render);';
+  const kit = new Function(`${script.slice(0, script.indexOf(marker))}\nreturn __kit;`)();
+  assert.deepEqual(
+    Object.keys(kit).sort(),
+    [
+      'Component',
+      'Outlet',
+      'connectDevtools',
+      'connectQueryDevtools',
+      'createLogger',
+      'createQueryKit',
+      'createStore',
+      'isSerializable',
+      'report',
+      'retryByCode',
+    ].sort(),
+  );
+  const s = kit.createStore({ n: 1 }, { name: 't' });
+  s.set({ n: 2 });
+  assert.equal(s.get().n, 2);
+  const probe = new Function(
+    `${script.slice(0, script.indexOf(marker))}\nreturn [typeof lossless, typeof QueryClient, typeof compact, typeof resultReader];`,
+  )();
+  assert.deepEqual(probe, ['undefined', 'undefined', 'undefined', 'undefined'], 'имена kit и вендора — не глобальные');
 });
