@@ -5,7 +5,9 @@
 
 1. **Дубли** (§2.6): `orca worktree list`, `orca terminal list`, `git branch -a | grep -i
    orc-N`, статус/assignee тикета. Дубль → стоп, спросить владельца.
-2. **Модель** — пикером у владельца (AskUserQuestion), если не названа в команде.
+2. **Модель** — по правилу владельца (2026-12-17), если не названа в команде: opus — сложное
+   или требующее особой внимательности; sonnet — обычное или большое, но не сложное; haiku —
+   рефакторинг, фиксы, простое, но большое. Выбор и причина — одной строкой в отчёте.
 3. **Воркспейс**: `orca worktree create --linear-issue ORC-N --setup skip --base-branch main`
    (без `--agent`). Сверить `git log -1` воркспейса с main.
 4. **Статусы**: `orca worktree set --worktree path:<путь> --workspace-status in-progress
