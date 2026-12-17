@@ -1,6 +1,8 @@
 import { h } from './dom.js';
+import { hasOrca } from './transport.js';
 
-export function syncTheme() {
+// Светлая/тёмная тема — класс html.light (палитра — styles/theme.css); определяем по яркости фона из --orca-background.
+function syncTheme() {
   const probe = h('div', {
     style: { position: 'absolute', visibility: 'hidden', background: 'var(--orca-background, var(--bg))' },
   });
@@ -16,4 +18,18 @@ export function syncTheme() {
   };
   const lum = 0.2126 * lin(+m[0]) + 0.7152 * lin(+m[1]) + 0.0722 * lin(+m[2]);
   document.documentElement.classList.toggle('light', lum > 0.4);
+}
+
+/** Единая точка темы: первичная синхронизация и все подписки на её смену (Orca меняет стиль/класс html и <head>). */
+export function initTheme() {
+  syncTheme();
+  new MutationObserver(syncTheme).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['style', 'class', 'data-theme'],
+  });
+  new MutationObserver(syncTheme).observe(document.head, { childList: true, subtree: true, characterData: true });
+  window.matchMedia?.('(prefers-color-scheme: light)').addEventListener?.('change', syncTheme);
+  if (hasOrca) {
+    window.orca.on?.('theme', syncTheme);
+  }
 }

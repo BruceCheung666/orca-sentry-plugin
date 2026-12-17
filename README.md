@@ -17,8 +17,8 @@
 - `worker/main.mjs` — воркер: `activate(orca)` / `deactivate()`; хендлеры панели
   регистрируются через обёртку из `worker/chunk.mjs` (ответ — plain JSON, больше
   960 KiB — частями через `answer.part`); имена хендлеров — `worker/protocol.mjs`.
-- `panel/index.html`, `style.css`, `app.js` — исходники панели; `panel/sidebar.html` —
-  результат `node tools/build.mjs` (CSS/JS и протокол инлайнятся), руками не править
+- `panel/index.html`, `app.js`, стили (`styles/`, `views/*.css`, `layouts/tab.css`) — исходники панели;
+  `panel/sidebar.html` — результат `node tools/build.mjs` (CSS/JS и протокол инлайнятся), руками не править
   и коммитить вместе с исходниками.
 
 ```bash

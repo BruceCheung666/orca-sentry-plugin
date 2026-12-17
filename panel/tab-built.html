@@ -1,21 +1,21 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <!-- Сгенерировано tools/build.mjs из tab.html, style.css, i18n.js, locales/*.json и модулей панели (MODULES). Не редактировать. -->
+    <!-- Сгенерировано tools/build.mjs из tab.html, стилей (STYLES), i18n.js, locales/*.json и модулей панели (MODULES). Не редактировать. -->
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Sentry</title>
     <style>
-/* Orca Sentry: одна таблица стилей, один набор токенов.
-   Тема Orca приходит переменными --orca-*; всё остальное — color-mix от --bg/--fg.
-   Поверхности --bg → --raised → --card → --card-hi; текст --t1 · --t2 · --t3. */
+@layer theme, tokens, base, overlays, views, layout;
+
+@layer theme {
+/* Слой темы: единственное место с цветом. Тема Orca приходит переменными --orca-*; остальное — color-mix от --bg/--fg.
+   Поверхности --bg → --raised → --card → --card-hi; текст --t1 · --t2 · --t3. Светлая палитра — html.light
+   (класс ставит initTheme в core/theme.js). Новая тема или палитра — правка только этого файла. */
 :root {
   --bg: var(--orca-background, #111216);
   --fg: var(--orca-foreground, #e6e7ea);
   --danger: var(--orca-destructive, #e5484d);
-  --radius: 8px;
-  --r-sm: 6px;
-  --r-xs: 4px;
 
   --raised: color-mix(in srgb, var(--fg) 3.5%, var(--bg));
   --card: color-mix(in srgb, var(--fg) 6%, var(--bg));
@@ -30,18 +30,14 @@
   --accent: #8d7ae6;
   --ok: #7cbf6a;
   --warn: #d9a84e;
+  --on-accent: #fff;
+  --scrim: rgba(0, 0, 0, 0.42);
+  --scrim-drawer: rgba(0, 0, 0, 0.35);
 
   --hover: color-mix(in srgb, var(--fg) 5%, transparent);
   --press: color-mix(in srgb, var(--fg) 9%, transparent);
   --focus: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
-  /* лестница: диалоги < confirm поверх диалога < меню (открываются и из диалогов) < тосты */
-  --z-overlay: 55;
-  --z-overlay-stacked: 56;
-  --z-menu: 57;
-  --z-toast: 60;
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.2);
-  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
   color-scheme: dark;
 }
 html.light {
@@ -55,6 +51,27 @@ html.light {
   --shadow: 0 10px 30px rgba(15, 20, 30, 0.14), 0 2px 6px rgba(15, 20, 30, 0.08);
   color-scheme: light;
 }
+}
+
+@layer tokens {
+/* Токены, не зависящие от темы: радиусы, лестница z-index, easing, шрифты. */
+:root {
+  --radius: 8px;
+  --r-sm: 6px;
+  --r-xs: 4px;
+
+  /* лестница: диалоги < confirm поверх диалога < меню (открываются и из диалогов) < тосты */
+  --z-overlay: 55;
+  --z-overlay-stacked: 56;
+  --z-menu: 57;
+  --z-toast: 60;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
+}
+}
+
+@layer base {
+/* Сброс, типографика, шапка, анимации. */
 
 * {
   box-sizing: border-box;
@@ -125,89 +142,43 @@ main {
   overflow: auto;
 }
 
-/* кнопки */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 12px;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--line-hi);
-  background: var(--card);
-  color: var(--t1);
-  cursor: pointer;
-  transition:
-    background 0.12s,
-    border-color 0.12s,
-    transform 0.08s;
-}
-.btn:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.btn:hover:not(:disabled) {
-  background: var(--card-hi);
-}
-.btn:active:not(:disabled) {
-  transform: scale(0.97);
-}
-.btn.sm {
-  height: 26px;
-  padding: 0 8px;
+header .conn-label {
   font-size: 12px;
-}
-.btn.primary {
-  background: var(--accent);
-  color: #fff;
-  border-color: transparent;
-  font-weight: 500;
-}
-.btn.primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 86%, #fff);
-}
-.btn.danger {
-  color: var(--danger);
-}
-.btn.danger.solid {
-  background: var(--danger);
-  color: #fff;
-  border-color: transparent;
-}
-
-/* пустое состояние */
-.empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 48px 20px;
-  text-align: center;
-}
-.empty > svg {
   color: var(--t3);
-  margin-bottom: 4px;
-}
-.empty .empty-title {
-  font-size: 14px;
-  font-weight: 600;
-}
-.empty p {
-  margin: 0 0 8px;
-  max-width: 260px;
-  color: var(--t2);
 }
 
-/* баннер «плагин обновлён» */
-.update-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  background: color-mix(in srgb, var(--warn) 16%, var(--bg));
-  border-bottom: 1px solid var(--line);
+@keyframes pulse {
+  to {
+    opacity: 0.45;
+  }
 }
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+}
+
+@layer overlays {
+/* Накладки: тосты, диалоги с формами, меню. Цвета и размеры — из theme.css/tokens.css. */
 
 /* тосты */
 #toasts {
@@ -264,7 +235,7 @@ main {
   align-items: flex-start;
   justify-content: center;
   padding: 56px 16px;
-  background: rgba(0, 0, 0, 0.42);
+  background: var(--scrim);
   animation: fade 0.14s ease-out;
 }
 .overlay.stacked {
@@ -398,93 +369,6 @@ label.check {
   animation: spin 1s linear infinite;
 }
 
-/* экран «Подключения» */
-.section-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px 6px;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--t3);
-}
-.conn-list {
-  display: flex;
-  flex-direction: column;
-  padding: 0 6px 8px;
-}
-.conn {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 6px 7px 8px;
-  border-radius: var(--r-sm);
-  cursor: pointer;
-}
-.conn:hover {
-  background: var(--hover);
-}
-.conn.active {
-  background: var(--card);
-  cursor: default;
-}
-.conn-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  border: 1.5px solid var(--t3);
-}
-.conn.active .conn-dot {
-  background: var(--accent);
-  border-color: var(--accent);
-}
-.conn-name {
-  font-weight: 500;
-}
-.conn-sub {
-  font-size: 11.5px;
-}
-.badge {
-  flex: none;
-  padding: 1px 6px;
-  border-radius: var(--r-xs);
-  font-size: 10.5px;
-  background: var(--card-hi);
-  color: var(--t2);
-}
-.badge.warn {
-  background: color-mix(in srgb, var(--warn) 18%, var(--bg));
-  color: var(--warn);
-}
-.badge.scopes {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 45%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.icon-btn {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border: 0;
-  border-radius: var(--r-xs);
-  background: none;
-  color: var(--t2);
-  cursor: pointer;
-}
-.icon-btn:hover {
-  background: var(--press);
-  color: var(--t1);
-}
-
 /* меню */
 .menu {
   position: fixed;
@@ -569,15 +453,195 @@ label.check {
   background: var(--card-hi);
   color: var(--t2);
 }
-
-/* шапка: активное подключение и кнопки вьюхи */
-header .conn-label {
-  font-size: 12px;
-  color: var(--t3);
 }
+
+@layer views {
+/* Общие компоненты экранов: кнопки, пустое состояние, баннер, бейджи, иконки-кнопки. */
+
+/* кнопки */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-hi);
+  background: var(--card);
+  color: var(--t1);
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    border-color 0.12s,
+    transform 0.08s;
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.btn:hover:not(:disabled) {
+  background: var(--card-hi);
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.btn.sm {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.btn.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+  font-weight: 500;
+}
+.btn.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 86%, var(--on-accent));
+}
+.btn.danger {
+  color: var(--danger);
+}
+.btn.danger.solid {
+  background: var(--danger);
+  color: var(--on-accent);
+  border-color: transparent;
+}
+
+/* пустое состояние */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 48px 20px;
+  text-align: center;
+}
+.empty > svg {
+  color: var(--t3);
+  margin-bottom: 4px;
+}
+.empty .empty-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+.empty p {
+  margin: 0 0 8px;
+  max-width: 260px;
+  color: var(--t2);
+}
+
+/* баннер «плагин обновлён» */
+.update-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--warn) 16%, var(--bg));
+  border-bottom: 1px solid var(--line);
+}
+
+.badge {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--r-xs);
+  font-size: 10.5px;
+  background: var(--card-hi);
+  color: var(--t2);
+}
+.badge.warn {
+  background: color-mix(in srgb, var(--warn) 18%, var(--bg));
+  color: var(--warn);
+}
+
+.icon-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  color: var(--t2);
+  cursor: pointer;
+}
+.icon-btn:hover {
+  background: var(--press);
+  color: var(--t1);
+}
+
 .icon-btn.spin svg {
   animation: spin 1s linear infinite;
 }
+}
+
+@layer views {
+/* Экран «Подключения» (views/connections.js). */
+
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--t3);
+}
+.conn-list {
+  display: flex;
+  flex-direction: column;
+  padding: 0 6px 8px;
+}
+.conn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 6px 7px 8px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.conn:hover {
+  background: var(--hover);
+}
+.conn.active {
+  background: var(--card);
+  cursor: default;
+}
+.conn-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--t3);
+}
+.conn.active .conn-dot {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.conn-name {
+  font-weight: 500;
+}
+.conn-sub {
+  font-size: 11.5px;
+}
+
+.badge.scopes {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+}
+
+@layer views {
+/* Список issues (views/issues.js): тулбар, строки, действия на строке. */
 
 /* список issues: тулбар прилипает к верху прокрутки main */
 .toolbar {
@@ -632,27 +696,6 @@ header .conn-label {
 }
 .filter:hover {
   border-color: var(--line-hi);
-}
-
-.notify-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.notify-time {
-  color: var(--t3);
-  font-size: 11.5px;
-  text-align: right;
-}
-.badge.new {
-  border: 0;
-  cursor: pointer;
-  background: color-mix(in srgb, var(--accent) 22%, var(--bg));
-  color: var(--t1);
-}
-.badge.new:hover {
-  background: color-mix(in srgb, var(--accent) 34%, var(--bg));
 }
 
 /* строки issues: полоса слева — уровень */
@@ -814,8 +857,36 @@ header .conn-label {
   font-size: 11.5px;
   color: var(--t3);
 }
+}
 
-/* карточка issue: шапка прилипает к верху прокрутки main, секции — <details> */
+@layer views {
+/* Полоса уведомлений над списком (views/notify-bar.js). */
+
+.notify-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.notify-time {
+  color: var(--t3);
+  font-size: 11.5px;
+  text-align: right;
+}
+.badge.new {
+  border: 0;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--accent) 22%, var(--bg));
+  color: var(--t1);
+}
+.badge.new:hover {
+  background: color-mix(in srgb, var(--accent) 34%, var(--bg));
+}
+}
+
+@layer views {
+/* Карточка issue (views/issue.js): шапка, статистика, навигация по событиям. */
+
 .mono {
   font-family: var(--mono);
 }
@@ -902,25 +973,7 @@ header .conn-label {
   font-size: 10.5px;
   color: var(--t3);
 }
-.kv {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 11.5px;
-  table-layout: fixed;
-}
-.kv th {
-  width: 32%;
-  padding: 2px 8px 2px 0;
-  color: var(--t3);
-  font-weight: 400;
-  text-align: left;
-  vertical-align: top;
-  overflow-wrap: anywhere;
-}
-.kv td {
-  padding: 2px 0;
-  overflow-wrap: anywhere;
-}
+
 .card-skel {
   height: 120px;
   margin: 10px 12px;
@@ -978,6 +1031,31 @@ header .conn-label {
   max-height: 160px;
   overflow: auto;
 }
+}
+
+@layer views {
+/* Секции карточки (views/issue-sections.js): таблица, <details>, стектрейс, теги, request. */
+
+.kv {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  table-layout: fixed;
+}
+.kv th {
+  width: 32%;
+  padding: 2px 8px 2px 0;
+  color: var(--t3);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.kv td {
+  padding: 2px 0;
+  overflow-wrap: anywhere;
+}
+
 .sec {
   border-bottom: 1px solid var(--line);
 }
@@ -1163,7 +1241,6 @@ header .conn-label {
   white-space: pre;
 }
 
-/* теги, breadcrumbs, request */
 .chip {
   display: inline-flex;
   max-width: 100%;
@@ -1188,6 +1265,28 @@ header .conn-label {
 .chip-v {
   min-width: 0;
 }
+
+.req-line {
+  margin-bottom: 6px;
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+.code-block {
+  margin: 0;
+  padding: 6px 8px;
+  max-height: 220px;
+  overflow: auto;
+  border-radius: var(--r-sm);
+  background: var(--raised);
+  font: 11px / 1.45 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+}
+
+@layer views {
+/* Breadcrumbs карточки (views/crumbs.js). */
+
 .crumbs {
   width: 100%;
   border-collapse: collapse;
@@ -1282,39 +1381,11 @@ header .conn-label {
 .crumb.lvl-warning .c-cat {
   color: var(--warn);
 }
-.req-line {
-  margin-bottom: 6px;
-  font-size: 11.5px;
-  overflow-wrap: anywhere;
-}
-.code-block {
-  margin: 0;
-  padding: 6px 8px;
-  max-height: 220px;
-  overflow: auto;
-  border-radius: var(--r-sm);
-  background: var(--raised);
-  font: 11px / 1.45 var(--mono);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
-@keyframes pulse {
-  to {
-    opacity: 0.45;
-  }
-}
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-/* полноэкранный таб (ORC-6): список слева, экран маршрута справа; узкий таб — список drawer'ом */
+@layer layout {
+/* Полноэкранный таб (layouts/tab.js, ADR 0012): список слева, экран маршрута справа; узкий таб — drawer. */
+
 .wide-body {
   position: relative;
   flex: 1;
@@ -1362,20 +1433,8 @@ body.compact.drawer-open .drawer-backdrop {
   position: absolute;
   inset: 0;
   z-index: 44;
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--scrim-drawer);
 }
-
-@keyframes pop {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.98);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation: none !important;
-    transition: none !important;
-  }
 }
 
 </style>
@@ -2004,6 +2063,7 @@ async function openInSentry(url) {
   }
 }
 
+// Светлая/тёмная тема — класс html.light (палитра — styles/theme.css); определяем по яркости фона из --orca-background.
 function syncTheme() {
   const probe = h('div', {
     style: { position: 'absolute', visibility: 'hidden', background: 'var(--orca-background, var(--bg))' },
@@ -2020,6 +2080,20 @@ function syncTheme() {
   };
   const lum = 0.2126 * lin(+m[0]) + 0.7152 * lin(+m[1]) + 0.0722 * lin(+m[2]);
   document.documentElement.classList.toggle('light', lum > 0.4);
+}
+
+/** Единая точка темы: первичная синхронизация и все подписки на её смену (Orca меняет стиль/класс html и <head>). */
+function initTheme() {
+  syncTheme();
+  new MutationObserver(syncTheme).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['style', 'class', 'data-theme'],
+  });
+  new MutationObserver(syncTheme).observe(document.head, { childList: true, subtree: true, characterData: true });
+  window.matchMedia?.('(prefers-color-scheme: light)').addEventListener?.('change', syncTheme);
+  if (hasOrca) {
+    window.orca.on?.('theme', syncTheme);
+  }
 }
 
 // Роутер экранов панели (ADR 0011): маршрут — { name, params }, текущий и стек «Назад» живут в самом роутере, а не в
@@ -4455,16 +4529,7 @@ router.mount(render);
 const IN_TAB = hasOrca && !!window.orca.document;
 
 document.documentElement.lang = LOCALE;
-syncTheme();
-new MutationObserver(syncTheme).observe(document.documentElement, {
-  attributes: true,
-  attributeFilter: ['style', 'class', 'data-theme'],
-});
-new MutationObserver(syncTheme).observe(document.head, { childList: true, subtree: true, characterData: true });
-window.matchMedia?.('(prefers-color-scheme: light)').addEventListener?.('change', syncTheme);
-if (hasOrca) {
-  window.orca.on?.('theme', syncTheme);
-}
+initTheme();
 
 renderHeader();
 if (IN_TAB) {

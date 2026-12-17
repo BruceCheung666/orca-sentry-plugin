@@ -20,7 +20,7 @@ omit'ятся, не оставляются пустыми. Дисциплина 
 +++
 
 +++ ### Скоуп (разрешено трогать)
-<!-- Файлы (worker/main.mjs, panel/app.js, panel/style.css, orca-plugin.json,
+<!-- Файлы (worker/main.mjs, panel/app.js, panel/styles/*.css, panel/views/*.css, orca-plugin.json,
      tests/…), ожидаемые deliverables. Напомнить про node tools/build.mjs, если
      трогается panel/*, и про changeset `.changeset/<slug>.md` с уровнем, если
      изменение видно пользователю или меняет контракт (ADR 0002). -->

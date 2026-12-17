@@ -64,12 +64,16 @@ Git Control v0.17.1; docs.sentry.io). Новый камень — отдельн
   Git Control сопоставляет по терминалам, затем по id, затем по name+branch (только
   однозначно). Падать с понятным сообщением, если workspace не найден.
 - **Web-клиент Orca (телефон) грузит фрейм одним sandboxed-документом** без доступа к
-  соседним файлам — `style.css` и `app.js` инлайнятся в HTML build'ом
+  соседним файлам — стили (`STYLES`) и модули (`MODULES`) инлайнятся в HTML build'ом
   (`tools/build.mjs`); экранировать `</style` и `</script` внутри.
 - Тема приходит CSS-переменными `--orca-background`, `--orca-foreground`,
   `--orca-destructive` (не классом); светлую тему определять по яркости фона и
   следить за `MutationObserver` на `<html>` (style/data-theme). Всё остальное —
-  `color-mix` от этих двух.
+  `color-mix` от этих двух. (ORC-16) Вся палитра — `panel/styles/theme.css` (слой `theme`, `--orca-*` только там;
+  светлая — `html.light`), определение светлой темы и все подписки на смену — `initTheme()` в `panel/core/theme.js`.
+  Неслоёные стили хоста сильнее любых наших `@layer`: шаблон фрейма вставляет без слоя
+  `:where(html.light){color-scheme:light}`/`:where(html.dark){…}` (и `--orca-*`), так что `color-scheme` из `theme.css`
+  фактически задаёт класс хоста на `<html>` (ADR 0011 §4).
 - Панель: `ui: "html"` по умолчанию; `whenHidden: "keep"` сохраняет страницу между
   скрытиями (не полагаться на `visibilitychange`). `components`-панели для нас не
   подходят — нужна своя вёрстка стектрейса.

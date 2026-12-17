@@ -1,8 +1,9 @@
-// Собирает самодостаточные страницы панели: panel/sidebar.html из index.html + style.css + i18n.js + модулей панели.
+// Собирает самодостаточные страницы панели: panel/sidebar.html из index.html + стили (STYLES) + i18n.js + модули.
 // Web-клиент Orca (телефон) грузит фрейм одним sandboxed-документом без доступа к соседним файлам,
-// поэтому CSS, JS (все модули в одном <script type="module">) и каталоги переводов (locales/*.json) инлайнятся.
+// поэтому CSS (один <style> со слоями @layer), JS (все модули в одном <script type="module">) и каталоги переводов
+// (locales/*.json) инлайнятся.
 // Запуск после правки исходников панели: node tools/build.mjs (ADR 0011)
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REQUESTS } from '../worker/protocol.mjs';
@@ -43,13 +44,36 @@ export const MODULES = [
   'app.js',
 ];
 
+// Каскадные слои панели в порядке приоритета (ADR 0011): позже объявленный слой перекрывает ранний независимо от
+// специфичности селектора. theme — только цвета, tokens — размеры и шрифты, base — сброс, шапка, анимации,
+// overlays — тосты/диалоги/меню, views — общие компоненты и экраны (компонент живёт в одном слое с теми, кого
+// перекрывает по специфичности), layout — раскладка таба.
+export const LAYERS = ['theme', 'tokens', 'base', 'overlays', 'views', 'layout'];
+
+// Стили в порядке склейки: [слой, файл]. Внутри слоя порядок файлов = порядок правил. Файл — без @layer-обёртки, её
+// ставит build. Новый экран — файл views/<имя>.css рядом с модулем и строка здесь; .css без строки build не принимает.
+export const STYLES = [
+  ['theme', 'styles/theme.css'],
+  ['tokens', 'styles/tokens.css'],
+  ['base', 'styles/base.css'],
+  ['overlays', 'styles/overlays.css'],
+  ['views', 'styles/components.css'],
+  ['views', 'views/connections.css'],
+  ['views', 'views/issues.css'],
+  ['views', 'views/notify-bar.css'],
+  ['views', 'views/issue.css'],
+  ['views', 'views/issue-sections.css'],
+  ['views', 'views/crumbs.css'],
+  ['layout', 'layouts/tab.css'],
+];
+
 // Исходник → результат: сайдбар и полноэкранный таб (custom editor) — один код модулей, разная раскладка (ADR 0012).
 export const PAGES = [
   ['index.html', 'sidebar.html'],
   ['tab.html', 'tab-built.html'],
 ];
 
-const LINK_TAG = /<link rel="stylesheet" href="style\.css"\s*\/?>/;
+const LINK_TAG = /<link rel="stylesheet" href="app\.css"\s*\/?>/;
 const CATALOGS = /\/\*@catalogs\*\/[\s\S]*?\/\*@end\*\//;
 const SCRIPT_TAG = /<script type="module" src="app\.js"><\/script>/;
 const PROTOCOL = /\/\*@protocol\*\/[\s\S]*?\/\*@end\*\//;
@@ -84,6 +108,42 @@ export function bundleModules(modules) {
   return `${parts.join('\n\n')}\n`;
 }
 
+/** Все .css под panel/ (posix-пути относительно panel/). */
+export function listCss(dir = panel, rel = '') {
+  return readdirSync(path.join(dir, rel), { withFileTypes: true }).flatMap((e) => {
+    const p = path.posix.join(rel, e.name);
+    return e.isDirectory() ? listCss(dir, p) : e.name.endsWith('.css') ? [p] : [];
+  });
+}
+
+/**
+ * Стили → один CSS: первой строкой порядок слоёв, затем каждый файл в своём `@layer`. Ошибка: неизвестный слой,
+ * дубль файла, .css на диске без записи в STYLES, запись без файла.
+ * @param {[string, string][]} styles пары [слой, файл]
+ * @param {Record<string, string>} sources файл → текст (всё, что лежит на диске)
+ */
+export function bundleStyles(styles, sources, layers = LAYERS) {
+  const seen = new Set();
+  for (const [layer, file] of styles) {
+    if (!layers.includes(layer)) {
+      throw new Error(`${file}: слой '${layer}' не объявлен в LAYERS (tools/build.mjs)`);
+    }
+    if (seen.has(file)) {
+      throw new Error(`${file}: дважды в STYLES — файл лежит ровно в одном слое`);
+    }
+    seen.add(file);
+    if (!Object.hasOwn(sources, file)) {
+      throw new Error(`${file}: запись STYLES без файла`);
+    }
+  }
+  const orphan = Object.keys(sources).filter((f) => !seen.has(f));
+  if (orphan.length) {
+    throw new Error(`${orphan.join(', ')}: .css без записи в STYLES (tools/build.mjs)`);
+  }
+  const blocks = styles.map(([layer, file]) => `@layer ${layer} {\n${sources[file].trim()}\n}`);
+  return `@layer ${layers.join(', ')};\n\n${blocks.join('\n\n')}\n`;
+}
+
 /**
  * Подставить протокол в код модулей, при `i18n` — каталоги в i18n.js (без `export`) перед ним в тот же модуль,
  * и экранировать закрывающие теги, которые оборвали бы инлайн-блок.
@@ -110,7 +170,7 @@ export function prepareAssets(css, js, requests = REQUESTS, i18n) {
 
 export function inlinePage(html, css, js, src) {
   if (!LINK_TAG.test(html) || !SCRIPT_TAG.test(html)) {
-    throw new Error(`${src}: нет ожидаемых тегов style.css / app.js`);
+    throw new Error(`${src}: нет ожидаемых тегов app.css / app.js`);
   }
   return html
     .replace(LINK_TAG, () => `<style>\n${css}\n</style>`)
@@ -118,14 +178,15 @@ export function inlinePage(html, css, js, src) {
     .replace(
       '<head>',
       () =>
-        `<head>\n    <!-- Сгенерировано tools/build.mjs из ${src}, style.css, i18n.js, locales/*.json и модулей панели (MODULES). Не редактировать. -->`,
+        `<head>\n    <!-- Сгенерировано tools/build.mjs из ${src}, стилей (STYLES), i18n.js, locales/*.json и модулей панели (MODULES). Не редактировать. -->`,
     );
 }
 
 /** Собранные страницы { 'sidebar.html': html } без записи на диск. */
 export function build() {
   const modules = MODULES.map((file) => ({ file, source: read(file) }));
-  const { css, js } = prepareAssets(read('style.css'), bundleModules(modules), REQUESTS, {
+  const sources = Object.fromEntries(listCss().map((f) => [f, read(f)]));
+  const { css, js } = prepareAssets(bundleStyles(STYLES, sources), bundleModules(modules), REQUESTS, {
     js: read('i18n.js'),
     catalogs: readCatalogs(),
   });

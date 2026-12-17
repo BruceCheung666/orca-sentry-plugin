@@ -23,7 +23,7 @@ bun install                          # один раз в воркспейсе: 
 bun run format                       # Biome: формат + автофиксы линта (biome.jsonc); правит файлы
 bun run check                        # гейт: build → biome check → тесты → orca plugin validate → check
 node tools/build.mjs                 # собрать panel/sidebar.html и panel/tab-built.html из
-                                     # index.html/tab.html + style.css + app.js (инлайн: web-клиент
+                                     # index.html/tab.html + стили (STYLES) + app.js (инлайн: web-клиент
                                      # Orca грузит фрейм одним sandboxed-документом)
 node --test 'tests/**/*.test.mjs' '.claude/hooks/*.test.mjs'   # все тесты (node:test, без зависимостей)
 orca plugin validate .               # манифест и файлы так, как их загрузит Orca
@@ -46,8 +46,9 @@ git config core.hooksPath .githooks  # один раз: хуки pre-commit (bio
 `orca-plugin.json` (манифест: panels, customEditors, commands, statusBarItems, settings,
 capabilities), `worker/` (`main.mjs` — активация; хендлеры по областям: `connections`,
 `issues`, `actions`, `notify`, `workspace` (маркер таба); Sentry API клиент), `panel/` (`index.html` сайдбар,
-`tab.html` таб, `style.css`, `i18n.js`, модули `core/*`, `views/*` и `layouts/*` (раскладка таба), вход `app.js` —
-исходники, порядок склейки — `MODULES` в `tools/build.mjs`,
+`tab.html` таб, `i18n.js`, модули `core/*`, `views/*` и `layouts/*` (раскладка таба), вход `app.js` —
+исходники, порядок склейки — `MODULES` в `tools/build.mjs`; стили — `styles/{theme,tokens,base,overlays,components}.css`
+и `.css` рядом с модулем (`views/*.css`, `layouts/tab.css`), слои `@layer` и порядок — `STYLES`,
 [ADR 0011](.claude/docs/decisions/0011-panel-modules-router.md), таб —
 [ADR 0012](.claude/docs/decisions/0012-tab-marker-layout.md);
 `sidebar.html`, `tab-built.html` — сборка, не править руками),

@@ -1,0 +1,120 @@
+/* Общие компоненты экранов: кнопки, пустое состояние, баннер, бейджи, иконки-кнопки. */
+
+/* кнопки */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-hi);
+  background: var(--card);
+  color: var(--t1);
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    border-color 0.12s,
+    transform 0.08s;
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.btn:hover:not(:disabled) {
+  background: var(--card-hi);
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.btn.sm {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.btn.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+  font-weight: 500;
+}
+.btn.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 86%, var(--on-accent));
+}
+.btn.danger {
+  color: var(--danger);
+}
+.btn.danger.solid {
+  background: var(--danger);
+  color: var(--on-accent);
+  border-color: transparent;
+}
+
+/* пустое состояние */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 48px 20px;
+  text-align: center;
+}
+.empty > svg {
+  color: var(--t3);
+  margin-bottom: 4px;
+}
+.empty .empty-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+.empty p {
+  margin: 0 0 8px;
+  max-width: 260px;
+  color: var(--t2);
+}
+
+/* баннер «плагин обновлён» */
+.update-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--warn) 16%, var(--bg));
+  border-bottom: 1px solid var(--line);
+}
+
+.badge {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--r-xs);
+  font-size: 10.5px;
+  background: var(--card-hi);
+  color: var(--t2);
+}
+.badge.warn {
+  background: color-mix(in srgb, var(--warn) 18%, var(--bg));
+  color: var(--warn);
+}
+
+.icon-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  color: var(--t2);
+  cursor: pointer;
+}
+.icon-btn:hover {
+  background: var(--press);
+  color: var(--t1);
+}
+
+.icon-btn.spin svg {
+  animation: spin 1s linear infinite;
+}

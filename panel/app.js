@@ -2,7 +2,7 @@
 // подписки на события воркера; экраны — views/*.js, общее — core/*.js (ADR 0011), раскладка таба — layouts/tab.js
 // (ADR 0012). tools/build.mjs склеивает модули в один <script type="module">: порядок — MODULES в tools/build.mjs.
 import { LOCALE, t } from './i18n.js';
-import { syncTheme } from './core/theme.js';
+import { initTheme } from './core/theme.js';
 import { router } from './core/router.js';
 import { iss, notif, state } from './core/state.js';
 import { REQ, hasOrca, request } from './core/transport.js';
@@ -24,16 +24,7 @@ router.mount(render);
 const IN_TAB = hasOrca && !!window.orca.document;
 
 document.documentElement.lang = LOCALE;
-syncTheme();
-new MutationObserver(syncTheme).observe(document.documentElement, {
-  attributes: true,
-  attributeFilter: ['style', 'class', 'data-theme'],
-});
-new MutationObserver(syncTheme).observe(document.head, { childList: true, subtree: true, characterData: true });
-window.matchMedia?.('(prefers-color-scheme: light)').addEventListener?.('change', syncTheme);
-if (hasOrca) {
-  window.orca.on?.('theme', syncTheme);
-}
+initTheme();
 
 renderHeader();
 if (IN_TAB) {

@@ -1,0 +1,42 @@
+/* Слой темы: единственное место с цветом. Тема Orca приходит переменными --orca-*; остальное — color-mix от --bg/--fg.
+   Поверхности --bg → --raised → --card → --card-hi; текст --t1 · --t2 · --t3. Светлая палитра — html.light
+   (класс ставит initTheme в core/theme.js). Новая тема или палитра — правка только этого файла. */
+:root {
+  --bg: var(--orca-background, #111216);
+  --fg: var(--orca-foreground, #e6e7ea);
+  --danger: var(--orca-destructive, #e5484d);
+
+  --raised: color-mix(in srgb, var(--fg) 3.5%, var(--bg));
+  --card: color-mix(in srgb, var(--fg) 6%, var(--bg));
+  --card-hi: color-mix(in srgb, var(--fg) 10%, var(--bg));
+  --line: color-mix(in srgb, var(--fg) 10%, var(--bg));
+  --line-hi: color-mix(in srgb, var(--fg) 18%, var(--bg));
+
+  --t1: color-mix(in srgb, var(--fg) 92%, var(--bg));
+  --t2: color-mix(in srgb, var(--fg) 62%, var(--bg));
+  --t3: color-mix(in srgb, var(--fg) 42%, var(--bg));
+
+  --accent: #8d7ae6;
+  --ok: #7cbf6a;
+  --warn: #d9a84e;
+  --on-accent: #fff;
+  --scrim: rgba(0, 0, 0, 0.42);
+  --scrim-drawer: rgba(0, 0, 0, 0.35);
+
+  --hover: color-mix(in srgb, var(--fg) 5%, transparent);
+  --press: color-mix(in srgb, var(--fg) 9%, transparent);
+  --focus: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.2);
+  color-scheme: dark;
+}
+html.light {
+  --t1: color-mix(in srgb, var(--fg) 90%, var(--bg));
+  --t3: color-mix(in srgb, var(--fg) 45%, var(--bg));
+  --raised: color-mix(in srgb, var(--fg) 3%, var(--bg));
+  --card: color-mix(in srgb, var(--fg) 5%, var(--bg));
+  --accent: #6450c8;
+  --ok: #3d8a2e;
+  --warn: #a26d0c;
+  --shadow: 0 10px 30px rgba(15, 20, 30, 0.14), 0 2px 6px rgba(15, 20, 30, 0.08);
+  color-scheme: light;
+}

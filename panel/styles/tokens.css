@@ -1,0 +1,14 @@
+/* Токены, не зависящие от темы: радиусы, лестница z-index, easing, шрифты. */
+:root {
+  --radius: 8px;
+  --r-sm: 6px;
+  --r-xs: 4px;
+
+  /* лестница: диалоги < confirm поверх диалога < меню (открываются и из диалогов) < тосты */
+  --z-overlay: 55;
+  --z-overlay-stacked: 56;
+  --z-menu: 57;
+  --z-toast: 60;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
+}

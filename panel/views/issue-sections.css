@@ -1,0 +1,248 @@
+/* Секции карточки (views/issue-sections.js): таблица, <details>, стектрейс, теги, request. */
+
+.kv {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  table-layout: fixed;
+}
+.kv th {
+  width: 32%;
+  padding: 2px 8px 2px 0;
+  color: var(--t3);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.kv td {
+  padding: 2px 0;
+  overflow-wrap: anywhere;
+}
+
+.sec {
+  border-bottom: 1px solid var(--line);
+}
+.sec > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.sec > summary::-webkit-details-marker {
+  display: none;
+}
+.sec > summary:hover {
+  background: var(--hover);
+}
+.sec > summary svg,
+.frame-group svg {
+  color: var(--t3);
+  transition: transform 0.15s var(--ease);
+}
+.sec[open] > summary svg,
+.frame-group[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.sec-count {
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--t3);
+}
+.sec-body {
+  padding: 0 12px 10px;
+}
+.sub-title {
+  margin: 8px 0 2px;
+  font-size: 11px;
+  color: var(--t3);
+}
+
+/* стектрейс */
+.exc + .exc {
+  margin-top: 12px;
+}
+.exc-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.exc-type {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.exc-value {
+  margin: 2px 0 6px;
+  color: var(--t2);
+  overflow-wrap: anywhere;
+}
+.frames {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+}
+.frames > * + * {
+  border-top: 1px solid var(--line);
+}
+.frame-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 8px;
+  font: 11px / 1.45 var(--mono);
+  color: var(--t2);
+  cursor: pointer;
+  list-style: none;
+}
+.frame-head::-webkit-details-marker {
+  display: none;
+}
+.frame.no-ctx .frame-head {
+  cursor: default;
+}
+.frame summary:hover {
+  background: var(--hover);
+}
+.frame.in-app .frame-head {
+  color: var(--t1);
+}
+.frame.in-app .frame-file {
+  font-weight: 600;
+}
+.frame-file {
+  flex: 0 1 auto;
+}
+.frame-open {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.frame-open:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.frame-open:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+.frame-open:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+.frame-fn {
+  flex: 0 1 auto;
+  color: var(--accent);
+}
+.frame-loc {
+  flex: none;
+  margin-left: auto;
+  color: var(--t3);
+}
+.frame-group-list .frame {
+  background: var(--raised);
+}
+.frame-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  background: var(--raised);
+  color: var(--t3);
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+.frame-group:hover {
+  color: var(--t1);
+}
+.frame-group-list {
+  border-top: 1px solid var(--line);
+}
+.frame-group-list > * + * {
+  border-top: 1px solid var(--line);
+}
+.ctx {
+  padding: 2px 0;
+  background: var(--raised);
+  font: 11px / 1.5 var(--mono);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.ctx-line {
+  display: flex;
+  min-width: max-content;
+  color: var(--t2);
+}
+.ctx-line.hl {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  color: var(--t1);
+}
+.ctx-line .ln {
+  flex: none;
+  width: 4.5em;
+  padding-right: 10px;
+  text-align: right;
+  color: var(--t3);
+  user-select: none;
+}
+.ctx-line .code {
+  padding-right: 10px;
+  white-space: pre;
+}
+
+.chip {
+  display: inline-flex;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xs);
+  font-size: 11px;
+  overflow: hidden;
+}
+.chip-k,
+.chip-v {
+  padding: 1px 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.chip-k {
+  flex: 0 1 auto;
+  max-width: 14em;
+  background: var(--card);
+  color: var(--t3);
+}
+.chip-v {
+  min-width: 0;
+}
+
+.req-line {
+  margin-bottom: 6px;
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+.code-block {
+  margin: 0;
+  padding: 6px 8px;
+  max-height: 220px;
+  overflow: auto;
+  border-radius: var(--r-sm);
+  background: var(--raised);
+  font: 11px / 1.45 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

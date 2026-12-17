@@ -1,11 +1,22 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import { MODULES, PAGES, build, bundleModules, inlinePage, prepareAssets } from '../tools/build.mjs';
+import {
+  LAYERS,
+  MODULES,
+  PAGES,
+  STYLES,
+  build,
+  bundleModules,
+  bundleStyles,
+  inlinePage,
+  listCss,
+  prepareAssets,
+} from '../tools/build.mjs';
 import { REQUESTS } from '../worker/protocol.mjs';
 
 const HTML =
-  '<html><head></head><body><link rel="stylesheet" href="style.css" /><script type="module" src="app.js"></script></body></html>';
+  '<html><head></head><body><link rel="stylesheet" href="app.css" /><script type="module" src="app.js"></script></body></html>';
 
 test('build: закоммиченные страницы совпадают со свежей сборкой (повторный запуск ничего не меняет)', () => {
   const pages = build();
@@ -23,9 +34,9 @@ test('build: закоммиченные страницы совпадают со
   assert.deepEqual(build(), pages, 'сборка детерминирована');
 });
 
-test('build: страница самодостаточна — без внешних style.css/app.js, протокол подставлен', () => {
+test('build: страница самодостаточна — без внешних app.css/app.js, протокол подставлен', () => {
   const html = build()['sidebar.html'];
-  assert.doesNotMatch(html, /href="style\.css"|src="app\.js"/);
+  assert.doesNotMatch(html, /href="app\.css"|src="app\.js"/);
   assert.match(html, /<style>[\s\S]*--orca-background[\s\S]*<\/style>/);
   assert.ok(html.includes(`/*@protocol*/ ${JSON.stringify(REQUESTS)} /*@end*/`));
   assert.match(html, /Не редактировать/);
@@ -62,7 +73,10 @@ test('build: i18n.js и оба каталога переводов заинла�
 });
 
 const panelDir = new URL('../panel/', import.meta.url);
-const listJs = (dir) => readdirSync(new URL(`${dir}/`, panelDir)).map((f) => `${dir}/${f}`);
+const listJs = (dir) =>
+  readdirSync(new URL(`${dir}/`, panelDir))
+    .filter((f) => f.endsWith('.js'))
+    .map((f) => `${dir}/${f}`);
 
 test('build: MODULES — все модули core/, views/ и layouts/ плюс shell.js и app.js, без лишнего; вход последним', () => {
   const onDisk = [...listJs('core'), ...listJs('views'), ...listJs('layouts'), 'shell.js', 'app.js'].sort();
@@ -114,4 +128,120 @@ test('панель: модули без побочных эффектов при
   for (const file of MODULES.filter((f) => f !== 'app.js')) {
     await import(new URL(file, panelDir));
   }
+});
+
+const readPanel = (file) => readFileSync(new URL(file, panelDir), 'utf8');
+const stripComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+const cssSources = () => Object.fromEntries(STYLES.map(([, file]) => [file, readPanel(file)]));
+
+test('build: STYLES — все .css под panel/ без лишнего; слои объявлены, theme первым, layout последним', () => {
+  assert.deepEqual(STYLES.map(([, f]) => f).sort(), listCss().sort(), 'новый .css — строка в STYLES (tools/build.mjs)');
+  assert.equal(new Set(STYLES.map(([, f]) => f)).size, STYLES.length, 'файл — ровно в одном слое');
+  assert.equal(LAYERS[0], 'theme');
+  assert.equal(LAYERS.at(-1), 'layout');
+  const rank = STYLES.map(([layer]) => LAYERS.indexOf(layer));
+  assert.ok(!rank.includes(-1), 'слой записи STYLES есть в LAYERS');
+  assert.deepEqual(
+    rank,
+    [...rank].sort((a, b) => a - b),
+    'файлы идут по слоям — порядок склейки = порядок каскада',
+  );
+  for (const layer of LAYERS) {
+    assert.ok(
+      STYLES.some(([l]) => l === layer),
+      `слой ${layer} без файлов`,
+    );
+  }
+});
+
+test('build: порядок слоёв объявлен один раз первой строкой, каждый файл — в одном @layer, правил вне слоёв нет', () => {
+  const css = build()['sidebar.html'].match(/<style>\n([\s\S]*?)\n<\/style>/)[1];
+  assert.ok(css.startsWith(`@layer ${LAYERS.join(', ')};\n`));
+  assert.equal(css.match(/@layer [\w, ]+;/g).length, 1, 'порядок слоёв — одно объявление');
+  const blocks = [...css.matchAll(/^@layer (\w+) \{$/gm)].map((m) => m[1]);
+  assert.deepEqual(
+    blocks,
+    STYLES.map(([layer]) => layer),
+  );
+  // Верхний уровень (глубина скобок 0) — только @layer-заявления и их блоки.
+  let depth = 0;
+  let head = '';
+  const tops = [];
+  for (const ch of stripComments(css)) {
+    if (ch === '{' && depth++ === 0) {
+      tops.push(head.trim());
+      head = '';
+    } else if (ch === '}') {
+      depth--;
+    } else if (depth === 0) {
+      head += ch;
+    }
+  }
+  assert.equal(depth, 0, 'скобки сбалансированы');
+  assert.equal(head.trim().replace(/@layer [\w, ]+;/, ''), '', 'после блоков ничего нет');
+  assert.ok(
+    tops.every((t) => /^(?:@layer [\w, ]+;\s*)?@layer \w+$/.test(t)),
+    `неслоёные правила: ${tops}`,
+  );
+  for (const [, file] of STYLES) {
+    assert.doesNotMatch(
+      readPanel(file),
+      /@layer|@import|@scope/,
+      `${file}: слой ставит build, @import/@scope не нужны`,
+    );
+  }
+});
+
+test('build: .css вне STYLES и запись STYLES без файла — ошибка сборки', () => {
+  const sources = { 'styles/a.css': 'a {}', 'views/b.css': 'b {}' };
+  assert.equal(
+    bundleStyles(
+      [
+        ['theme', 'styles/a.css'],
+        ['views', 'views/b.css'],
+      ],
+      sources,
+      ['theme', 'views'],
+    ),
+    '@layer theme, views;\n\n@layer theme {\na {}\n}\n\n@layer views {\nb {}\n}\n',
+  );
+  const one = [['theme', 'styles/a.css']];
+  assert.throws(() => bundleStyles(one, sources, ['theme']), /views\/b\.css: \.css без записи в STYLES/);
+  assert.throws(() => bundleStyles([...one, ['theme', 'styles/gone.css']], sources, ['theme']), /gone\.css: запись/);
+  assert.throws(() => bundleStyles([['nope', 'styles/a.css']], sources, ['theme']), /слой 'nope'/);
+  assert.throws(() => bundleStyles([...one, ...one], sources, ['theme']), /дважды/);
+});
+
+test('build: файл стилей — не больше 400 строк (одна область)', () => {
+  for (const [, file] of STYLES) {
+    const lines = readPanel(file).split('\n').length;
+    assert.ok(lines <= 400, `panel/${file}: ${lines} строк`);
+  }
+});
+
+test('стили: цвет и --orca-* — только в слое темы; переменные объявляют theme.css и tokens.css', () => {
+  const NAMED =
+    /\b(white|black|red|green|blue|gray|grey|orange|yellow|purple|pink|silver|navy|teal|maroon|olive|lime|aqua|fuchsia|brown|gold|cyan|magenta)\b/i;
+  // --lvl — параметр одного компонента (.issue задаёт цвет полосы уровня), не токен: объявляется там, где используется.
+  const LOCAL_VARS = new Set(['--lvl']);
+  for (const [layer, file] of STYLES) {
+    const css = stripComments(readPanel(file));
+    if (file !== 'styles/theme.css') {
+      assert.doesNotMatch(css, /--orca-/, `${file}: --orca-* только в theme.css`);
+      assert.doesNotMatch(
+        css,
+        /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/i,
+        `${file}: литерал цвета`,
+      );
+      const values = [...css.matchAll(/:\s*([^;{}]+)[;}]/g)].map((m) => m[1]).join('\n');
+      assert.doesNotMatch(values, NAMED, `${file}: именованный цвет`);
+    }
+    if (layer !== 'theme' && layer !== 'tokens') {
+      const declared = [...css.matchAll(/(?:^|[;{\s])(--[\w-]+)\s*:/g)]
+        .map((m) => m[1])
+        .filter((v) => !LOCAL_VARS.has(v));
+      assert.deepEqual(declared, [], `${file}: переменные объявляют только theme.css и tokens.css`);
+    }
+  }
+  assert.ok(cssSources()['styles/theme.css'].includes('--orca-background'));
 });

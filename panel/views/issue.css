@@ -1,0 +1,146 @@
+/* Карточка issue (views/issue.js): шапка, статистика, навигация по событиям. */
+
+.mono {
+  font-family: var(--mono);
+}
+.card-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  font-size: 11.5px;
+}
+.card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.card-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.card-culprit {
+  margin-top: -4px;
+  font-size: 11.5px;
+  color: var(--t2);
+  overflow-wrap: anywhere;
+}
+.card-chips,
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.card-chips .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.badge.st-unresolved {
+  background: color-mix(in srgb, var(--danger) 16%, var(--bg));
+  color: var(--danger);
+}
+.badge.st-resolved {
+  background: color-mix(in srgb, var(--ok) 16%, var(--bg));
+  color: var(--ok);
+}
+.badge.st-ignored {
+  background: color-mix(in srgb, var(--t3) 18%, var(--bg));
+  color: var(--t2);
+}
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.card-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.card-stats > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 5px 7px;
+  border-radius: var(--r-sm);
+  background: var(--raised);
+}
+.card-stats b {
+  overflow: hidden;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.card-stats span {
+  font-size: 10.5px;
+  color: var(--t3);
+}
+
+.card-skel {
+  height: 120px;
+  margin: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--raised);
+  animation: pulse 1.1s ease-in-out infinite alternate;
+}
+.card-skel.tall {
+  height: 260px;
+}
+.event-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--t3);
+}
+.event-nav .icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: none;
+}
+.event-id {
+  display: flex;
+  gap: 8px;
+  margin-left: 6px;
+}
+.event-nav .busy {
+  display: inline-flex;
+  color: var(--t2);
+}
+.event-nav .busy svg {
+  animation: spin 1s linear infinite;
+}
+.card-event.loading > :not(.event-nav) {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.card-event .hint {
+  margin: 0 0 6px;
+  font-size: 11px;
+  color: var(--t3);
+}
+.card-event > .hint.trimmed {
+  margin: 8px 12px 0;
+  color: var(--warn);
+}
+.event-message {
+  margin: 8px 12px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 11.5px / 1.45 var(--mono);
+  max-height: 160px;
+  overflow: auto;
+}

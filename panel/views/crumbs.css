@@ -1,0 +1,96 @@
+/* Breadcrumbs карточки (views/crumbs.js). */
+
+.crumbs {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 11px;
+}
+.crumbs th {
+  padding: 2px 6px 4px 0;
+  font-weight: 400;
+  color: var(--t3);
+  text-align: left;
+}
+.crumbs th:first-child,
+.c-time {
+  width: 6.2em;
+}
+.crumbs th:nth-child(2),
+.c-cat {
+  width: 26%;
+}
+.crumbs td {
+  padding: 3px 6px 3px 0;
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+}
+.c-time {
+  font-family: var(--mono);
+  color: var(--t3);
+  white-space: nowrap;
+}
+.c-msg {
+  overflow-wrap: anywhere;
+}
+.c-sum {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+.c-msg.open .c-sum {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+}
+.crumb-toggle {
+  display: flex;
+  gap: 4px;
+  align-items: flex-start;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.crumb-toggle svg {
+  margin-top: 2px;
+  color: var(--t3);
+  transition: transform 0.15s var(--ease);
+}
+.crumb-toggle[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.crumb-toggle .c-sum {
+  flex: 1;
+  min-width: 0;
+}
+.crumb-cut {
+  margin-left: 4px;
+}
+.crumb-label {
+  margin: 4px 0 2px;
+  color: var(--t3);
+}
+.crumb-json {
+  margin: 2px 0 0;
+  padding: 6px 8px;
+  max-height: 220px;
+  overflow: auto;
+  border-radius: var(--r-sm);
+  background: var(--raised);
+  font: 11px / 1.45 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.crumb.lvl-error .c-cat,
+.crumb.lvl-fatal .c-cat {
+  color: var(--danger);
+}
+.crumb.lvl-warning .c-cat {
+  color: var(--warn);
+}
