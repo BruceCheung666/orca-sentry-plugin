@@ -31,14 +31,15 @@
 Progress"`); эпик-родитель из Todo/Backlog → In Progress при первом ребёнке.
 4. Бриф по [../../templates/brief.md](../../templates/brief.md) → `.claude/BRIEF.md`
 воркспейса (в `.gitignore`). 5. Терминал: `orca terminal create --worktree path:<путь>
---title "агент: ORC-N" --command "claude --permission-mode acceptEdits [--model
+--title "агент: ORC-N" --command "claude --permission-mode auto [--model
 '<id>']"` → `orca terminal wait --for tui-idle` → промпт `orca terminal send --enter`
 («прочитай .claude/BRIEF.md и начинай»). 6. Мониторинг (§2.2) — запуск без него не
 завершён.
 
-Режим permission воркера — `acceptEdits` (решение владельца 2026-12-16: правки без
-вопросов только внутри воркспейса; всё вне него и команды не из allow-листа
-`.claude/settings.json` — запрос). `bypassPermissions` не использовать. Режим — флагом
+Режим permission воркера — `auto` (решение владельца 2026-12-17, заменяет `acceptEdits`
+от 2026-12-16: тот останавливал воркеров на первой же команде с переменной окружения
+до часа простоя). Классификатор auto-режима сам пропускает безопасное и спрашивает о
+рискованном; allow-лист `.claude/settings.json` действует. `bypassPermissions` не использовать. Режим — флагом
 команды (`permissions.defaultMode` в settings Claude Code не применяет). Диалоги
 разбирает владелец, координатор одобрения не нажимает; частый повторяющийся запрос —
 кандидат в allow-лист через тикет/правку settings по слову владельца.
