@@ -63,6 +63,7 @@ const ICONS = {
   prev: '<path d="m15 18-6-6 6-6"/>',
   first: '<path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/>',
   last: '<path d="m13 17 5-5-5-5M6 17l5-5-5-5"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
 };
 function icon(name, size = 14) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -470,6 +471,7 @@ const state = { view: 'issues', version: null, conn: null, selectedId: null, iss
 /* ---------- подключения ---------- */
 // Имя события воркера (worker/protocol.mjs EVENTS) — build инлайнит только REQUESTS.
 const EV_CONNECTIONS_CHANGED = 'connections.changed';
+const EV_ISSUES_CHANGED = 'issues.changed';
 const TEST_TIMEOUT_MS = 40000; // два запроса к Sentry по 15 с
 
 // Карта scopes (ORC-10) — синхронно с SCOPES в worker/connections.mjs; section/level — как в форме токена Sentry.
@@ -829,6 +831,10 @@ const FOCUS_REFRESH_MS = 15000;
 const LIST_TIMEOUT_MS = 20000;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+// Опрос новых issues (ORC-8): время проверки и счётчик приходят событием воркера и ответом notify.check.
+const notif = { checking: false, checkedAt: 0, unseen: 0 };
+const CHECK_TIMEOUT_MS = 40000;
+
 // gen растёт при каждой перезагрузке списка: «Ещё» от старого курсора не доклеивается к новому списку.
 const iss = {
   connId: null,
@@ -858,6 +864,7 @@ function resetIssues(connId) {
     lookups: { projects: [], environments: [] },
   });
   state.selectedId = null;
+  Object.assign(notif, { checkedAt: 0, unseen: 0 });
 }
 
 const listInput = (cursor) => ({
@@ -892,6 +899,10 @@ async function loadIssues() {
   }
   Object.assign(iss, { loaded: true, loadedAt: Date.now(), loadingMore: false, gen: iss.gen + 1 });
   renderIssueList();
+  if (!iss.error && notif.unseen) {
+    notif.unseen = 0;
+    renderNotifyBar();
+  }
 }
 
 // Дедупликация: параллельный вызов не шлёт второй запрос, а ставит один отложенный повтор.
@@ -1186,6 +1197,55 @@ function renderIssueList(el = $('.issue-list')) {
   ]);
 }
 
+function fillNotifyBar(bar) {
+  // append() из h(), не bar.append: нативный append печатает `false` текстом.
+  append(bar, [
+    h(
+      'button',
+      { class: 'btn sm', disabled: notif.checking, onClick: checkNow },
+      icon('bell', 13),
+      t(notif.checking ? 'notify.checking' : 'notify.checkNow'),
+    ),
+    notif.unseen > 0 &&
+      h(
+        'button',
+        { class: 'badge new', title: t('notify.newIssuesHint'), onClick: () => refreshAll() },
+        t('notify.newIssues', { count: notif.unseen }),
+      ),
+    h(
+      'span',
+      { class: 'grow ellipsis notify-time' },
+      notif.checkedAt ? t('notify.checkedAt', { time: fmtRelative(notif.checkedAt) }) : '',
+    ),
+  ]);
+  return bar;
+}
+const notifyBar = () => fillNotifyBar(h('div', { class: 'notify-bar', id: 'notify-bar' }));
+function renderNotifyBar() {
+  const bar = $('#notify-bar');
+  if (bar) {
+    fillNotifyBar(clear(bar));
+  }
+}
+
+async function checkNow() {
+  if (notif.checking) {
+    return;
+  }
+  notif.checking = true;
+  renderNotifyBar();
+  try {
+    const r = await request(REQ.notifyCheck, {}, CHECK_TIMEOUT_MS);
+    notif.checkedAt = r?.checkedAt || notif.checkedAt;
+    toast(r?.fresh ? t('notify.checkDone', { count: r.fresh }) : t('notify.checkNone'));
+  } catch (e) {
+    toast(t('notify.checkFailed', { error: errText(e) }), 'error');
+  } finally {
+    notif.checking = false;
+    renderNotifyBar();
+  }
+}
+
 function issuesToolbar() {
   const f = iss.filters;
   const connId = iss.connId;
@@ -1246,6 +1306,7 @@ function issuesToolbar() {
       select('statsPeriod', PERIODS, t('issues.period')),
       select('sort', SORTS, t('issues.sort')),
     ),
+    notifyBar(),
   );
 }
 
@@ -1949,6 +2010,13 @@ if (hasOrca) {
   // Подключения меняет и другая открытая панель (сайдбар ↔ таб) — воркер шлёт событие всем.
   // На списке смена активного сбрасывает фильтры (viewIssues → resetIssues) и перезагружает его.
   window.orca.plugin?.on?.(EV_CONNECTIONS_CHANGED, () => render());
+  window.orca.plugin?.on?.(EV_ISSUES_CHANGED, (p) => {
+    notif.unseen += Number(p?.fresh) || 0;
+    notif.checkedAt = Number(p?.checkedAt) || notif.checkedAt;
+    renderNotifyBar();
+  });
+  // Воркер локали не знает: уведомления отдаём на языке панели (ADR 0009).
+  request(REQ.notifyLocale, { locale: LOCALE }).catch(() => {});
   request(REQ.ping)
     .then((r) => {
       state.version = r?.version || null;

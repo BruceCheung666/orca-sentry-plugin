@@ -1,0 +1,306 @@
+// Фоновый опрос новых issues активного подключения: уведомления Orca, status bar, notify.check (ADR 0009).
+import { readFileSync } from 'node:fs';
+import { createI18n, pickLocale } from '../panel/i18n.js';
+import { SentryError } from './errors.mjs';
+import { DEFAULT_QUERY, toIssue } from './issues.mjs';
+import { diffNew, FIRST_DELAY_MS, MAX_NOTIFY, POLL_MS } from './poller.mjs';
+import { EVENTS, REQUESTS } from './protocol.mjs';
+import { orgPath, request } from './sentry-api.mjs';
+
+export const STORAGE_PREFIX = 'notify.v1:';
+export const LOCALE_KEY = 'notify.locale';
+export const SETTING_KEY = 'notifyNewIssues';
+export const STATUS_ID = 'sentry';
+export const LIST_LIMIT = 25;
+// Orca может потерять элементы status bar при перезагрузке окна — переотправляем периодически.
+const STATUS_REFRESH_MS = 60_000;
+const CONSENT_RETRY_MS = 10_000;
+const MAX_PAUSE_MS = 3_600_000;
+const TOOLTIP_MAX = 256;
+
+// Текст из Sentry и имя подключения — в уведомление и tooltip только плоской строкой ограниченной длины.
+const clean = (s, max) => {
+  const text = String(s ?? '')
+    .replace(/[\p{Cc}\p{Cf}\u00a0\u2028\u2029]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+};
+
+const readCatalogs = () => ({
+  en: JSON.parse(readFileSync(new URL('../locales/en.json', import.meta.url), 'utf8')),
+  ru: JSON.parse(readFileSync(new URL('../locales/ru.json', import.meta.url), 'utf8')),
+});
+
+export function createNotifier(orca, connections, options = {}) {
+  const env = Number(process.env.ORCA_SENTRY_POLL_MS);
+  const override = Number.isFinite(env) && env > 0 ? env : null;
+  const pollMs = options.pollMs ?? override ?? POLL_MS;
+  const firstDelayMs = options.firstDelayMs ?? override ?? FIRST_DELAY_MS;
+  const now = options.now ?? Date.now;
+
+  let catalogs = null;
+  let i18n = null;
+  let locale = 'en';
+  let busy = false;
+  let stopped = true;
+  let firstTimer = null;
+  let pollTimer = null;
+  let statusTimer = null;
+  let retryTimer = null;
+  // Состояние для status bar; `unseen` копится до показа списка (issues.list без cursor).
+  const last = { connId: null, connName: '', checkedAt: 0, error: null, pausedUntil: 0, unseen: 0 };
+
+  function setLocale(value) {
+    locale = pickLocale(value);
+    catalogs ??= readCatalogs();
+    i18n = createI18n(locale, catalogs);
+  }
+  const tr = () => {
+    if (!i18n) {
+      setLocale(locale);
+    }
+    return i18n;
+  };
+
+  const errorText = (e) => {
+    const { t, exists } = tr();
+    const code = e?.errorCode;
+    if (code && exists(`error.${code}`)) {
+      return t(`error.${code}`);
+    }
+    return clean(String(e?.message ?? e).replace(/^\[\w+\]\s*/, ''), 120);
+  };
+
+  function statusParams() {
+    const { t, fmtDate } = tr();
+    const name = clean(last.connName, 60);
+    let tooltip = t('notify.tooltipIdle');
+    if (last.pausedUntil > now()) {
+      tooltip = t('notify.tooltipPaused', { connection: name, time: fmtDate(last.pausedUntil) });
+    } else if (last.error) {
+      tooltip = t('notify.tooltipError', { connection: name, time: fmtDate(last.checkedAt), error: last.error });
+    } else if (last.checkedAt) {
+      tooltip = t('notify.tooltipChecked', { connection: name, time: fmtDate(last.checkedAt) });
+    }
+    return {
+      id: STATUS_ID,
+      text: last.unseen > 0 ? t('notify.statusNew', { count: last.unseen }) : t('notify.status'),
+      tooltip: clean(tooltip, TOOLTIP_MAX),
+      tone: last.unseen > 0 ? 'accent' : 'neutral',
+      visible: true,
+    };
+  }
+
+  async function updateStatus() {
+    if (stopped) {
+      return;
+    }
+    try {
+      await orca.host.call('statusBar.update', statusParams());
+    } catch (e) {
+      orca.log(`statusBar.update: ${e?.message || e}`);
+      // Orca перезапускает плагин после согласия/включения — повторяем один раз чуть позже.
+      if (/consent|not enabled/i.test(String(e?.message)) && !stopped) {
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(updateStatus, CONSENT_RETRY_MS);
+      }
+    }
+  }
+
+  const storageKey = (id) => `${STORAGE_PREFIX}${id}`;
+
+  async function loadKnown(id) {
+    const value = await orca.storage.get(storageKey(id));
+    return value && typeof value.knownIds === 'object' && value.knownIds && !Array.isArray(value.knownIds)
+      ? value.knownIds
+      : null;
+  }
+
+  async function notifyEnabled() {
+    try {
+      return (await orca.settings.get(SETTING_KEY)) !== 'off';
+    } catch {
+      return true;
+    }
+  }
+
+  async function show(issue) {
+    const { t } = tr();
+    const slug = clean(issue.project.slug, 40);
+    const title = slug ? t('notify.title', { project: slug }) : t('notify.titleNoProject');
+    const body = clean(`${issue.shortId} ${issue.title}`, 160);
+    try {
+      await orca.host.call('notifications.show', { title, body });
+    } catch (e) {
+      orca.log(`notifications.show: ${e?.message || e}`);
+    }
+  }
+
+  /** Один цикл; ошибки пишутся в состояние status bar и пробрасываются (расписание их глотает). */
+  async function runCycle() {
+    let conn;
+    try {
+      conn = await connections.resolveConnection({});
+    } catch (e) {
+      if (e?.errorCode === 'no_active_connection') {
+        Object.assign(last, { connId: null, connName: '', checkedAt: 0, error: null, pausedUntil: 0, unseen: 0 });
+        throw e;
+      }
+      last.error = errorText(e);
+      last.checkedAt = now();
+      throw e;
+    }
+    if (last.connId !== conn.id) {
+      Object.assign(last, { connId: conn.id, unseen: 0, pausedUntil: 0, error: null });
+    }
+    last.connName = conn.name;
+    try {
+      const res = await request(conn, orgPath(conn.org, 'issues/'), {
+        query: { query: DEFAULT_QUERY, sort: 'new', limit: LIST_LIMIT, collapse: 'stats' },
+      });
+      const items = Array.isArray(res.data) ? res.data.map((it) => toIssue(it, conn)) : [];
+      const t = now();
+      const { fresh, known } = diffNew(await loadKnown(conn.id), items, t);
+      // Сначала запись: если storage упал, лучше пропустить уведомление, чем слать его каждый цикл.
+      await orca.storage.set(storageKey(conn.id), { knownIds: known, checkedAt: t });
+      last.checkedAt = t;
+      last.error = null;
+      last.pausedUntil = 0;
+      last.unseen += fresh.length;
+      if (fresh.length && (await notifyEnabled())) {
+        for (const issue of fresh.slice(0, MAX_NOTIFY)) {
+          await show(issue);
+        }
+      }
+      if (fresh.length) {
+        try {
+          orca.panels.post(EVENTS.issuesChanged, { fresh: fresh.length, checkedAt: t });
+        } catch (e) {
+          orca.log(`panels.post ${EVENTS.issuesChanged}: ${e?.message || e}`);
+        }
+      }
+      return { fresh: fresh.length, checkedAt: t };
+    } catch (e) {
+      last.checkedAt = now();
+      last.error = errorText(e);
+      if (e?.status === 429) {
+        // Sentry присылает сброс окна; нет заголовка — пропускаем один обычный интервал.
+        const until = e.resetAt > now() ? e.resetAt : now() + pollMs;
+        last.pausedUntil = Math.min(until, now() + MAX_PAUSE_MS);
+      }
+      throw e;
+    }
+  }
+
+  /** Цикл вне очереди (checkNow / notify.check); при занятом цикле или паузе 429 — последнее состояние / ошибка. */
+  async function check() {
+    if (busy) {
+      return { fresh: 0, checkedAt: last.checkedAt };
+    }
+    if (last.pausedUntil > now()) {
+      throw new SentryError('Sentry rate limit — the next check is postponed', { errorCode: 'sentry_rate_limited' });
+    }
+    busy = true;
+    try {
+      return await runCycle();
+    } finally {
+      busy = false;
+      updateStatus();
+    }
+  }
+
+  async function tick() {
+    if (busy || last.pausedUntil > now()) {
+      return;
+    }
+    try {
+      await check();
+    } catch (e) {
+      if (e?.errorCode !== 'no_active_connection') {
+        orca.log(`poll: ${e?.message || e}`);
+      }
+    }
+  }
+
+  async function loadSavedLocale() {
+    try {
+      const saved = await orca.storage.get(LOCALE_KEY);
+      if (!stopped && typeof saved === 'string' && pickLocale(saved) !== locale) {
+        setLocale(saved);
+        updateStatus();
+      }
+    } catch (e) {
+      orca.log(`notify.locale: ${e?.message || e}`);
+    }
+  }
+
+  function start() {
+    stopped = false;
+    updateStatus();
+    clearInterval(statusTimer);
+    statusTimer = setInterval(updateStatus, STATUS_REFRESH_MS);
+    clearTimeout(firstTimer);
+    firstTimer = setTimeout(() => {
+      tick();
+      clearInterval(pollTimer);
+      pollTimer = setInterval(tick, pollMs);
+    }, firstDelayMs);
+    loadSavedLocale();
+  }
+
+  function stop() {
+    stopped = true;
+    clearTimeout(firstTimer);
+    clearTimeout(retryTimer);
+    clearInterval(pollTimer);
+    clearInterval(statusTimer);
+    firstTimer = retryTimer = pollTimer = statusTimer = null;
+  }
+
+  /** Список показан пользователю — счётчик «N new» сбрасывается. */
+  function seen() {
+    if (last.unseen) {
+      last.unseen = 0;
+      updateStatus();
+    }
+  }
+
+  async function setPanelLocale({ locale: value } = {}) {
+    const next = pickLocale(value);
+    if (next !== locale || !i18n) {
+      setLocale(next);
+      try {
+        await orca.storage.set(LOCALE_KEY, next);
+      } catch (e) {
+        orca.log(`notify.locale: ${e?.message || e}`);
+      }
+      updateStatus();
+    }
+    return { locale: next };
+  }
+
+  /** handle для issues.*: первая страница списка (без cursor) считается «показом» — сбрасывает счётчик. */
+  const seenOnList = (handle) => (name, fn) =>
+    handle(
+      name,
+      name === REQUESTS.issuesList
+        ? (input, ctx) => {
+            if (!input?.cursor) {
+              seen();
+            }
+            return fn(input, ctx);
+          }
+        : fn,
+    );
+
+  return { start, stop, check, seen, seenOnList, setLocale: setPanelLocale, updateStatus, state: last };
+}
+
+/** Регистрирует notify.check / notify.locale и команду checkNow; возвращает notifier (start/stop — в main.mjs). */
+export function registerNotify(orca, handle, notifier) {
+  handle(REQUESTS.notifyCheck, () => notifier.check());
+  handle(REQUESTS.notifyLocale, (input) => notifier.setLocale(input ?? {}));
+  orca.commands.register('checkNow', () => notifier.check());
+  return notifier;
+}

@@ -16,6 +16,7 @@ function fakeOrca() {
     panels: { handle: (name, fn) => (handlers[name] = fn), post() {} },
     commands: { register: (id, fn) => (commands[id] = fn) },
     events: { on() {} },
+    storage: { get: async () => null, set: async () => {} },
     host: {
       has: () => true,
       call: async (method, params) => {

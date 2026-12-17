@@ -14,3 +14,4 @@
 | [0006-token-scopes.md](0006-token-scopes.md) | Scopes токена: `scopes/tokenKind/checkedAt` в storage после «Проверить»; проверка в диалоге до save — кеш в памяти по sha256(url+токен); новый токен сбрасывает; `can()` — только для UI |
 | [0007-i18n.md](0007-i18n.md) | Переводы ru/en: язык из `window.orca.locale`, каталоги `locales/*.json` (i18next-подмножество), код ошибки воркера — префиксом `[code]` в `message`, воркер локали не знает |
 | [0008-event-trim.md](0008-event-trim.md) | Событие для карточки: `trimEvent` из whitelist-полей, лимиты по частям и бюджет 900 KiB по шагам, `truncated` — счётчики; кадры и исключения newest-first (кроме python); «Назад» — список без перезагрузки |
+| [0009-notify-poller.md](0009-notify-poller.md) | Опрос новых issues: `diffNew` + storage `notify.v1:<id>`, 429 → пауза до `resetAt`, язык уведомлений — панель шлёт `notify.locale`, воркер рендерит `createI18n` по каталогам и хранит `notify.locale` в storage |

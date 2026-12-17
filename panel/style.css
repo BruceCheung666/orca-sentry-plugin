@@ -605,6 +605,27 @@ header .conn-label {
   border-color: var(--line-hi);
 }
 
+.notify-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.notify-time {
+  color: var(--t3);
+  font-size: 11.5px;
+  text-align: right;
+}
+.badge.new {
+  border: 0;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--accent) 22%, var(--bg));
+  color: var(--t1);
+}
+.badge.new:hover {
+  background: color-mix(in srgb, var(--accent) 34%, var(--bg));
+}
+
 /* строки issues: полоса слева — уровень */
 .issue-list {
   display: flex;

@@ -1,0 +1,347 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createConnections } from '../worker/connections.mjs';
+import activate, { deactivate } from '../worker/main.mjs';
+import { createNotifier } from '../worker/notify.mjs';
+import { MAX_NOTIFY } from '../worker/poller.mjs';
+import { REQUESTS } from '../worker/protocol.mjs';
+import { issueFixture, startFakeSentry } from './helpers/fake-sentry.mjs';
+
+const TOKEN = 'sntryu_secret_token_0123456789';
+const CONN = 'c1';
+
+function fakeOrca({ settings = {} } = {}) {
+  const store = new Map();
+  const secrets = new Map();
+  const handlers = {};
+  const commands = {};
+  const calls = [];
+  const logs = [];
+  const posts = [];
+  const orca = {
+    panels: { handle: (name, fn) => (handlers[name] = fn), post: (name, payload) => posts.push({ name, payload }) },
+    commands: { register: (id, fn) => (commands[id] = fn) },
+    events: { on() {} },
+    storage: {
+      get: async (k) => (store.has(k) ? JSON.parse(store.get(k)) : null),
+      set: async (k, v) => void store.set(k, JSON.stringify(v)),
+    },
+    secrets: { get: async (k) => secrets.get(k) ?? null, set: async (k, v) => void secrets.set(k, v) },
+    settings: { get: async (k) => settings[k] },
+    host: {
+      has: () => true,
+      call: async (method, params) => {
+        calls.push({ method, params });
+        return { ok: true, delivered: true };
+      },
+    },
+    log: (m) => logs.push(m),
+  };
+  const shown = () => calls.filter((c) => c.method === 'notifications.show').map((c) => c.params);
+  const bar = () => calls.filter((c) => c.method === 'statusBar.update').at(-1)?.params;
+  return { orca, store, secrets, handlers, commands, calls, logs, posts, settings, shown, bar };
+}
+
+async function setup({ issues = [], routes } = {}) {
+  const sentry = await startFakeSentry();
+  const state = { issues };
+  sentry.route('GET /api/0/organizations/acme/issues/', routes ?? (() => ({ body: state.issues })));
+  const f = fakeOrca();
+  f.orca.storage.set('connections.v1', {
+    connections: [{ id: CONN, name: 'Acme', url: sentry.url, org: 'acme' }],
+    activeId: CONN,
+  });
+  f.secrets.set(`token:${CONN}`, TOKEN);
+  const notifier = createNotifier(f.orca, createConnections(f.orca), { pollMs: 1e9, firstDelayMs: 1e9 });
+  notifier.start();
+  return {
+    sentry,
+    state,
+    f,
+    notifier,
+    done: async () => {
+      notifier.stop();
+      await sentry.close();
+    },
+  };
+}
+
+const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => issueFixture(from + i));
+
+test('notify: первый цикл — 0 уведомлений; 7 новых — ровно 5 notifications.show', async () => {
+  const t = await setup({ issues: range(1, 3) });
+  try {
+    const first = await t.notifier.check();
+    assert.equal(first.fresh, 0);
+    assert.deepEqual(t.f.shown(), []);
+
+    t.state.issues = range(1, 10).reverse(); // sort=new: свежие первыми
+    const next = await t.notifier.check();
+    assert.equal(next.fresh, 7);
+    assert.equal(t.f.shown().length, MAX_NOTIFY);
+    assert.deepEqual(t.f.shown()[0], { title: 'New Sentry issue · web', body: 'ACME-10 TypeError: boom 10' });
+
+    // known обновлён: следующий цикл без новых молчит
+    assert.equal((await t.notifier.check()).fresh, 0);
+    assert.equal(t.f.shown().length, MAX_NOTIFY);
+
+    const posted = t.f.posts.filter((p) => p.name === 'issues.changed');
+    assert.equal(posted.length, 1);
+    assert.equal(posted[0].payload.fresh, 7);
+  } finally {
+    await t.done();
+  }
+});
+
+test('notify: запрос дешёвый (collapse=stats, sort=new, limit=25, is:unresolved), токен — в заголовке', async () => {
+  const t = await setup();
+  try {
+    await t.notifier.check();
+    const req = t.sentry.requests.at(-1);
+    assert.equal(req.query.get('collapse'), 'stats');
+    assert.equal(req.query.get('sort'), 'new');
+    assert.equal(req.query.get('limit'), '25');
+    assert.equal(req.query.get('query'), 'is:unresolved');
+    assert.equal(req.headers.authorization, `Bearer ${TOKEN}`);
+  } finally {
+    await t.done();
+  }
+});
+
+test('notify: storage notify.v1:<id> — только knownIds и checkedAt, без title/culprit; токена нет нигде', async () => {
+  const t = await setup({ issues: range(1, 2) });
+  try {
+    await t.notifier.check();
+    const raw = t.f.store.get(`notify.v1:${CONN}`);
+    const value = JSON.parse(raw);
+    assert.deepEqual(Object.keys(value).sort(), ['checkedAt', 'knownIds']);
+    assert.deepEqual(Object.keys(value.knownIds).sort(), ['1001', '1002']);
+    assert.ok(!/boom|module|title|culprit/.test(raw));
+    const everything = JSON.stringify([...t.f.store.entries()]) + t.f.logs.join('\n') + JSON.stringify(t.f.calls);
+    assert.ok(!everything.includes(TOKEN));
+  } finally {
+    await t.done();
+  }
+});
+
+test('notify: notifyNewIssues=off — опрос и status bar идут, уведомлений нет; настройка читается каждый цикл', async () => {
+  const t = await setup({ issues: range(1, 2) });
+  try {
+    await t.notifier.check();
+    t.f.settings.notifyNewIssues = 'off';
+    t.state.issues = range(1, 5);
+    const r = await t.notifier.check();
+    assert.equal(r.fresh, 3);
+    assert.deepEqual(t.f.shown(), []);
+    assert.equal(t.f.bar().text, 'Sentry · 3 new');
+    assert.equal(t.f.bar().tone, 'accent');
+
+    delete t.f.settings.notifyNewIssues;
+    t.state.issues = range(1, 6);
+    assert.equal((await t.notifier.check()).fresh, 1);
+    assert.equal(t.f.shown().length, 1);
+  } finally {
+    await t.done();
+  }
+});
+
+test('notify: status bar — счётчик копится и сбрасывается показом списка; tooltip ≤ 256 с именем и временем', async () => {
+  const t = await setup({ issues: range(1, 2) });
+  try {
+    await t.notifier.check();
+    assert.equal(t.f.bar().text, 'Sentry');
+    assert.equal(t.f.bar().tone, 'neutral');
+    t.state.issues = range(1, 3);
+    await t.notifier.check();
+    t.state.issues = range(1, 5);
+    await t.notifier.check();
+    assert.equal(t.f.bar().text, 'Sentry · 3 new');
+    assert.ok(t.f.bar().tooltip.length <= 256);
+    assert.match(t.f.bar().tooltip, /^Acme — checked /);
+
+    // cursor-страница списка — не «показ»; первая — показ
+    let handled = null;
+    const wrapped = t.notifier.seenOnList((_name, fn) => (handled = fn));
+    wrapped(REQUESTS.issuesList, () => 'list');
+    handled({ cursor: 'x' });
+    assert.equal(t.notifier.state.unseen, 3);
+    assert.equal(handled({}), 'list');
+    assert.equal(t.notifier.state.unseen, 0);
+    await new Promise((r) => setImmediate(r));
+    assert.equal(t.f.bar().text, 'Sentry');
+  } finally {
+    await t.done();
+  }
+});
+
+test('notify: нет активного подключения — цикл пропускается без ошибок и запросов', async () => {
+  const t = await setup();
+  try {
+    await t.f.orca.storage.set('connections.v1', { connections: [], activeId: null });
+    await assert.rejects(() => t.notifier.check(), { errorCode: 'no_active_connection' });
+    assert.equal(t.sentry.requests.length, 0);
+    assert.deepEqual(t.f.shown(), []);
+  } finally {
+    await t.done();
+  }
+});
+
+test('notify: 429 — следующий цикл отложен до resetAt, причина в tooltip, расписание ошибок не бросает', async () => {
+  const resetAt = Math.floor(Date.now() / 1000) + 120;
+  const t = await setup({
+    routes: () => ({
+      status: 429,
+      body: { detail: 'slow down' },
+      headers: { 'X-Sentry-Rate-Limit-Reset': String(resetAt) },
+    }),
+  });
+  try {
+    await assert.rejects(() => t.notifier.check(), { status: 429, resetAt: resetAt * 1000 });
+    assert.equal(t.notifier.state.pausedUntil, resetAt * 1000);
+    assert.match(t.f.bar().tooltip, /rate limit/);
+    assert.ok(t.f.bar().tooltip.length <= 256);
+
+    const before = t.sentry.requests.length;
+    await assert.rejects(() => t.notifier.check(), { errorCode: 'sentry_rate_limited' });
+    assert.equal(t.sentry.requests.length, before, 'на паузе запросов к Sentry нет');
+  } finally {
+    await t.done();
+  }
+});
+
+test('notify: ошибка Sentry (500) — в tooltip, состояние не ломается, следующий цикл работает', async () => {
+  let fail = true;
+  const t = await setup({ routes: () => (fail ? { status: 500, body: {} } : { body: range(1, 2) }) });
+  try {
+    await assert.rejects(() => t.notifier.check(), { status: 500 });
+    assert.match(t.f.bar().tooltip, /check failed/);
+    fail = false;
+    assert.equal((await t.notifier.check()).fresh, 0);
+    assert.match(t.f.bar().tooltip, /checked/);
+  } finally {
+    await t.done();
+  }
+});
+
+test('notify: сбой notifications.show глотается, остальные уведомления идут', async () => {
+  const t = await setup({ issues: range(1, 1) });
+  try {
+    await t.notifier.check();
+    const call = t.f.orca.host.call;
+    let n = 0;
+    t.f.orca.host.call = async (method, params) => {
+      if (method === 'notifications.show' && n++ === 0) {
+        throw new Error('boom');
+      }
+      return call(method, params);
+    };
+    t.state.issues = range(1, 4);
+    assert.equal((await t.notifier.check()).fresh, 3);
+    assert.equal(t.f.shown().length, 2);
+    assert.match(t.f.logs.join('\n'), /notifications\.show: boom/);
+  } finally {
+    await t.done();
+  }
+});
+
+test('notify: параллельный check при занятом цикле не удваивает запрос', async () => {
+  const t = await setup({ routes: () => ({ body: [], delayMs: 30 }) });
+  try {
+    const [a, b] = await Promise.all([t.notifier.check(), t.notifier.check()]);
+    assert.equal(a.fresh, 0);
+    assert.equal(b.fresh, 0);
+    assert.equal(t.sentry.requests.length, 1);
+  } finally {
+    await t.done();
+  }
+});
+
+test('notify: язык уведомления — из notify.locale (ru), хранится и подхватывается после рестарта', async () => {
+  const t = await setup({ issues: range(1, 1) });
+  try {
+    assert.deepEqual(await t.notifier.setLocale({ locale: 'ru-RU' }), { locale: 'ru' });
+    assert.equal(await t.f.orca.storage.get('notify.locale'), 'ru');
+    await t.notifier.check();
+    t.state.issues = range(1, 2);
+    await t.notifier.check();
+    assert.equal(t.f.shown()[0].title, 'Новый issue Sentry · web');
+
+    const again = createNotifier(t.f.orca, createConnections(t.f.orca), { pollMs: 1e9, firstDelayMs: 1e9 });
+    again.start();
+    await new Promise((r) => setTimeout(r, 20));
+    again.stop();
+    assert.match(t.f.bar().text, /^Sentry/);
+    assert.equal(t.f.bar().tooltip.startsWith('Acme — проверено') || t.f.bar().tooltip === 'Sentry: открыть таб', true);
+
+    assert.deepEqual(await t.notifier.setLocale({ locale: 'de' }), { locale: 'en' });
+  } finally {
+    await t.done();
+  }
+});
+
+test('notify: текст из Sentry в уведомлении — плоская строка ограниченной длины', async () => {
+  const evil = issueFixture(1, { title: `Line1\nLine2‮${'x'.repeat(500)}`, project: { id: '1', slug: 'p\nq' } });
+  const t = await setup({ issues: [] });
+  try {
+    await t.notifier.check();
+    t.state.issues = [evil];
+    await t.notifier.check();
+    const [n] = t.f.shown();
+    assert.ok(!/[\n‮]/.test(n.title + n.body));
+    assert.ok(n.body.length <= 160);
+    assert.equal(n.title, 'New Sentry issue · p q');
+  } finally {
+    await t.done();
+  }
+});
+
+test('activate: ORCA_SENTRY_POLL_MS=50 — опрос по таймеру, команда checkNow и хендлеры notify.*', async () => {
+  const sentry = await startFakeSentry();
+  let issues = range(1, 3);
+  sentry.route('GET /api/0/organizations/acme/issues/', () => ({ body: issues }));
+  const f = fakeOrca();
+  await f.orca.storage.set('connections.v1', {
+    connections: [{ id: CONN, name: 'Acme', url: sentry.url, org: 'acme' }],
+    activeId: CONN,
+  });
+  f.secrets.set(`token:${CONN}`, TOKEN);
+  process.env.ORCA_SENTRY_POLL_MS = '50';
+  try {
+    activate(f.orca);
+    assert.ok(f.handlers[REQUESTS.notifyCheck]);
+    assert.ok(f.handlers[REQUESTS.notifyLocale]);
+    await until(() => sentry.requests.length >= 2); // первый цикл заполнил known, второй — тишина
+    assert.deepEqual(f.shown(), []);
+
+    issues = range(1, 10);
+    await until(() => f.shown().length >= MAX_NOTIFY);
+    await new Promise((r) => setTimeout(r, 150));
+    assert.equal(f.shown().length, MAX_NOTIFY, 'ровно 5, дальше новых нет');
+
+    issues = [...range(1, 10), issueFixture(11)];
+    const r = await f.commands.checkNow();
+    assert.ok(r.fresh <= 1);
+    const answer = await f.handlers[REQUESTS.notifyCheck]();
+    assert.ok(Number.isFinite(answer.checkedAt));
+    assert.deepEqual(JSON.parse(JSON.stringify(answer)), answer);
+    assert.ok(f.store.has(`notify.v1:${CONN}`));
+  } finally {
+    delete process.env.ORCA_SENTRY_POLL_MS;
+    deactivate();
+    await sentry.close();
+  }
+  assert.deepEqual(
+    f.logs.filter((l) => !/^notifications\.show/.test(l)),
+    [],
+  );
+});
+
+async function until(fn, ms = 3000) {
+  const end = Date.now() + ms;
+  while (!fn()) {
+    if (Date.now() > end) {
+      throw new Error('until: timeout');
+    }
+    await new Promise((r) => setTimeout(r, 10));
+  }
+}

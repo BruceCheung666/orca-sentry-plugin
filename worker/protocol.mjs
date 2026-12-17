@@ -12,11 +12,14 @@ export const REQUESTS = Object.freeze({
   issuesEvent: 'issues.event',
   projectsList: 'projects.list',
   environmentsList: 'environments.list',
+  notifyCheck: 'notify.check',
+  notifyLocale: 'notify.locale',
 });
 
 // События воркер → панель (panels.post). Build их не инлайнит — панель держит имена у подписки.
 export const EVENTS = Object.freeze({
   connectionsChanged: 'connections.changed',
+  issuesChanged: 'issues.changed',
 });
 
 // Стабильные коды ошибок воркера (SentryError.errorCode): панель переводит их как `error.<code>` (ADR 0007).

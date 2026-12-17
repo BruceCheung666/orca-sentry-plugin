@@ -39,6 +39,10 @@
       {
         "id": "openTab",
         "title": "Sentry: open tab"
+      },
+      {
+        "id": "checkNow",
+        "title": "Sentry: check for new issues now"
       }
     ],
     "statusBarItems": [

@@ -208,6 +208,27 @@
       "low": "Low"
     }
   },
+  "notify": {
+    "status": "Sentry",
+    "statusNew_one": "Sentry · {{count}} new",
+    "statusNew_other": "Sentry · {{count}} new",
+    "title": "New Sentry issue · {{project}}",
+    "titleNoProject": "New Sentry issue",
+    "tooltipIdle": "Sentry: open tab",
+    "tooltipChecked": "{{connection}} — checked {{time}}",
+    "tooltipError": "{{connection}} — check failed {{time}}: {{error}}",
+    "tooltipPaused": "{{connection}} — Sentry rate limit, next check after {{time}}",
+    "checkNow": "Check now",
+    "checking": "Checking…",
+    "checkedAt": "Checked {{time}}",
+    "newIssues_one": "{{count}} new",
+    "newIssues_other": "{{count}} new",
+    "newIssuesHint": "Show new issues",
+    "checkNone": "No new issues",
+    "checkDone_one": "{{count}} new issue",
+    "checkDone_other": "{{count}} new issues",
+    "checkFailed": "Check failed: {{error}}"
+  },
   "error": {
     "connection_not_found": "Connection not found — refresh the list",
     "no_active_connection": "No active Sentry connection",

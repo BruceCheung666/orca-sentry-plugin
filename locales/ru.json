@@ -212,6 +212,33 @@
       "low": "Низкий"
     }
   },
+  "notify": {
+    "status": "Sentry",
+    "statusNew_one": "Sentry · {{count}} новый",
+    "statusNew_few": "Sentry · {{count}} новых",
+    "statusNew_many": "Sentry · {{count}} новых",
+    "statusNew_other": "Sentry · {{count}} новых",
+    "title": "Новый issue Sentry · {{project}}",
+    "titleNoProject": "Новый issue Sentry",
+    "tooltipIdle": "Sentry: открыть таб",
+    "tooltipChecked": "{{connection}} — проверено {{time}}",
+    "tooltipError": "{{connection}} — проверка не удалась {{time}}: {{error}}",
+    "tooltipPaused": "{{connection}} — лимит запросов Sentry, следующая проверка после {{time}}",
+    "checkNow": "Проверить сейчас",
+    "checking": "Проверка…",
+    "checkedAt": "Проверено {{time}}",
+    "newIssues_one": "{{count}} новый",
+    "newIssues_few": "{{count}} новых",
+    "newIssues_many": "{{count}} новых",
+    "newIssues_other": "{{count}} новых",
+    "newIssuesHint": "Показать новые issues",
+    "checkNone": "Новых issues нет",
+    "checkDone_one": "{{count}} новый issue",
+    "checkDone_few": "{{count}} новых issues",
+    "checkDone_many": "{{count}} новых issues",
+    "checkDone_other": "{{count}} новых issues",
+    "checkFailed": "Проверка не удалась: {{error}}"
+  },
   "error": {
     "connection_not_found": "Подключение не найдено — обновите список",
     "no_active_connection": "Нет активного подключения к Sentry",
