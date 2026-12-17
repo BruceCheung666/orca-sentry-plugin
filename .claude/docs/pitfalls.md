@@ -174,6 +174,9 @@ Git Control v0.17.1; docs.sentry.io). Новый камень — отдельн
   `error.unhandled:true`. Событие: `environment` только тег; frames **oldest-first** —
   для показа переворачивать (кроме python); `collapse=adjacentEvents` отключает
   prev/next. `substatus`/`priority` на ранних 24.x могут отсутствовать — optional.
+- (2026-12-17, ORC-5) Строка `context` кадра минифицированного JS может быть очень длинной (контракт API длину не
+  ограничивает; на реальных событиях не проверено) — `trim-event` режет и её (300 символов), а не только `vars`,
+  breadcrumbs и `request.data`; урезанное считается в `truncated` (ADR 0008).
 - (2026-12-17, ORC-10) `scopes` в storage — снимок на момент последней «Проверить» (`checkedAt`):
   у Internal Integration scopes редактируются в Sentry без смены токена, и снимок устаревает молча.
   Поэтому `can()` — только для дизейбла в UI; 403 от Sentry на действие обрабатывать всё равно

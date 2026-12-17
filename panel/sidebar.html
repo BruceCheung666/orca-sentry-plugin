@@ -750,6 +750,409 @@ header .conn-label {
   color: var(--t3);
 }
 
+/* карточка issue: шапка прилипает к верху прокрутки main, секции — <details> */
+.mono {
+  font-family: var(--mono);
+}
+.card-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  font-size: 11.5px;
+}
+.card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.card-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.card-culprit {
+  margin-top: -4px;
+  font-size: 11.5px;
+  color: var(--t2);
+  overflow-wrap: anywhere;
+}
+.card-chips,
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.card-chips .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.badge.st-unresolved {
+  background: color-mix(in srgb, var(--danger) 16%, var(--bg));
+  color: var(--danger);
+}
+.badge.st-resolved {
+  background: color-mix(in srgb, var(--ok) 16%, var(--bg));
+  color: var(--ok);
+}
+.card-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.card-stats > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 5px 7px;
+  border-radius: var(--r-sm);
+  background: var(--raised);
+}
+.card-stats b {
+  overflow: hidden;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.card-stats span {
+  font-size: 10.5px;
+  color: var(--t3);
+}
+.kv {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  table-layout: fixed;
+}
+.kv th {
+  width: 32%;
+  padding: 2px 8px 2px 0;
+  color: var(--t3);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.kv td {
+  padding: 2px 0;
+  overflow-wrap: anywhere;
+}
+.card-skel {
+  height: 120px;
+  margin: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--raised);
+  animation: pulse 1.1s ease-in-out infinite alternate;
+}
+.card-skel.tall {
+  height: 260px;
+}
+.event-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--t3);
+}
+.event-nav .icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: none;
+}
+.event-id {
+  display: flex;
+  gap: 8px;
+  margin-left: 6px;
+}
+.event-nav .busy {
+  display: inline-flex;
+  color: var(--t2);
+}
+.event-nav .busy svg {
+  animation: spin 1s linear infinite;
+}
+.card-event.loading > :not(.event-nav) {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.card-event .hint {
+  margin: 0 0 6px;
+  font-size: 11px;
+  color: var(--t3);
+}
+.card-event > .hint.trimmed {
+  margin: 8px 12px 0;
+  color: var(--warn);
+}
+.event-message {
+  margin: 8px 12px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 11.5px / 1.45 var(--mono);
+  max-height: 160px;
+  overflow: auto;
+}
+.sec {
+  border-bottom: 1px solid var(--line);
+}
+.sec > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.sec > summary::-webkit-details-marker {
+  display: none;
+}
+.sec > summary:hover {
+  background: var(--hover);
+}
+.sec > summary svg,
+.frame-group svg {
+  color: var(--t3);
+  transition: transform 0.15s var(--ease);
+}
+.sec[open] > summary svg,
+.frame-group[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.sec-count {
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--t3);
+}
+.sec-body {
+  padding: 0 12px 10px;
+}
+.sub-title {
+  margin: 8px 0 2px;
+  font-size: 11px;
+  color: var(--t3);
+}
+
+/* стектрейс */
+.exc + .exc {
+  margin-top: 12px;
+}
+.exc-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.exc-type {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.exc-value {
+  margin: 2px 0 6px;
+  color: var(--t2);
+  overflow-wrap: anywhere;
+}
+.frames {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+}
+.frames > * + * {
+  border-top: 1px solid var(--line);
+}
+.frame-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 8px;
+  font: 11px / 1.45 var(--mono);
+  color: var(--t2);
+  cursor: pointer;
+  list-style: none;
+}
+.frame-head::-webkit-details-marker {
+  display: none;
+}
+.frame.no-ctx .frame-head {
+  cursor: default;
+}
+.frame summary:hover {
+  background: var(--hover);
+}
+.frame.in-app .frame-head {
+  color: var(--t1);
+}
+.frame.in-app .frame-file {
+  font-weight: 600;
+}
+.frame-file {
+  flex: 0 1 auto;
+}
+.frame-fn {
+  flex: 0 1 auto;
+  color: var(--accent);
+}
+.frame-loc {
+  flex: none;
+  margin-left: auto;
+  color: var(--t3);
+}
+.frame-group-list .frame {
+  background: var(--raised);
+}
+.frame-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  background: var(--raised);
+  color: var(--t3);
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+.frame-group:hover {
+  color: var(--t1);
+}
+.frame-group-list {
+  border-top: 1px solid var(--line);
+}
+.frame-group-list > * + * {
+  border-top: 1px solid var(--line);
+}
+.ctx {
+  padding: 2px 0;
+  background: var(--raised);
+  font: 11px / 1.5 var(--mono);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.ctx-line {
+  display: flex;
+  min-width: max-content;
+  color: var(--t2);
+}
+.ctx-line.hl {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  color: var(--t1);
+}
+.ctx-line .ln {
+  flex: none;
+  width: 4.5em;
+  padding-right: 10px;
+  text-align: right;
+  color: var(--t3);
+  user-select: none;
+}
+.ctx-line .code {
+  padding-right: 10px;
+  white-space: pre;
+}
+
+/* теги, breadcrumbs, request */
+.chip {
+  display: inline-flex;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xs);
+  font-size: 11px;
+  overflow: hidden;
+}
+.chip-k,
+.chip-v {
+  padding: 1px 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.chip-k {
+  flex: 0 1 auto;
+  max-width: 14em;
+  background: var(--card);
+  color: var(--t3);
+}
+.chip-v {
+  min-width: 0;
+}
+.crumbs {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 11px;
+}
+.crumbs th {
+  padding: 2px 6px 4px 0;
+  font-weight: 400;
+  color: var(--t3);
+  text-align: left;
+}
+.crumbs th:first-child,
+.c-time {
+  width: 6.2em;
+}
+.crumbs th:nth-child(2),
+.c-cat {
+  width: 26%;
+}
+.crumbs td {
+  padding: 3px 6px 3px 0;
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+}
+.c-time {
+  font-family: var(--mono);
+  color: var(--t3);
+  white-space: nowrap;
+}
+.c-msg {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.crumb.lvl-error .c-cat,
+.crumb.lvl-fatal .c-cat {
+  color: var(--danger);
+}
+.crumb.lvl-warning .c-cat {
+  color: var(--warn);
+}
+.req-line {
+  margin-bottom: 6px;
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+.code-block {
+  margin: 0;
+  padding: 6px 8px;
+  max-height: 220px;
+  overflow: auto;
+  border-radius: var(--r-sm);
+  background: var(--raised);
+  font: 11px / 1.45 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 @keyframes pulse {
   to {
     opacity: 0.45;
@@ -794,7 +1197,7 @@ const FALLBACK = 'en';
 const SUPPORTED = ['en', 'ru'];
 
 // Подставляется tools/build.mjs из locales/*.json — не редактировать руками.
-const I18N_CATALOGS = /*@catalogs*/ {"en":{"common":{"cancel":"Cancel","confirm":"Confirm","ok":"OK","save":"Save","add":"Add","check":"Test","edit":"Edit","delete":"Delete","retry":"Retry","reload":"Reload","refresh":"Refresh","actions":"Actions","openInSentry":"Open in Sentry"},"app":{"openInOrca":"Open the panel inside Orca"},"update":{"message":"The Sentry plugin was updated. Reload the panel (if Orca asks, approve it first)."},"time":{"justNow":"just now"},"toast":{"connectionAdded":"Connection added","connectionSaved":"Connection saved","connectionDeleted":"Connection deleted","workerNoReply":"The worker is not responding: {{error}}"},"scopes":{"eventRead":{"gives":"issue list, events, stack traces, tags, breadcrumbs"},"eventWrite":{"gives":"Resolve, Archive, Unresolve, Assign, Bookmark, Mark as seen"},"orgRead":{"gives":"connection check, organization data"},"projectRead":{"gives":"project filter and names"},"memberRead":{"gives":"member list for Assign"},"teamRead":{"gives":"Assign to a team"},"hint":"Permission needed: {{section}}: {{level}} ({{scope}}) — {{gives}}","hintUnknown":"Scope {{scope}} is required","notChecked":"not checked","notCheckedHint":"Token permissions are not checked — use “Test” in the connection menu","missing":"missing: {{list}}","required":" (required)","sectionNeeds":"{{section}}: {{level}} needed{{required}} — {{gives}}","warning":{"orgToken":"An Organization Token (sntrys_) only has the org:ci scope — issues need a Personal Token (sntryu_).","missingScope":"The token lacks the {{scope}} scope"},"helpSummary":"Which permissions to pick when creating the token","colSection":"Form section","colChoose":"Choose","colGives":"What it gives the plugin","helpNote":"* required — without them issues will not load; the rest enable individual actions. “Assign to me” works with a Personal Token only."},"connections":{"title":"Connections","empty":"No connections","emptyText":"Connect a self-hosted Sentry or sentry.io to see issues.","loadFailed":"Could not load connections","newTitle":"New connection","editTitle":"Edit connection","fieldName":"Name","fieldUrl":"Sentry URL","urlHint":"sentry.io — https://sentry.io (region: https://de.sentry.io); self-hosted — your server address","fieldOrg":"Organization (slug)","fieldToken":"Token","fieldTokenNew":"New token","tokenKeep":"Leave empty to keep the current one","tokenHint":"Personal Token (sntryu_). Stored in the system keychain.","testing":"Testing the connection…","testOrg":"Organization: {{name}} ({{slug}})","testUser":"User: {{name}}","testNoUser":"Token without a user (internal integration)","testScopes":"Scopes: {{list}}","testWarn":"Connected, but there are warnings","testBad":"The token does not fit","testOk":"The connection works","working":"{{name}}: the connection works","workingOrg":"{{name}}: the connection works ({{org}})","deleteTitle":"Delete the connection?","deleteMessage":"“{{name}}” and its token will be deleted.","makeActive":"Make active","activeTitle":"Active connection","noToken":"no token","noTokenHint":"Token not found — edit the connection"},"periods":{"h1":"1 hour","h24":"24 hours","d7":"7 days","d14":"14 days","d30":"30 days","d90":"90 days"},"sorts":{"date":"Latest","new":"Newest","freq":"Most frequent","user":"Most users"},"issues":{"allProjects":"All projects","allEnvironments":"All environments","project":"Project","environment":"Environment","period":"Period","sort":"Sort","lookupFailed":"Lookup not loaded: {{error}}","untitled":"(untitled)","lastEvent":"Last event: {{date}}","assignedTo":"Assigned to: {{name}}","eventsTitle":"Events: {{count, number}}","usersTitle":"Users: {{count, number}}","eventsIn24h_one":"{{count, number}} event in 24 h","eventsIn24h_other":"{{count, number}} events in 24 h","noLink":"No link to the issue","openCancelled":"Opening cancelled","loadFailed":"Could not load issues","scopesHint":"Check the token scopes: the issue list needs event:read.","empty":"No issues found","emptyHint":"Change the query, filters or period.","loadMore":"More","loadingMore":"Loading…","search":"Search issues","searchHint":"Sentry search syntax: is:unresolved, level:error, assigned:me, release:latest, free text","backToList":"Back to issues"},"error":{"connection_not_found":"Connection not found — refresh the list","no_active_connection":"No active Sentry connection","invalid_url":"Invalid Sentry URL: it must start with https:// or http:// and contain no username or password","invalid_org":"Enter the organization slug (as in the Sentry URL: …/organizations/<slug>/)","invalid_token":"The token is missing or invalid — enter it in the connection settings","secrets_unavailable":"Secret storage is unavailable (no OS keyring) — the token cannot be saved","sentry_unauthorized":"Sentry rejected the token — it is invalid or expired","sentry_forbidden":"Access denied — the token lacks permissions. Check its scopes (the permissions table is in the connection form)","sentry_not_found":"Not found — check the URL and the organization slug","sentry_rate_limited":"Too many requests to Sentry — try again in a minute","sentry_unavailable":"Sentry server error — try again later","network_error":"Sentry is unreachable — check the URL and your network","timeout":"Sentry did not respond in time","bad_response":"The response does not look like the Sentry API — check the URL","answer_too_large":"The response is too large to show","answer_expired":"The response is no longer available — refresh"}},"ru":{"common":{"cancel":"Отмена","confirm":"Подтвердить","ok":"OK","save":"Сохранить","add":"Добавить","check":"Проверить","edit":"Изменить","delete":"Удалить","retry":"Повторить","reload":"Перезагрузить","refresh":"Обновить","actions":"Действия","openInSentry":"Открыть в Sentry"},"app":{"openInOrca":"Откройте панель внутри Orca"},"update":{"message":"Плагин Sentry обновлён. Перезагрузите панель (если Orca попросит — сначала одобрите)."},"time":{"justNow":"только что"},"toast":{"connectionAdded":"Подключение добавлено","connectionSaved":"Подключение сохранено","connectionDeleted":"Подключение удалено","workerNoReply":"Воркер не отвечает: {{error}}"},"scopes":{"eventRead":{"gives":"список issues, события, стектрейсы, теги, breadcrumbs"},"eventWrite":{"gives":"Resolve, Archive, Unresolve, Assign, Bookmark, Mark as seen"},"orgRead":{"gives":"проверка подключения, данные организации"},"projectRead":{"gives":"фильтр и имена проектов"},"memberRead":{"gives":"список участников для Assign"},"teamRead":{"gives":"Assign на команду"},"hint":"Нужно право {{section}}: {{level}} ({{scope}}) — {{gives}}","hintUnknown":"Нужен scope {{scope}}","notChecked":"не проверено","notCheckedHint":"Права токена не проверены — «Проверить» в меню подключения","missing":"нет прав: {{list}}","required":" (обязательно)","sectionNeeds":"{{section}}: нужен {{level}}{{required}} — {{gives}}","warning":{"orgToken":"Organization Token (sntrys_) имеет только scope org:ci — для issues нужен Personal Token (sntryu_).","missingScope":"У токена нет scope {{scope}}"},"helpSummary":"Какие права выбрать при создании токена","colSection":"Раздел формы","colChoose":"Выбрать","colGives":"Что даёт в плагине","helpNote":"* обязательно — без них issues не загрузятся; остальное включает отдельные действия. «Assign to me» — только Personal Token."},"connections":{"title":"Подключения","empty":"Нет подключений","emptyText":"Подключите self-hosted Sentry или sentry.io, чтобы видеть issues.","loadFailed":"Не удалось загрузить подключения","newTitle":"Новое подключение","editTitle":"Изменить подключение","fieldName":"Название","fieldUrl":"URL Sentry","urlHint":"sentry.io — https://sentry.io (регион: https://de.sentry.io); self-hosted — адрес вашего сервера","fieldOrg":"Организация (slug)","fieldToken":"Токен","fieldTokenNew":"Новый токен","tokenKeep":"Пусто — оставить текущий","tokenHint":"Personal Token (sntryu_). Хранится в системной связке ключей.","testing":"Проверяю подключение…","testOrg":"Организация: {{name}} ({{slug}})","testUser":"Пользователь: {{name}}","testNoUser":"Токен без пользователя (internal integration)","testScopes":"Scopes: {{list}}","testWarn":"Подключено, но есть предупреждения","testBad":"Токен не подходит","testOk":"Подключение работает","working":"{{name}}: подключение работает","workingOrg":"{{name}}: подключение работает ({{org}})","deleteTitle":"Удалить подключение?","deleteMessage":"«{{name}}» и его токен будут удалены.","makeActive":"Сделать активным","activeTitle":"Активное подключение","noToken":"нет токена","noTokenHint":"Токен не найден — измените подключение"},"periods":{"h1":"1 час","h24":"24 часа","d7":"7 дней","d14":"14 дней","d30":"30 дней","d90":"90 дней"},"sorts":{"date":"Последние","new":"Новые","freq":"Частые","user":"По пользователям"},"issues":{"allProjects":"Все проекты","allEnvironments":"Все окружения","project":"Проект","environment":"Окружение","period":"Период","sort":"Сортировка","lookupFailed":"Справочник не загружен: {{error}}","untitled":"(без заголовка)","lastEvent":"Последнее событие: {{date}}","assignedTo":"Назначено: {{name}}","eventsTitle":"Событий: {{count, number}}","usersTitle":"Пользователей: {{count, number}}","eventsIn24h_one":"{{count, number}} событие за 24 ч","eventsIn24h_few":"{{count, number}} события за 24 ч","eventsIn24h_many":"{{count, number}} событий за 24 ч","eventsIn24h_other":"{{count, number}} события за 24 ч","noLink":"Нет ссылки на issue","openCancelled":"Открытие отменено","loadFailed":"Не удалось загрузить issues","scopesHint":"Проверьте scopes токена: для списка issues нужен event:read.","empty":"Issues не найдены","emptyHint":"Измените запрос, фильтры или период.","loadMore":"Ещё","loadingMore":"Загрузка…","search":"Поиск issues","searchHint":"Синтаксис поиска Sentry: is:unresolved, level:error, assigned:me, release:latest, свободный текст","backToList":"К списку issues"},"error":{"connection_not_found":"Подключение не найдено — обновите список","no_active_connection":"Нет активного подключения к Sentry","invalid_url":"Неверный URL Sentry: он должен начинаться с https:// или http:// и не содержать логин и пароль","invalid_org":"Укажите slug организации (как в URL Sentry: …/organizations/<slug>/)","invalid_token":"Токен не указан или не подходит — введите его в настройках подключения","secrets_unavailable":"Хранилище секретов недоступно (нет OS keyring) — токен сохранить нельзя","sentry_unauthorized":"Sentry отклонил токен — он неверный или истёк","sentry_forbidden":"Нет доступа — у токена не хватает прав. Проверьте scopes (таблица прав — в форме подключения)","sentry_not_found":"Не найдено — проверьте URL и slug организации","sentry_rate_limited":"Слишком много запросов к Sentry — повторите через минуту","sentry_unavailable":"Ошибка сервера Sentry — повторите позже","network_error":"Sentry недоступен — проверьте URL и сеть","timeout":"Sentry не ответил вовремя","bad_response":"Ответ не похож на Sentry API — проверьте URL","answer_too_large":"Ответ слишком большой, чтобы его показать","answer_expired":"Ответ больше недоступен — обновите"}}} /*@end*/;
+const I18N_CATALOGS = /*@catalogs*/ {"en":{"common":{"cancel":"Cancel","confirm":"Confirm","ok":"OK","save":"Save","add":"Add","check":"Test","edit":"Edit","delete":"Delete","retry":"Retry","reload":"Reload","refresh":"Refresh","actions":"Actions","openInSentry":"Open in Sentry"},"app":{"openInOrca":"Open the panel inside Orca"},"update":{"message":"The Sentry plugin was updated. Reload the panel (if Orca asks, approve it first)."},"time":{"justNow":"just now"},"toast":{"connectionAdded":"Connection added","connectionSaved":"Connection saved","connectionDeleted":"Connection deleted","workerNoReply":"The worker is not responding: {{error}}"},"scopes":{"eventRead":{"gives":"issue list, events, stack traces, tags, breadcrumbs"},"eventWrite":{"gives":"Resolve, Archive, Unresolve, Assign, Bookmark, Mark as seen"},"orgRead":{"gives":"connection check, organization data"},"projectRead":{"gives":"project filter and names"},"memberRead":{"gives":"member list for Assign"},"teamRead":{"gives":"Assign to a team"},"hint":"Permission needed: {{section}}: {{level}} ({{scope}}) — {{gives}}","hintUnknown":"Scope {{scope}} is required","notChecked":"not checked","notCheckedHint":"Token permissions are not checked — use “Test” in the connection menu","missing":"missing: {{list}}","required":" (required)","sectionNeeds":"{{section}}: {{level}} needed{{required}} — {{gives}}","warning":{"orgToken":"An Organization Token (sntrys_) only has the org:ci scope — issues need a Personal Token (sntryu_).","missingScope":"The token lacks the {{scope}} scope"},"helpSummary":"Which permissions to pick when creating the token","colSection":"Form section","colChoose":"Choose","colGives":"What it gives the plugin","helpNote":"* required — without them issues will not load; the rest enable individual actions. “Assign to me” works with a Personal Token only."},"connections":{"title":"Connections","empty":"No connections","emptyText":"Connect a self-hosted Sentry or sentry.io to see issues.","loadFailed":"Could not load connections","newTitle":"New connection","editTitle":"Edit connection","fieldName":"Name","fieldUrl":"Sentry URL","urlHint":"sentry.io — https://sentry.io (region: https://de.sentry.io); self-hosted — your server address","fieldOrg":"Organization (slug)","fieldToken":"Token","fieldTokenNew":"New token","tokenKeep":"Leave empty to keep the current one","tokenHint":"Personal Token (sntryu_). Stored in the system keychain.","testing":"Testing the connection…","testOrg":"Organization: {{name}} ({{slug}})","testUser":"User: {{name}}","testNoUser":"Token without a user (internal integration)","testScopes":"Scopes: {{list}}","testWarn":"Connected, but there are warnings","testBad":"The token does not fit","testOk":"The connection works","working":"{{name}}: the connection works","workingOrg":"{{name}}: the connection works ({{org}})","deleteTitle":"Delete the connection?","deleteMessage":"“{{name}}” and its token will be deleted.","makeActive":"Make active","activeTitle":"Active connection","noToken":"no token","noTokenHint":"Token not found — edit the connection"},"periods":{"h1":"1 hour","h24":"24 hours","d7":"7 days","d14":"14 days","d30":"30 days","d90":"90 days"},"sorts":{"date":"Latest","new":"Newest","freq":"Most frequent","user":"Most users"},"issues":{"allProjects":"All projects","allEnvironments":"All environments","project":"Project","environment":"Environment","period":"Period","sort":"Sort","lookupFailed":"Lookup not loaded: {{error}}","untitled":"(untitled)","lastEvent":"Last event: {{date}}","assignedTo":"Assigned to: {{name}}","eventsTitle":"Events: {{count, number}}","usersTitle":"Users: {{count, number}}","eventsIn24h_one":"{{count, number}} event in 24 h","eventsIn24h_other":"{{count, number}} events in 24 h","noLink":"No link to the issue","openCancelled":"Opening cancelled","loadFailed":"Could not load issues","scopesHint":"Check the token scopes: the issue list needs event:read.","empty":"No issues found","emptyHint":"Change the query, filters or period.","loadMore":"More","loadingMore":"Loading…","search":"Search issues","searchHint":"Sentry search syntax: is:unresolved, level:error, assigned:me, release:latest, free text","backToList":"Back to issues"},"card":{"back":"Back","issueFailed":"Could not load the issue","eventFailed":"Could not load the event","issueNotFound":"Issue not found — it may have been deleted or merged","eventNotFound":"Event not found — it was deleted or is past the data retention period","eventTrimmed":"The event is too large — part of it was trimmed to fit the panel. Open it in Sentry for full details.","loadingEvent":"Loading event…","unassigned":"Unassigned","bookmarked":"Bookmarked","priority":"Priority","events":"Events","users":"Users","firstSeen":"First seen","lastSeen":"Last seen","firstRelease":"First release","lastRelease":"Last release","oldest":"Oldest event","prev":"Older event","next":"Newer event","latest":"Latest event","stacktrace":"Stack trace","newestFirst":"Most recent call first","oldestFirst":"Most recent call last","unhandled":"unhandled","noFrames":"No stack frames","thread":"Thread {{id}}","systemFrames_one":"{{count, number}} system frame","systemFrames_other":"{{count, number}} system frames","tags":"Tags","breadcrumbs":"Breadcrumbs","crumbsTrimmed":"Showing the last {{kept}} of {{total}}","crumbTime":"Time","crumbCategory":"Category","crumbMessage":"Message","request":"Request","query":"Query","fragment":"Fragment","contentType":"Content type","headers":"Headers","body":"Body","context":"Context","user":"User","release":"Release","os":"OS","browser":"Browser","runtime":"Runtime","device":"Device","platform":"Platform","statuses":{"unresolved":"Unresolved","resolved":"Resolved","ignored":"Archived","reprocessing":"Reprocessing"},"substatuses":{"ongoing":"Ongoing","new":"New","regressed":"Regressed","escalating":"Escalating","archived_until_escalating":"Until escalating","archived_until_condition_met":"Until condition met","archived_forever":"Forever"},"priorities":{"high":"High","medium":"Medium","low":"Low"}},"error":{"connection_not_found":"Connection not found — refresh the list","no_active_connection":"No active Sentry connection","invalid_url":"Invalid Sentry URL: it must start with https:// or http:// and contain no username or password","invalid_org":"Enter the organization slug (as in the Sentry URL: …/organizations/<slug>/)","invalid_token":"The token is missing or invalid — enter it in the connection settings","secrets_unavailable":"Secret storage is unavailable (no OS keyring) — the token cannot be saved","sentry_unauthorized":"Sentry rejected the token — it is invalid or expired","sentry_forbidden":"Access denied — the token lacks permissions. Check its scopes (the permissions table is in the connection form)","sentry_not_found":"Not found — check the URL and the organization slug","sentry_rate_limited":"Too many requests to Sentry — try again in a minute","sentry_unavailable":"Sentry server error — try again later","network_error":"Sentry is unreachable — check the URL and your network","timeout":"Sentry did not respond in time","bad_response":"The response does not look like the Sentry API — check the URL","answer_too_large":"The response is too large to show","answer_expired":"The response is no longer available — refresh"}},"ru":{"common":{"cancel":"Отмена","confirm":"Подтвердить","ok":"OK","save":"Сохранить","add":"Добавить","check":"Проверить","edit":"Изменить","delete":"Удалить","retry":"Повторить","reload":"Перезагрузить","refresh":"Обновить","actions":"Действия","openInSentry":"Открыть в Sentry"},"app":{"openInOrca":"Откройте панель внутри Orca"},"update":{"message":"Плагин Sentry обновлён. Перезагрузите панель (если Orca попросит — сначала одобрите)."},"time":{"justNow":"только что"},"toast":{"connectionAdded":"Подключение добавлено","connectionSaved":"Подключение сохранено","connectionDeleted":"Подключение удалено","workerNoReply":"Воркер не отвечает: {{error}}"},"scopes":{"eventRead":{"gives":"список issues, события, стектрейсы, теги, breadcrumbs"},"eventWrite":{"gives":"Resolve, Archive, Unresolve, Assign, Bookmark, Mark as seen"},"orgRead":{"gives":"проверка подключения, данные организации"},"projectRead":{"gives":"фильтр и имена проектов"},"memberRead":{"gives":"список участников для Assign"},"teamRead":{"gives":"Assign на команду"},"hint":"Нужно право {{section}}: {{level}} ({{scope}}) — {{gives}}","hintUnknown":"Нужен scope {{scope}}","notChecked":"не проверено","notCheckedHint":"Права токена не проверены — «Проверить» в меню подключения","missing":"нет прав: {{list}}","required":" (обязательно)","sectionNeeds":"{{section}}: нужен {{level}}{{required}} — {{gives}}","warning":{"orgToken":"Organization Token (sntrys_) имеет только scope org:ci — для issues нужен Personal Token (sntryu_).","missingScope":"У токена нет scope {{scope}}"},"helpSummary":"Какие права выбрать при создании токена","colSection":"Раздел формы","colChoose":"Выбрать","colGives":"Что даёт в плагине","helpNote":"* обязательно — без них issues не загрузятся; остальное включает отдельные действия. «Assign to me» — только Personal Token."},"connections":{"title":"Подключения","empty":"Нет подключений","emptyText":"Подключите self-hosted Sentry или sentry.io, чтобы видеть issues.","loadFailed":"Не удалось загрузить подключения","newTitle":"Новое подключение","editTitle":"Изменить подключение","fieldName":"Название","fieldUrl":"URL Sentry","urlHint":"sentry.io — https://sentry.io (регион: https://de.sentry.io); self-hosted — адрес вашего сервера","fieldOrg":"Организация (slug)","fieldToken":"Токен","fieldTokenNew":"Новый токен","tokenKeep":"Пусто — оставить текущий","tokenHint":"Personal Token (sntryu_). Хранится в системной связке ключей.","testing":"Проверяю подключение…","testOrg":"Организация: {{name}} ({{slug}})","testUser":"Пользователь: {{name}}","testNoUser":"Токен без пользователя (internal integration)","testScopes":"Scopes: {{list}}","testWarn":"Подключено, но есть предупреждения","testBad":"Токен не подходит","testOk":"Подключение работает","working":"{{name}}: подключение работает","workingOrg":"{{name}}: подключение работает ({{org}})","deleteTitle":"Удалить подключение?","deleteMessage":"«{{name}}» и его токен будут удалены.","makeActive":"Сделать активным","activeTitle":"Активное подключение","noToken":"нет токена","noTokenHint":"Токен не найден — измените подключение"},"periods":{"h1":"1 час","h24":"24 часа","d7":"7 дней","d14":"14 дней","d30":"30 дней","d90":"90 дней"},"sorts":{"date":"Последние","new":"Новые","freq":"Частые","user":"По пользователям"},"issues":{"allProjects":"Все проекты","allEnvironments":"Все окружения","project":"Проект","environment":"Окружение","period":"Период","sort":"Сортировка","lookupFailed":"Справочник не загружен: {{error}}","untitled":"(без заголовка)","lastEvent":"Последнее событие: {{date}}","assignedTo":"Назначено: {{name}}","eventsTitle":"Событий: {{count, number}}","usersTitle":"Пользователей: {{count, number}}","eventsIn24h_one":"{{count, number}} событие за 24 ч","eventsIn24h_few":"{{count, number}} события за 24 ч","eventsIn24h_many":"{{count, number}} событий за 24 ч","eventsIn24h_other":"{{count, number}} события за 24 ч","noLink":"Нет ссылки на issue","openCancelled":"Открытие отменено","loadFailed":"Не удалось загрузить issues","scopesHint":"Проверьте scopes токена: для списка issues нужен event:read.","empty":"Issues не найдены","emptyHint":"Измените запрос, фильтры или период.","loadMore":"Ещё","loadingMore":"Загрузка…","search":"Поиск issues","searchHint":"Синтаксис поиска Sentry: is:unresolved, level:error, assigned:me, release:latest, свободный текст","backToList":"К списку issues"},"card":{"back":"Назад","issueFailed":"Не удалось загрузить issue","eventFailed":"Не удалось загрузить событие","issueNotFound":"Issue не найден — возможно, удалён или объединён с другим","eventNotFound":"Событие не найдено — удалено или вышло за срок хранения","eventTrimmed":"Событие слишком большое — часть данных урезана, чтобы уместиться в панели. Полностью — в Sentry.","loadingEvent":"Загрузка события…","unassigned":"Не назначено","bookmarked":"В закладках","priority":"Приоритет","events":"События","users":"Пользователи","firstSeen":"Впервые","lastSeen":"Последнее","firstRelease":"Первый релиз","lastRelease":"Последний релиз","oldest":"Самое раннее событие","prev":"Предыдущее событие","next":"Следующее событие","latest":"Последнее событие","stacktrace":"Стектрейс","newestFirst":"Последний вызов сверху","oldestFirst":"Последний вызов снизу","unhandled":"не обработано","noFrames":"Нет кадров стека","thread":"Поток {{id}}","systemFrames_one":"{{count, number}} системный кадр","systemFrames_few":"{{count, number}} системных кадра","systemFrames_many":"{{count, number}} системных кадров","systemFrames_other":"{{count, number}} системного кадра","tags":"Теги","breadcrumbs":"Breadcrumbs","crumbsTrimmed":"Показаны последние {{kept}} из {{total}}","crumbTime":"Время","crumbCategory":"Категория","crumbMessage":"Сообщение","request":"Запрос","query":"Query","fragment":"Fragment","contentType":"Тип содержимого","headers":"Заголовки","body":"Тело","context":"Контекст","user":"Пользователь","release":"Релиз","os":"ОС","browser":"Браузер","runtime":"Среда выполнения","device":"Устройство","platform":"Платформа","statuses":{"unresolved":"Не решено","resolved":"Решено","ignored":"В архиве","reprocessing":"Переобработка"},"substatuses":{"ongoing":"Продолжается","new":"Новое","regressed":"Регрессия","escalating":"Нарастает","archived_until_escalating":"До нарастания","archived_until_condition_met":"До условия","archived_forever":"Навсегда"},"priorities":{"high":"Высокий","medium":"Средний","low":"Низкий"}},"error":{"connection_not_found":"Подключение не найдено — обновите список","no_active_connection":"Нет активного подключения к Sentry","invalid_url":"Неверный URL Sentry: он должен начинаться с https:// или http:// и не содержать логин и пароль","invalid_org":"Укажите slug организации (как в URL Sentry: …/organizations/<slug>/)","invalid_token":"Токен не указан или не подходит — введите его в настройках подключения","secrets_unavailable":"Хранилище секретов недоступно (нет OS keyring) — токен сохранить нельзя","sentry_unauthorized":"Sentry отклонил токен — он неверный или истёк","sentry_forbidden":"Нет доступа — у токена не хватает прав. Проверьте scopes (таблица прав — в форме подключения)","sentry_not_found":"Не найдено — проверьте URL и slug организации","sentry_rate_limited":"Слишком много запросов к Sentry — повторите через минуту","sentry_unavailable":"Ошибка сервера Sentry — повторите позже","network_error":"Sentry недоступен — проверьте URL и сеть","timeout":"Sentry не ответил вовремя","bad_response":"Ответ не похож на Sentry API — проверьте URL","answer_too_large":"Ответ слишком большой, чтобы его показать","answer_expired":"Ответ больше недоступен — обновите"}}} /*@end*/;
 
 /** BCP-47 из настройки Orca → поддерживаемый язык ('ru' | 'en'); неизвестный/пустой → 'en'. */
 function pickLocale(tag) {
@@ -914,7 +1317,7 @@ const { t, exists: tExists, fmtDate, fmtRelative, fmtNumber } = createI18n(LOCAL
 // С воркером (worker/main.mjs) говорит через orca.plugin.request; имена хендлеров инлайнит build.
 
 // Подставляется tools/build.mjs из worker/protocol.mjs — не редактировать руками.
-const REQ = /*@protocol*/ {"ping":"ping","answerPart":"answer.part","connectionsList":"connections.list","connectionsSave":"connections.save","connectionsDelete":"connections.delete","connectionsSetActive":"connections.setActive","connectionsTest":"connections.test","issuesList":"issues.list","projectsList":"projects.list","environmentsList":"environments.list"} /*@end*/
+const REQ = /*@protocol*/ {"ping":"ping","answerPart":"answer.part","connectionsList":"connections.list","connectionsSave":"connections.save","connectionsDelete":"connections.delete","connectionsSetActive":"connections.setActive","connectionsTest":"connections.test","issuesList":"issues.list","issuesGet":"issues.get","issuesEvent":"issues.event","projectsList":"projects.list","environmentsList":"environments.list"} /*@end*/
 
 /* ---------- DOM-примитивы: текст только через text node (guardrail 5) ---------- */
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -970,6 +1373,11 @@ const ICONS = {
   list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  back: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+  chevron: '<path d="m9 18 6-6-6-6"/>',
+  prev: '<path d="m15 18-6-6 6-6"/>',
+  first: '<path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/>',
+  last: '<path d="m13 17 5-5-5-5M6 17l5-5-5-5"/>',
 };
 function icon(name, size = 14) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -1371,8 +1779,8 @@ function syncTheme() {
 }
 
 /* ---------- состояние и вьюхи ---------- */
-// view 'issues' без активного подключения сам переключается на 'connections'.
-const state = { view: 'issues', version: null, conn: null, selectedId: null };
+// view 'issues' без активного подключения сам переключается на 'connections'; 'issue' — карточка (issueId, eventId).
+const state = { view: 'issues', version: null, conn: null, selectedId: null, issueId: null, eventId: null };
 
 /* ---------- подключения ---------- */
 // Имя события воркера (worker/protocol.mjs EVENTS) — build инлайнит только REQUESTS.
@@ -1825,7 +2233,10 @@ function refreshAll() {
 }
 function setLoading(on) {
   iss.loading = on;
-  $('#refresh-btn')?.classList.toggle('spin', on);
+  // Кнопка в шапке карточки — своя (reloadCard): фоновый рефреш списка её не трогает.
+  if (state.view === 'issues') {
+    $('#refresh-btn')?.classList.toggle('spin', on);
+  }
 }
 
 async function loadMore() {
@@ -1959,6 +2370,7 @@ function selectIssue(id) {
   for (const row of document.querySelectorAll('.issue')) {
     row.classList.toggle('selected', row.dataset.id === id);
   }
+  openIssue(id);
 }
 
 function issueRow(it) {
@@ -2177,18 +2589,593 @@ async function viewIssues() {
   if (iss.connId !== conn.id) {
     resetIssues(conn.id);
   }
+  // Возврат из карточки: список, «Ещё»-страницы и позиция — как были; перезагрузка урезала бы их до первой страницы.
+  const scroll = backScroll;
+  backScroll = null;
+  const restore = scroll !== null && iss.loaded && !iss.error;
   const list = h('div', { class: 'issue-list' });
   renderIssueList(list);
   const node = h('div', { class: 'view issues-view' }, issuesToolbar(), list);
   // Загрузка — после вставки в DOM: обновления списка и селектов ищут элементы в документе.
   node.onMount = () => {
     loadLookups();
-    refreshAll();
+    if (restore) {
+      $('#main').scrollTop = scroll;
+    } else {
+      refreshAll();
+    }
   };
   return node;
 }
 
-const views = { connections: viewConnections, issues: viewIssues };
+/* ---------- карточка issue ---------- */
+// Событие приходит урезанным воркером (worker/trim-event.mjs) — до 900 KiB, разбор может занять время.
+const CARD_TIMEOUT_MS = 40000;
+const CRUMB_LEVELS = ['fatal', 'error', 'warning', 'info', 'debug'];
+// Позиция прокрутки списка при уходе в карточку; viewIssues восстанавливает её один раз.
+let backScroll = null;
+// issueSeq/eventSeq: ответ на устаревший запрос (другая issue, другое событие) не ложится поверх нового.
+const card = {
+  connId: null,
+  issueId: null,
+  issue: null,
+  issueError: null,
+  issueLoading: false,
+  event: null,
+  eventError: null,
+  eventLoading: false,
+  issueSeq: 0,
+  eventSeq: 0,
+  closed: new Set(), // свёрнутые секции — переживают переход между событиями и issues
+  listScroll: 0,
+};
+
+function openIssue(id) {
+  card.listScroll = $('#main').scrollTop;
+  Object.assign(card, {
+    connId: iss.connId,
+    issueId: id,
+    issue: null,
+    issueError: null,
+    event: null,
+    eventError: null,
+    issueSeq: card.issueSeq + 1,
+    eventSeq: card.eventSeq + 1,
+  });
+  state.issueId = id;
+  state.eventId = 'latest';
+  go('issue');
+}
+
+function backToList() {
+  backScroll = card.listScroll;
+  card.issueSeq++;
+  card.eventSeq++;
+  Object.assign(card, { issueLoading: false, eventLoading: false });
+  go('issues');
+}
+
+function setCardBusy() {
+  $('#refresh-btn')?.classList.toggle('spin', card.issueLoading || card.eventLoading);
+}
+
+async function loadCardIssue() {
+  const seq = ++card.issueSeq;
+  card.issueLoading = true;
+  setCardBusy();
+  try {
+    const r = await request(REQ.issuesGet, { connectionId: card.connId, id: card.issueId }, CARD_TIMEOUT_MS);
+    if (seq !== card.issueSeq) {
+      return;
+    }
+    Object.assign(card, { issue: r, issueError: null });
+  } catch (e) {
+    if (seq !== card.issueSeq) {
+      return;
+    }
+    card.issueError = e;
+  }
+  card.issueLoading = false;
+  setCardBusy();
+  renderCardHead();
+}
+
+async function loadCardEvent(eventId) {
+  const seq = ++card.eventSeq;
+  state.eventId = eventId;
+  card.eventLoading = true;
+  setCardBusy();
+  renderCardEvent();
+  const input = { connectionId: card.connId, id: card.issueId, eventId };
+  try {
+    const r = await request(REQ.issuesEvent, input, CARD_TIMEOUT_MS);
+    if (seq !== card.eventSeq) {
+      return;
+    }
+    Object.assign(card, { event: r, eventError: null });
+  } catch (e) {
+    if (seq !== card.eventSeq) {
+      return;
+    }
+    card.eventError = e;
+  }
+  card.eventLoading = false;
+  setCardBusy();
+  renderCardEvent();
+}
+
+function reloadCard() {
+  loadCardIssue();
+  loadCardEvent(state.eventId || 'latest');
+}
+
+/* --- части карточки: весь текст Sentry — text node через h() (guardrail 5) --- */
+// null-дату Intl отформатировал бы как 1970 год.
+const when = (iso, fmt = relTime) => (iso ? fmt(iso) : '—');
+// 404 в карточке — не «проверьте URL/org» (подключение рабочее): issue удалена, событие вне срока хранения.
+const cardErrText = (e, notFoundKey) => (errCode(e) === 'sentry_not_found' ? t(notFoundKey) : errText(e));
+// Известное значение — перевод, неизвестное (новый статус Sentry) — как есть.
+const enumLabel = (group, v) => (v && tExists(`card.${group}.${v}`) ? t(`card.${group}.${v}`) : v || '');
+
+function section(key, title, body, count) {
+  const el = h(
+    'details',
+    { class: 'sec', open: !card.closed.has(key) },
+    h(
+      'summary',
+      null,
+      icon('chevron', 12),
+      h('span', { class: 'grow' }, title),
+      count != null && h('span', { class: 'sec-count' }, fmtNumber(count)),
+    ),
+    h('div', { class: 'sec-body' }, body),
+  );
+  el.addEventListener('toggle', () => (el.open ? card.closed.delete(key) : card.closed.add(key)));
+  return el;
+}
+
+function kvRows(rows) {
+  const list = rows.filter(([, v]) => v != null && v !== '');
+  return (
+    list.length > 0 &&
+    h(
+      'table',
+      { class: 'kv' },
+      h(
+        'tbody',
+        null,
+        list.map(([k, v]) => h('tr', null, h('th', null, k), h('td', null, v))),
+      ),
+    )
+  );
+}
+
+function cardHead() {
+  const it = card.issue;
+  if (!it) {
+    if (card.issueError) {
+      return issuesMessage(
+        'alert',
+        t('card.issueFailed'),
+        cardErrText(card.issueError, 'card.issueNotFound'),
+        h('button', { class: 'btn', onClick: () => loadCardIssue() }, icon('refresh'), t('common.retry')),
+      );
+    }
+    return h('div', { class: 'card-skel', 'aria-hidden': 'true' });
+  }
+  const assignee = it.assignedTo?.name;
+  const release = (r) => r && h('span', { class: 'mono', title: r.version }, r.shortVersion || r.version);
+  return h(
+    'div',
+    { class: 'card-head' },
+    h('div', { class: 'card-title' }, it.title || t('issues.untitled')),
+    it.culprit && h('div', { class: 'card-culprit' }, it.culprit),
+    h(
+      'div',
+      { class: 'card-chips' },
+      h('span', { class: `badge st-${it.status}` }, enumLabel('statuses', it.status)),
+      it.substatus && h('span', { class: 'badge' }, enumLabel('substatuses', it.substatus)),
+      it.priority && h('span', { class: 'badge', title: t('card.priority') }, enumLabel('priorities', it.priority)),
+      h(
+        'span',
+        { class: 'badge', title: assignee ? t('issues.assignedTo', { name: assignee }) : t('card.unassigned') },
+        icon('user', 11),
+        assignee || t('card.unassigned'),
+      ),
+      it.isBookmarked && h('span', { class: 'badge' }, t('card.bookmarked')),
+    ),
+    h(
+      'div',
+      { class: 'card-stats' },
+      h('div', null, h('b', null, fmtCount(it.count)), h('span', null, t('card.events'))),
+      h('div', null, h('b', null, fmtCount(it.userCount)), h('span', null, t('card.users'))),
+      h(
+        'div',
+        { title: when(it.firstSeen, absTime) },
+        h('b', null, when(it.firstSeen)),
+        h('span', null, t('card.firstSeen')),
+      ),
+      h(
+        'div',
+        { title: when(it.lastSeen, absTime) },
+        h('b', null, when(it.lastSeen)),
+        h('span', null, t('card.lastSeen')),
+      ),
+    ),
+    kvRows([
+      [t('issues.project'), it.project?.slug],
+      [t('card.firstRelease'), release(it.firstRelease)],
+      [t('card.lastRelease'), release(it.lastRelease)],
+    ]),
+  );
+}
+
+function eventNav() {
+  const ev = card.event;
+  const busy = card.eventLoading;
+  const btn = (name, label, eventId) =>
+    h(
+      'button',
+      {
+        class: 'icon-btn',
+        title: label,
+        'aria-label': label,
+        disabled: busy || !eventId,
+        onClick: () => loadCardEvent(eventId),
+      },
+      icon(name),
+    );
+  // latest/oldest недоступны, когда соседей в ту сторону нет: это и есть крайнее событие.
+  return h(
+    'div',
+    { class: 'event-nav' },
+    btn('first', t('card.oldest'), ev && !ev.previousEventID ? null : 'oldest'),
+    btn('prev', t('card.prev'), ev?.previousEventID),
+    btn('chevron', t('card.next'), ev?.nextEventID),
+    btn('last', t('card.latest'), ev && !ev.nextEventID ? null : 'latest'),
+    h(
+      'span',
+      { class: 'grow ellipsis event-id' },
+      ev && !card.eventError && h('span', { class: 'mono', title: ev.eventID }, (ev.eventID || '').slice(0, 8)),
+      ev?.dateCreated && !card.eventError && h('span', { title: when(ev.dateCreated, absTime) }, when(ev.dateCreated)),
+    ),
+    busy && h('span', { class: 'busy', role: 'status', title: t('card.loadingEvent') }, icon('refresh', 13)),
+  );
+}
+
+function frameRow(f, open) {
+  const file = f.filename || f.absPath || f.module || '';
+  const loc = f.lineNo == null ? '' : f.colNo == null ? String(f.lineNo) : `${f.lineNo}:${f.colNo}`;
+  const head = [
+    h('span', { class: 'frame-file ellipsis' }, file),
+    f.function && h('span', { class: 'frame-fn ellipsis' }, f.function),
+    loc && h('span', { class: 'frame-loc' }, loc),
+  ];
+  const cls = `frame${f.inApp ? ' in-app' : ''}`;
+  if (f.context.length === 0) {
+    return h('div', { class: `${cls} no-ctx`, title: f.absPath || file }, h('div', { class: 'frame-head' }, head));
+  }
+  return h(
+    'details',
+    { class: cls, open },
+    h('summary', { class: 'frame-head', title: f.absPath || file }, head),
+    h(
+      'div',
+      { class: 'ctx' },
+      f.context.map(([n, line]) =>
+        h(
+          'div',
+          { class: `ctx-line${n === f.lineNo ? ' hl' : ''}` },
+          h('span', { class: 'ln' }, String(n)),
+          h('span', { class: 'code' }, line),
+        ),
+      ),
+    ),
+  );
+}
+
+// Цепочка системных кадров — одна свёрнутая строка «N system frames»; кадры строятся при первом раскрытии.
+function systemGroup(frames) {
+  const list = h('div', { class: 'frame-group-list', hidden: true });
+  const btn = h(
+    'button',
+    {
+      class: 'frame-group',
+      'aria-expanded': 'false',
+      onClick: () => {
+        if (list.hidden && !list.firstChild) {
+          append(
+            list,
+            frames.map((f) => frameRow(f, false)),
+          );
+        }
+        list.hidden = !list.hidden;
+        btn.setAttribute('aria-expanded', String(!list.hidden));
+      },
+    },
+    icon('chevron', 12),
+    t('card.systemFrames', { count: frames.length }),
+  );
+  return h('div', null, btn, list);
+}
+
+function framesList(frames) {
+  // Нет ни одного in-app кадра — группировать нечего, показываем все (как Sentry).
+  const grouped = frames.some((f) => f.inApp);
+  const out = [];
+  let run = [];
+  const flush = () => {
+    if (run.length > 0) {
+      out.push(systemGroup(run));
+      run = [];
+    }
+  };
+  for (const f of frames) {
+    if (grouped && !f.inApp) {
+      run.push(f);
+      continue;
+    }
+    flush();
+    out.push(frameRow(f, f.inApp));
+  }
+  flush();
+  return h('div', { class: 'frames' }, out);
+}
+
+function stackBlock(title, value, unhandled, frames) {
+  return h(
+    'div',
+    { class: 'exc' },
+    h(
+      'div',
+      { class: 'exc-head' },
+      h('span', { class: 'exc-type' }, title),
+      unhandled && h('span', { class: 'badge warn' }, t('card.unhandled')),
+    ),
+    value && h('div', { class: 'exc-value' }, value),
+    frames.length > 0 ? framesList(frames) : h('p', { class: 'dim' }, t('card.noFrames')),
+  );
+}
+
+function stackSection(ev) {
+  const values = ev.exception?.values ?? [];
+  const blocks = values.map((v) =>
+    stackBlock(v.type || t('card.stacktrace'), v.value, v.mechanism?.handled === false, v.frames),
+  );
+  // Без стека в исключении — стек упавшего/текущего потока (native, JVM).
+  if (!values.some((v) => v.frames.length > 0)) {
+    const th = (ev.threads?.values ?? []).find((x) => (x.crashed || x.current) && x.frames.length > 0);
+    if (th) {
+      const title = th.name || (th.id ? t('card.thread', { id: th.id }) : t('card.stacktrace'));
+      blocks.push(stackBlock(title, null, false, th.frames));
+    }
+  }
+  if (blocks.length === 0) {
+    return null;
+  }
+  const order = ev.platform === 'python' ? t('card.oldestFirst') : t('card.newestFirst');
+  return section('stack', t('card.stacktrace'), [h('p', { class: 'hint' }, order), blocks]);
+}
+
+function tagsSection(ev) {
+  if (!ev.tags?.length) {
+    return null;
+  }
+  return section(
+    'tags',
+    t('card.tags'),
+    h(
+      'div',
+      { class: 'chips' },
+      ev.tags.map((tg) =>
+        h(
+          'span',
+          { class: 'chip', title: `${tg.key}: ${tg.value}` },
+          h('span', { class: 'chip-k' }, tg.key),
+          h('span', { class: 'chip-v' }, tg.value),
+        ),
+      ),
+    ),
+    ev.tags.length,
+  );
+}
+
+const crumbTimeFormat = new Intl.DateTimeFormat(LOCALE, {
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false,
+});
+// timestamp — ISO-строка, у старых SDK — секунды числом.
+const crumbDate = (ts) => new Date(typeof ts === 'number' ? ts * 1000 : ts);
+
+function crumbsSection(ev) {
+  const list = ev.breadcrumbs ?? [];
+  if (list.length === 0) {
+    return null;
+  }
+  const cut = ev.truncated?.breadcrumbs;
+  const rows = list
+    .slice()
+    .reverse()
+    .map((b) => {
+      const d = crumbDate(b.timestamp);
+      const valid = !Number.isNaN(d.getTime());
+      const data = b.data ? JSON.stringify(b.data) : '';
+      const level = CRUMB_LEVELS.includes(b.level) ? b.level : 'other';
+      return h(
+        'tr',
+        { class: `crumb lvl-${level}` },
+        h('td', { class: 'c-time', title: valid ? fmtDate(d) : null }, valid ? crumbTimeFormat.format(d) : ''),
+        h('td', { class: 'c-cat ellipsis', title: b.category || b.type }, b.category || b.type || ''),
+        h('td', { class: 'c-msg', title: data || null }, b.message || data),
+      );
+    });
+  return section(
+    'crumbs',
+    t('card.breadcrumbs'),
+    [
+      cut && h('p', { class: 'hint' }, t('card.crumbsTrimmed', { kept: cut.kept, total: cut.total })),
+      h(
+        'table',
+        { class: 'crumbs' },
+        h(
+          'thead',
+          null,
+          h(
+            'tr',
+            null,
+            h('th', null, t('card.crumbTime')),
+            h('th', null, t('card.crumbCategory')),
+            h('th', null, t('card.crumbMessage')),
+          ),
+        ),
+        h('tbody', null, rows),
+      ),
+    ],
+    list.length,
+  );
+}
+
+const pairsText = (v) => (Array.isArray(v) ? v.map(([k, x]) => `${k}=${x ?? ''}`).join('&') : v);
+
+function requestSection(ev) {
+  const r = ev.request;
+  if (!r || !(r.url || r.method)) {
+    return null;
+  }
+  const data = r.data == null ? null : typeof r.data === 'string' ? r.data : JSON.stringify(r.data, null, 2);
+  return section('request', t('card.request'), [
+    h('div', { class: 'req-line mono' }, r.method && h('b', null, r.method), ' ', r.url),
+    kvRows([
+      [t('card.query'), pairsText(r.query)],
+      [t('card.fragment'), r.fragment],
+      [t('card.contentType'), r.inferredContentType],
+    ]),
+    r.headers?.length > 0 && h('div', { class: 'sub-title' }, t('card.headers')),
+    kvRows(r.headers ?? []),
+    data && h('div', { class: 'sub-title' }, t('card.body')),
+    data && h('pre', { class: 'code-block' }, data),
+  ]);
+}
+
+function contextSection(ev) {
+  const c = ev.contexts ?? {};
+  const nv = (x) => (x?.name ? [x.name, x.version].filter(Boolean).join(' ') : null);
+  const u = ev.user;
+  const user = u && [u.email || u.username || u.name || u.id, u.ipAddress].filter(Boolean).join(' · ');
+  const rows = kvRows([
+    [t('card.user'), user],
+    [t('card.release'), ev.release && h('span', { class: 'mono', title: ev.release.version }, ev.release.version)],
+    [t('card.os'), nv(c.os)],
+    [t('card.browser'), nv(c.browser)],
+    [t('card.runtime'), nv(c.runtime)],
+    [t('card.device'), nv(c.device)],
+    [t('card.platform'), ev.platform],
+  ]);
+  return rows ? section('context', t('card.context'), rows) : null;
+}
+
+function cardEvent() {
+  const parts = [eventNav()];
+  if (card.eventError) {
+    parts.push(
+      issuesMessage(
+        'alert',
+        t('card.eventFailed'),
+        cardErrText(card.eventError, 'card.eventNotFound'),
+        h(
+          'button',
+          { class: 'btn', onClick: () => loadCardEvent(state.eventId || 'latest') },
+          icon('refresh'),
+          t('common.retry'),
+        ),
+      ),
+    );
+  } else if (!card.event) {
+    parts.push(h('div', { class: 'card-skel tall', 'aria-hidden': 'true' }));
+  } else {
+    const ev = card.event;
+    parts.push(
+      ev.truncated?.size && h('p', { class: 'hint trimmed' }, t('card.eventTrimmed')),
+      ev.message && ev.message !== ev.title && h('pre', { class: 'event-message' }, ev.message),
+      stackSection(ev),
+      crumbsSection(ev),
+      tagsSection(ev),
+      requestSection(ev),
+      contextSection(ev),
+    );
+  }
+  return h('div', { class: `card-event${card.eventLoading && card.event ? ' loading' : ''}` }, parts);
+}
+
+function renderCardHead() {
+  const el = $('.card-head-slot');
+  if (el) {
+    clear(el).append(cardHead());
+    renderCardBar();
+  }
+}
+function renderCardEvent() {
+  const el = $('.card-event-slot');
+  if (el) {
+    clear(el).append(cardEvent());
+  }
+}
+
+function cardBar() {
+  const it = card.issue;
+  const open = () => openInSentry(it?.permalink);
+  return h(
+    'div',
+    { class: 'card-bar' },
+    h('button', { class: 'btn sm', onClick: backToList }, icon('back', 13), t('card.back')),
+    h('span', { class: 'grow ellipsis mono dim' }, it?.shortId || ''),
+    it &&
+      h(
+        'button',
+        { class: 'btn sm', title: t('common.openInSentry'), onClick: open },
+        icon('external', 13),
+        t('common.openInSentry'),
+      ),
+  );
+}
+function renderCardBar() {
+  $('.card-bar')?.replaceWith(cardBar());
+}
+
+async function viewIssue() {
+  let data;
+  try {
+    data = await request(REQ.connectionsList);
+  } catch (e) {
+    return h('div', { class: 'view' }, cardBar(), issuesMessage('alert', t('connections.loadFailed'), errText(e)));
+  }
+  const conn = data.connections.find((c) => c.id === data.activeId);
+  // Подключение сменили или удалили, пока открыта карточка, — её issue из другой org: назад к списку.
+  if (!conn || conn.id !== card.connId || !state.issueId) {
+    state.view = 'issues';
+    return viewIssues();
+  }
+  state.conn = conn;
+  const fresh = card.issueId === state.issueId && (card.issue || card.issueError);
+  const node = h(
+    'div',
+    { class: 'view card-view' },
+    cardBar(),
+    h('div', { class: 'card-head-slot' }, cardHead()),
+    h('div', { class: 'card-event-slot' }, cardEvent()),
+  );
+  node.onMount = () => {
+    if (!fresh) {
+      $('#main').scrollTop = 0;
+      reloadCard();
+    }
+  };
+  return node;
+}
+
+const views = { connections: viewConnections, issues: viewIssues, issue: viewIssue };
 const go = (view) => {
   state.view = view;
   render();
@@ -2196,6 +3183,7 @@ const go = (view) => {
 
 function renderHeader() {
   const onIssues = state.view === 'issues' && state.conn;
+  const onCard = state.view === 'issue' && state.conn;
   clear($('#header')).append(
     icon('bug', 16),
     h('span', { class: 'title' }, 'Sentry'),
@@ -2203,19 +3191,19 @@ function renderHeader() {
       ? h('span', { class: 'conn-label grow ellipsis', title: state.conn.name }, state.conn.name)
       : h('span', { class: 'grow' }),
     state.version && h('span', { class: 'version' }, `v${state.version}`),
-    onIssues &&
+    (onIssues || onCard) &&
       h(
         'button',
         {
           id: 'refresh-btn',
-          class: `icon-btn${iss.loading ? ' spin' : ''}`,
+          class: `icon-btn${(onCard ? card.issueLoading || card.eventLoading : iss.loading) ? ' spin' : ''}`,
           title: t('common.refresh'),
           'aria-label': t('common.refresh'),
-          onClick: () => refreshAll(),
+          onClick: () => (onCard ? reloadCard() : refreshAll()),
         },
         icon('refresh'),
       ),
-    onIssues
+    onIssues || onCard
       ? h(
           'button',
           {

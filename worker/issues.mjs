@@ -1,7 +1,8 @@
-// Список issues и справочники фильтров (projects, environments); подключение — только через resolveConnection.
+// Список issues, карточка (issues.get, issues.event) и справочники фильтров; подключение — через resolveConnection.
 import { SentryError } from './errors.mjs';
 import { REQUESTS } from './protocol.mjs';
 import { orgPath, request } from './sentry-api.mjs';
+import { toRelease, trimEvent } from './trim-event.mjs';
 
 export const ISSUES_LIMIT = 50;
 export const DEFAULT_QUERY = 'is:unresolved';
@@ -10,6 +11,12 @@ export const LOOKUP_TTL_MS = 60_000;
 export const SORTS = ['date', 'new', 'freq', 'user'];
 // Справочник проектов пагинирован; больше 10 страниц по 100 в селект всё равно не влезет.
 const MAX_PROJECT_PAGES = 10;
+export const EVENT_ALIASES = ['latest', 'oldest', 'recommended'];
+const MAX_ISSUE_TAGS = 100;
+// id и eventId идут в путь запроса — только безопасный алфавит (числовой id/shortId, hex-id события).
+// Сплошные точки ('.', '..') new URL схлопнул бы как сегмент пути — запрещены.
+const ISSUE_ID = /^(?!\.+$)[\w.-]{1,64}$/;
+const EVENT_ID = /^[0-9a-f-]{8,64}$/i;
 
 const str = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v));
 const strOrNull = (v) => (v == null ? null : String(v));
@@ -57,6 +64,29 @@ export function toIssue(it, conn) {
         : `${conn.url}/organizations/${encodeURIComponent(conn.org)}/issues/${encodeURIComponent(id)}/`,
     stats: sparkline(it?.stats),
   };
+}
+
+/** Детали issue → поля контракта issues.get: как в списке, без level/stats, плюс релизы и ключи тегов. */
+export function toIssueDetails(it, conn) {
+  const { level: _level, stats: _stats, ...base } = toIssue(it, conn);
+  return {
+    ...base,
+    firstRelease: toRelease(it?.firstRelease),
+    lastRelease: toRelease(it?.lastRelease),
+    tags: (Array.isArray(it?.tags) ? it.tags.slice(0, MAX_ISSUE_TAGS) : []).map((t) => ({
+      key: str(t?.key),
+      name: str(t?.name || t?.key),
+      totalValues: Number(t?.totalValues) || 0,
+    })),
+  };
+}
+
+function issueId(id) {
+  const s = str(id);
+  if (!ISSUE_ID.test(s)) {
+    throw new SentryError(`Invalid issue id: ${s.slice(0, 40)}`);
+  }
+  return s;
 }
 
 export function createIssues(connections, { now = Date.now } = {}) {
@@ -131,14 +161,36 @@ export function createIssues(connections, { now = Date.now } = {}) {
     });
   }
 
-  return { issues, projects, environments };
+  async function issue(input = {}) {
+    const id = issueId(input.id);
+    const conn = await connections.resolveConnection(input);
+    const res = await request(conn, orgPath(conn.org, `issues/${encodeURIComponent(id)}/`));
+    return toIssueDetails(res.data, conn);
+  }
+
+  // prev/next в ответе нужны навигации — collapse=adjacentEvents не передаём.
+  async function event(input = {}) {
+    const id = issueId(input.id);
+    const eventId = input.eventId == null || input.eventId === '' ? 'latest' : str(input.eventId);
+    if (!EVENT_ALIASES.includes(eventId) && !EVENT_ID.test(eventId)) {
+      throw new SentryError(`Invalid event id: ${eventId.slice(0, 40)}`);
+    }
+    const conn = await connections.resolveConnection(input);
+    const path = `issues/${encodeURIComponent(id)}/events/${encodeURIComponent(eventId)}/`;
+    const res = await request(conn, orgPath(conn.org, path));
+    return trimEvent(res.data);
+  }
+
+  return { issues, projects, environments, issue, event };
 }
 
-/** Регистрирует issues.list, projects.list, environments.list поверх API подключений (registerConnections). */
+/** Регистрирует issues.list/get/event, projects.list, environments.list поверх API подключений (registerConnections). */
 export function registerIssues(_orca, handle, connections, options) {
   const s = createIssues(connections, options);
   handle(REQUESTS.issuesList, (input) => s.issues(input ?? {}));
   handle(REQUESTS.projectsList, (input) => s.projects(input ?? {}));
   handle(REQUESTS.environmentsList, (input) => s.environments(input ?? {}));
+  handle(REQUESTS.issuesGet, (input) => s.issue(input ?? {}));
+  handle(REQUESTS.issuesEvent, (input) => s.event(input ?? {}));
   return s;
 }

@@ -13,3 +13,4 @@
 | [0005-sentry-client-errors.md](0005-sentry-client-errors.md) | Клиент Sentry: `SentryError.code` — host-код Orca, код Sentry в `detail.code`; `request()` → `{ status, data, next, previous }`, `resetAt` в мс; подключения — `worker/connections.mjs` + `resolveConnection` |
 | [0006-token-scopes.md](0006-token-scopes.md) | Scopes токена: `scopes/tokenKind/checkedAt` в storage после «Проверить»; проверка в диалоге до save — кеш в памяти по sha256(url+токен); новый токен сбрасывает; `can()` — только для UI |
 | [0007-i18n.md](0007-i18n.md) | Переводы ru/en: язык из `window.orca.locale`, каталоги `locales/*.json` (i18next-подмножество), код ошибки воркера — префиксом `[code]` в `message`, воркер локали не знает |
+| [0008-event-trim.md](0008-event-trim.md) | Событие для карточки: `trimEvent` из whitelist-полей, лимиты по частям и бюджет 900 KiB по шагам, `truncated` — счётчики; кадры и исключения newest-first (кроме python); «Назад» — список без перезагрузки |

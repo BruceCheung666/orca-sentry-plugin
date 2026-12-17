@@ -82,3 +82,139 @@ export function issueFixture(n, overrides = {}) {
     ...overrides,
   };
 }
+
+/**
+ * Событие issue как его отдаёт Sentry (research/sentry-api-mvp §4): entries, frames oldest-first, мусорные для
+ * панели поля (_meta, packages, sdkUpdates, debugmeta, registers). Тяжесть — опциями: vars (байт на кадр),
+ * crumbData (байт data на breadcrumb), line (длина строк контекста).
+ */
+export function eventFixture({
+  id = 'a1b2c3d4e5f60718293a4b5c6d7e8f90',
+  platform = 'javascript',
+  frames = 6,
+  vars = 0,
+  crumbs = 5,
+  crumbData = 0,
+  line = 40,
+  threads = 0,
+  requestData = 'a=1',
+  ...overrides
+} = {}) {
+  const pad = (n, ch = 'x') => ch.repeat(Math.max(0, n));
+  const frame = (i) => {
+    const lineNo = 20 + i;
+    return {
+      filename: `app/module${i}.js`,
+      absPath: `/srv/app/module${i}.js`,
+      module: `app.module${i}`,
+      function: `handler${i}`,
+      lineNo,
+      colNo: 7,
+      inApp: i % 3 !== 1,
+      context: Array.from({ length: 11 }, (_, k) => [lineNo - 5 + k, `line ${lineNo - 5 + k} ${pad(line)}`]),
+      ...(vars ? { vars: { payload: pad(vars, 'v'), n: i } } : {}),
+      platform: null,
+      trust: null,
+      errors: null,
+    };
+  };
+  const stack = (n) => ({ frames: Array.from({ length: n }, (_, i) => frame(i)), registers: { rip: '0x1' } });
+  const entries = [
+    {
+      type: 'exception',
+      data: {
+        values: [
+          { type: 'ValueError', value: 'cause', mechanism: { type: 'generic', handled: true }, stacktrace: stack(2) },
+          {
+            type: 'TypeError',
+            value: 'boom',
+            mechanism: { type: 'onerror', handled: false, data: { x: 1 } },
+            stacktrace: stack(frames),
+            rawStacktrace: stack(frames),
+          },
+        ],
+        hasSystemFrames: true,
+      },
+    },
+    {
+      type: 'breadcrumbs',
+      data: {
+        values: Array.from({ length: crumbs }, (_, i) => ({
+          type: 'default',
+          category: i % 2 ? 'console' : 'http',
+          level: 'info',
+          message: `crumb ${i}`,
+          timestamp: new Date(Date.UTC(2026, 11, 17, 9, 0, i)).toISOString(),
+          data: crumbData ? { blob: pad(crumbData, 'd') } : { i },
+          event_id: null,
+        })),
+      },
+    },
+    {
+      type: 'request',
+      data: {
+        method: 'POST',
+        url: 'https://app.example/api/x',
+        query: [['q', '1']],
+        fragment: '',
+        data: requestData,
+        headers: [
+          ['Content-Type', 'application/json'],
+          ['User-Agent', 'test'],
+        ],
+        cookies: [['session', 'secret']],
+        env: { REMOTE_ADDR: '1.2.3.4' },
+        inferredContentType: 'application/json',
+      },
+    },
+    { type: 'debugmeta', data: { images: [{ code_file: pad(64) }] } },
+  ];
+  if (threads) {
+    entries.push({
+      type: 'threads',
+      data: {
+        values: Array.from({ length: threads }, (_, i) => ({
+          id: i,
+          name: `thread-${i}`,
+          current: i === 0,
+          crashed: i === 0,
+          state: 'RUNNABLE',
+          stacktrace: stack(frames),
+        })),
+      },
+    });
+  }
+  return {
+    id,
+    eventID: id,
+    groupID: '1001',
+    projectID: '7',
+    size: 1234,
+    title: 'TypeError: boom',
+    message: '',
+    platform,
+    dateCreated: '2026-12-17T09:00:00Z',
+    dateReceived: '2026-12-17T09:00:01Z',
+    culprit: 'app/module1.js in handler1',
+    tags: [
+      { key: 'environment', value: 'production' },
+      { key: 'browser', value: 'Chrome 120' },
+    ],
+    user: { id: 'u1', email: 'jane@example.com', username: 'jane', ip_address: '10.0.0.1', name: 'Jane', geo: {} },
+    contexts: {
+      os: { name: 'macOS', version: '15.1', type: 'os' },
+      browser: { name: 'Chrome', version: '120', type: 'browser' },
+      runtime: { name: 'node', version: '24.1.0', type: 'runtime' },
+      device: { family: 'Mac', model: 'MacBookPro18,1', arch: 'arm64', type: 'device' },
+    },
+    release: { version: 'web@1.2.3+abcdef', shortVersion: '1.2.3' },
+    entries,
+    sdk: { name: 'sentry.javascript.browser', version: '8.0.0' },
+    _meta: { entries: {} },
+    packages: { react: '19.0.0' },
+    sdkUpdates: [{ type: 'updateSdk' }],
+    previousEventID: 'b'.repeat(32),
+    nextEventID: null,
+    ...overrides,
+  };
+}

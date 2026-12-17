@@ -8,6 +8,8 @@ export const REQUESTS = Object.freeze({
   connectionsSetActive: 'connections.setActive',
   connectionsTest: 'connections.test',
   issuesList: 'issues.list',
+  issuesGet: 'issues.get',
+  issuesEvent: 'issues.event',
   projectsList: 'projects.list',
   environmentsList: 'environments.list',
 });

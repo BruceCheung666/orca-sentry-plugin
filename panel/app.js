@@ -58,6 +58,11 @@ const ICONS = {
   list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  back: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+  chevron: '<path d="m9 18 6-6-6-6"/>',
+  prev: '<path d="m15 18-6-6 6-6"/>',
+  first: '<path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/>',
+  last: '<path d="m13 17 5-5-5-5M6 17l5-5-5-5"/>',
 };
 function icon(name, size = 14) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -459,8 +464,8 @@ function syncTheme() {
 }
 
 /* ---------- состояние и вьюхи ---------- */
-// view 'issues' без активного подключения сам переключается на 'connections'.
-const state = { view: 'issues', version: null, conn: null, selectedId: null };
+// view 'issues' без активного подключения сам переключается на 'connections'; 'issue' — карточка (issueId, eventId).
+const state = { view: 'issues', version: null, conn: null, selectedId: null, issueId: null, eventId: null };
 
 /* ---------- подключения ---------- */
 // Имя события воркера (worker/protocol.mjs EVENTS) — build инлайнит только REQUESTS.
@@ -913,7 +918,10 @@ function refreshAll() {
 }
 function setLoading(on) {
   iss.loading = on;
-  $('#refresh-btn')?.classList.toggle('spin', on);
+  // Кнопка в шапке карточки — своя (reloadCard): фоновый рефреш списка её не трогает.
+  if (state.view === 'issues') {
+    $('#refresh-btn')?.classList.toggle('spin', on);
+  }
 }
 
 async function loadMore() {
@@ -1047,6 +1055,7 @@ function selectIssue(id) {
   for (const row of document.querySelectorAll('.issue')) {
     row.classList.toggle('selected', row.dataset.id === id);
   }
+  openIssue(id);
 }
 
 function issueRow(it) {
@@ -1265,18 +1274,593 @@ async function viewIssues() {
   if (iss.connId !== conn.id) {
     resetIssues(conn.id);
   }
+  // Возврат из карточки: список, «Ещё»-страницы и позиция — как были; перезагрузка урезала бы их до первой страницы.
+  const scroll = backScroll;
+  backScroll = null;
+  const restore = scroll !== null && iss.loaded && !iss.error;
   const list = h('div', { class: 'issue-list' });
   renderIssueList(list);
   const node = h('div', { class: 'view issues-view' }, issuesToolbar(), list);
   // Загрузка — после вставки в DOM: обновления списка и селектов ищут элементы в документе.
   node.onMount = () => {
     loadLookups();
-    refreshAll();
+    if (restore) {
+      $('#main').scrollTop = scroll;
+    } else {
+      refreshAll();
+    }
   };
   return node;
 }
 
-const views = { connections: viewConnections, issues: viewIssues };
+/* ---------- карточка issue ---------- */
+// Событие приходит урезанным воркером (worker/trim-event.mjs) — до 900 KiB, разбор может занять время.
+const CARD_TIMEOUT_MS = 40000;
+const CRUMB_LEVELS = ['fatal', 'error', 'warning', 'info', 'debug'];
+// Позиция прокрутки списка при уходе в карточку; viewIssues восстанавливает её один раз.
+let backScroll = null;
+// issueSeq/eventSeq: ответ на устаревший запрос (другая issue, другое событие) не ложится поверх нового.
+const card = {
+  connId: null,
+  issueId: null,
+  issue: null,
+  issueError: null,
+  issueLoading: false,
+  event: null,
+  eventError: null,
+  eventLoading: false,
+  issueSeq: 0,
+  eventSeq: 0,
+  closed: new Set(), // свёрнутые секции — переживают переход между событиями и issues
+  listScroll: 0,
+};
+
+function openIssue(id) {
+  card.listScroll = $('#main').scrollTop;
+  Object.assign(card, {
+    connId: iss.connId,
+    issueId: id,
+    issue: null,
+    issueError: null,
+    event: null,
+    eventError: null,
+    issueSeq: card.issueSeq + 1,
+    eventSeq: card.eventSeq + 1,
+  });
+  state.issueId = id;
+  state.eventId = 'latest';
+  go('issue');
+}
+
+function backToList() {
+  backScroll = card.listScroll;
+  card.issueSeq++;
+  card.eventSeq++;
+  Object.assign(card, { issueLoading: false, eventLoading: false });
+  go('issues');
+}
+
+function setCardBusy() {
+  $('#refresh-btn')?.classList.toggle('spin', card.issueLoading || card.eventLoading);
+}
+
+async function loadCardIssue() {
+  const seq = ++card.issueSeq;
+  card.issueLoading = true;
+  setCardBusy();
+  try {
+    const r = await request(REQ.issuesGet, { connectionId: card.connId, id: card.issueId }, CARD_TIMEOUT_MS);
+    if (seq !== card.issueSeq) {
+      return;
+    }
+    Object.assign(card, { issue: r, issueError: null });
+  } catch (e) {
+    if (seq !== card.issueSeq) {
+      return;
+    }
+    card.issueError = e;
+  }
+  card.issueLoading = false;
+  setCardBusy();
+  renderCardHead();
+}
+
+async function loadCardEvent(eventId) {
+  const seq = ++card.eventSeq;
+  state.eventId = eventId;
+  card.eventLoading = true;
+  setCardBusy();
+  renderCardEvent();
+  const input = { connectionId: card.connId, id: card.issueId, eventId };
+  try {
+    const r = await request(REQ.issuesEvent, input, CARD_TIMEOUT_MS);
+    if (seq !== card.eventSeq) {
+      return;
+    }
+    Object.assign(card, { event: r, eventError: null });
+  } catch (e) {
+    if (seq !== card.eventSeq) {
+      return;
+    }
+    card.eventError = e;
+  }
+  card.eventLoading = false;
+  setCardBusy();
+  renderCardEvent();
+}
+
+function reloadCard() {
+  loadCardIssue();
+  loadCardEvent(state.eventId || 'latest');
+}
+
+/* --- части карточки: весь текст Sentry — text node через h() (guardrail 5) --- */
+// null-дату Intl отформатировал бы как 1970 год.
+const when = (iso, fmt = relTime) => (iso ? fmt(iso) : '—');
+// 404 в карточке — не «проверьте URL/org» (подключение рабочее): issue удалена, событие вне срока хранения.
+const cardErrText = (e, notFoundKey) => (errCode(e) === 'sentry_not_found' ? t(notFoundKey) : errText(e));
+// Известное значение — перевод, неизвестное (новый статус Sentry) — как есть.
+const enumLabel = (group, v) => (v && tExists(`card.${group}.${v}`) ? t(`card.${group}.${v}`) : v || '');
+
+function section(key, title, body, count) {
+  const el = h(
+    'details',
+    { class: 'sec', open: !card.closed.has(key) },
+    h(
+      'summary',
+      null,
+      icon('chevron', 12),
+      h('span', { class: 'grow' }, title),
+      count != null && h('span', { class: 'sec-count' }, fmtNumber(count)),
+    ),
+    h('div', { class: 'sec-body' }, body),
+  );
+  el.addEventListener('toggle', () => (el.open ? card.closed.delete(key) : card.closed.add(key)));
+  return el;
+}
+
+function kvRows(rows) {
+  const list = rows.filter(([, v]) => v != null && v !== '');
+  return (
+    list.length > 0 &&
+    h(
+      'table',
+      { class: 'kv' },
+      h(
+        'tbody',
+        null,
+        list.map(([k, v]) => h('tr', null, h('th', null, k), h('td', null, v))),
+      ),
+    )
+  );
+}
+
+function cardHead() {
+  const it = card.issue;
+  if (!it) {
+    if (card.issueError) {
+      return issuesMessage(
+        'alert',
+        t('card.issueFailed'),
+        cardErrText(card.issueError, 'card.issueNotFound'),
+        h('button', { class: 'btn', onClick: () => loadCardIssue() }, icon('refresh'), t('common.retry')),
+      );
+    }
+    return h('div', { class: 'card-skel', 'aria-hidden': 'true' });
+  }
+  const assignee = it.assignedTo?.name;
+  const release = (r) => r && h('span', { class: 'mono', title: r.version }, r.shortVersion || r.version);
+  return h(
+    'div',
+    { class: 'card-head' },
+    h('div', { class: 'card-title' }, it.title || t('issues.untitled')),
+    it.culprit && h('div', { class: 'card-culprit' }, it.culprit),
+    h(
+      'div',
+      { class: 'card-chips' },
+      h('span', { class: `badge st-${it.status}` }, enumLabel('statuses', it.status)),
+      it.substatus && h('span', { class: 'badge' }, enumLabel('substatuses', it.substatus)),
+      it.priority && h('span', { class: 'badge', title: t('card.priority') }, enumLabel('priorities', it.priority)),
+      h(
+        'span',
+        { class: 'badge', title: assignee ? t('issues.assignedTo', { name: assignee }) : t('card.unassigned') },
+        icon('user', 11),
+        assignee || t('card.unassigned'),
+      ),
+      it.isBookmarked && h('span', { class: 'badge' }, t('card.bookmarked')),
+    ),
+    h(
+      'div',
+      { class: 'card-stats' },
+      h('div', null, h('b', null, fmtCount(it.count)), h('span', null, t('card.events'))),
+      h('div', null, h('b', null, fmtCount(it.userCount)), h('span', null, t('card.users'))),
+      h(
+        'div',
+        { title: when(it.firstSeen, absTime) },
+        h('b', null, when(it.firstSeen)),
+        h('span', null, t('card.firstSeen')),
+      ),
+      h(
+        'div',
+        { title: when(it.lastSeen, absTime) },
+        h('b', null, when(it.lastSeen)),
+        h('span', null, t('card.lastSeen')),
+      ),
+    ),
+    kvRows([
+      [t('issues.project'), it.project?.slug],
+      [t('card.firstRelease'), release(it.firstRelease)],
+      [t('card.lastRelease'), release(it.lastRelease)],
+    ]),
+  );
+}
+
+function eventNav() {
+  const ev = card.event;
+  const busy = card.eventLoading;
+  const btn = (name, label, eventId) =>
+    h(
+      'button',
+      {
+        class: 'icon-btn',
+        title: label,
+        'aria-label': label,
+        disabled: busy || !eventId,
+        onClick: () => loadCardEvent(eventId),
+      },
+      icon(name),
+    );
+  // latest/oldest недоступны, когда соседей в ту сторону нет: это и есть крайнее событие.
+  return h(
+    'div',
+    { class: 'event-nav' },
+    btn('first', t('card.oldest'), ev && !ev.previousEventID ? null : 'oldest'),
+    btn('prev', t('card.prev'), ev?.previousEventID),
+    btn('chevron', t('card.next'), ev?.nextEventID),
+    btn('last', t('card.latest'), ev && !ev.nextEventID ? null : 'latest'),
+    h(
+      'span',
+      { class: 'grow ellipsis event-id' },
+      ev && !card.eventError && h('span', { class: 'mono', title: ev.eventID }, (ev.eventID || '').slice(0, 8)),
+      ev?.dateCreated && !card.eventError && h('span', { title: when(ev.dateCreated, absTime) }, when(ev.dateCreated)),
+    ),
+    busy && h('span', { class: 'busy', role: 'status', title: t('card.loadingEvent') }, icon('refresh', 13)),
+  );
+}
+
+function frameRow(f, open) {
+  const file = f.filename || f.absPath || f.module || '';
+  const loc = f.lineNo == null ? '' : f.colNo == null ? String(f.lineNo) : `${f.lineNo}:${f.colNo}`;
+  const head = [
+    h('span', { class: 'frame-file ellipsis' }, file),
+    f.function && h('span', { class: 'frame-fn ellipsis' }, f.function),
+    loc && h('span', { class: 'frame-loc' }, loc),
+  ];
+  const cls = `frame${f.inApp ? ' in-app' : ''}`;
+  if (f.context.length === 0) {
+    return h('div', { class: `${cls} no-ctx`, title: f.absPath || file }, h('div', { class: 'frame-head' }, head));
+  }
+  return h(
+    'details',
+    { class: cls, open },
+    h('summary', { class: 'frame-head', title: f.absPath || file }, head),
+    h(
+      'div',
+      { class: 'ctx' },
+      f.context.map(([n, line]) =>
+        h(
+          'div',
+          { class: `ctx-line${n === f.lineNo ? ' hl' : ''}` },
+          h('span', { class: 'ln' }, String(n)),
+          h('span', { class: 'code' }, line),
+        ),
+      ),
+    ),
+  );
+}
+
+// Цепочка системных кадров — одна свёрнутая строка «N system frames»; кадры строятся при первом раскрытии.
+function systemGroup(frames) {
+  const list = h('div', { class: 'frame-group-list', hidden: true });
+  const btn = h(
+    'button',
+    {
+      class: 'frame-group',
+      'aria-expanded': 'false',
+      onClick: () => {
+        if (list.hidden && !list.firstChild) {
+          append(
+            list,
+            frames.map((f) => frameRow(f, false)),
+          );
+        }
+        list.hidden = !list.hidden;
+        btn.setAttribute('aria-expanded', String(!list.hidden));
+      },
+    },
+    icon('chevron', 12),
+    t('card.systemFrames', { count: frames.length }),
+  );
+  return h('div', null, btn, list);
+}
+
+function framesList(frames) {
+  // Нет ни одного in-app кадра — группировать нечего, показываем все (как Sentry).
+  const grouped = frames.some((f) => f.inApp);
+  const out = [];
+  let run = [];
+  const flush = () => {
+    if (run.length > 0) {
+      out.push(systemGroup(run));
+      run = [];
+    }
+  };
+  for (const f of frames) {
+    if (grouped && !f.inApp) {
+      run.push(f);
+      continue;
+    }
+    flush();
+    out.push(frameRow(f, f.inApp));
+  }
+  flush();
+  return h('div', { class: 'frames' }, out);
+}
+
+function stackBlock(title, value, unhandled, frames) {
+  return h(
+    'div',
+    { class: 'exc' },
+    h(
+      'div',
+      { class: 'exc-head' },
+      h('span', { class: 'exc-type' }, title),
+      unhandled && h('span', { class: 'badge warn' }, t('card.unhandled')),
+    ),
+    value && h('div', { class: 'exc-value' }, value),
+    frames.length > 0 ? framesList(frames) : h('p', { class: 'dim' }, t('card.noFrames')),
+  );
+}
+
+function stackSection(ev) {
+  const values = ev.exception?.values ?? [];
+  const blocks = values.map((v) =>
+    stackBlock(v.type || t('card.stacktrace'), v.value, v.mechanism?.handled === false, v.frames),
+  );
+  // Без стека в исключении — стек упавшего/текущего потока (native, JVM).
+  if (!values.some((v) => v.frames.length > 0)) {
+    const th = (ev.threads?.values ?? []).find((x) => (x.crashed || x.current) && x.frames.length > 0);
+    if (th) {
+      const title = th.name || (th.id ? t('card.thread', { id: th.id }) : t('card.stacktrace'));
+      blocks.push(stackBlock(title, null, false, th.frames));
+    }
+  }
+  if (blocks.length === 0) {
+    return null;
+  }
+  const order = ev.platform === 'python' ? t('card.oldestFirst') : t('card.newestFirst');
+  return section('stack', t('card.stacktrace'), [h('p', { class: 'hint' }, order), blocks]);
+}
+
+function tagsSection(ev) {
+  if (!ev.tags?.length) {
+    return null;
+  }
+  return section(
+    'tags',
+    t('card.tags'),
+    h(
+      'div',
+      { class: 'chips' },
+      ev.tags.map((tg) =>
+        h(
+          'span',
+          { class: 'chip', title: `${tg.key}: ${tg.value}` },
+          h('span', { class: 'chip-k' }, tg.key),
+          h('span', { class: 'chip-v' }, tg.value),
+        ),
+      ),
+    ),
+    ev.tags.length,
+  );
+}
+
+const crumbTimeFormat = new Intl.DateTimeFormat(LOCALE, {
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false,
+});
+// timestamp — ISO-строка, у старых SDK — секунды числом.
+const crumbDate = (ts) => new Date(typeof ts === 'number' ? ts * 1000 : ts);
+
+function crumbsSection(ev) {
+  const list = ev.breadcrumbs ?? [];
+  if (list.length === 0) {
+    return null;
+  }
+  const cut = ev.truncated?.breadcrumbs;
+  const rows = list
+    .slice()
+    .reverse()
+    .map((b) => {
+      const d = crumbDate(b.timestamp);
+      const valid = !Number.isNaN(d.getTime());
+      const data = b.data ? JSON.stringify(b.data) : '';
+      const level = CRUMB_LEVELS.includes(b.level) ? b.level : 'other';
+      return h(
+        'tr',
+        { class: `crumb lvl-${level}` },
+        h('td', { class: 'c-time', title: valid ? fmtDate(d) : null }, valid ? crumbTimeFormat.format(d) : ''),
+        h('td', { class: 'c-cat ellipsis', title: b.category || b.type }, b.category || b.type || ''),
+        h('td', { class: 'c-msg', title: data || null }, b.message || data),
+      );
+    });
+  return section(
+    'crumbs',
+    t('card.breadcrumbs'),
+    [
+      cut && h('p', { class: 'hint' }, t('card.crumbsTrimmed', { kept: cut.kept, total: cut.total })),
+      h(
+        'table',
+        { class: 'crumbs' },
+        h(
+          'thead',
+          null,
+          h(
+            'tr',
+            null,
+            h('th', null, t('card.crumbTime')),
+            h('th', null, t('card.crumbCategory')),
+            h('th', null, t('card.crumbMessage')),
+          ),
+        ),
+        h('tbody', null, rows),
+      ),
+    ],
+    list.length,
+  );
+}
+
+const pairsText = (v) => (Array.isArray(v) ? v.map(([k, x]) => `${k}=${x ?? ''}`).join('&') : v);
+
+function requestSection(ev) {
+  const r = ev.request;
+  if (!r || !(r.url || r.method)) {
+    return null;
+  }
+  const data = r.data == null ? null : typeof r.data === 'string' ? r.data : JSON.stringify(r.data, null, 2);
+  return section('request', t('card.request'), [
+    h('div', { class: 'req-line mono' }, r.method && h('b', null, r.method), ' ', r.url),
+    kvRows([
+      [t('card.query'), pairsText(r.query)],
+      [t('card.fragment'), r.fragment],
+      [t('card.contentType'), r.inferredContentType],
+    ]),
+    r.headers?.length > 0 && h('div', { class: 'sub-title' }, t('card.headers')),
+    kvRows(r.headers ?? []),
+    data && h('div', { class: 'sub-title' }, t('card.body')),
+    data && h('pre', { class: 'code-block' }, data),
+  ]);
+}
+
+function contextSection(ev) {
+  const c = ev.contexts ?? {};
+  const nv = (x) => (x?.name ? [x.name, x.version].filter(Boolean).join(' ') : null);
+  const u = ev.user;
+  const user = u && [u.email || u.username || u.name || u.id, u.ipAddress].filter(Boolean).join(' · ');
+  const rows = kvRows([
+    [t('card.user'), user],
+    [t('card.release'), ev.release && h('span', { class: 'mono', title: ev.release.version }, ev.release.version)],
+    [t('card.os'), nv(c.os)],
+    [t('card.browser'), nv(c.browser)],
+    [t('card.runtime'), nv(c.runtime)],
+    [t('card.device'), nv(c.device)],
+    [t('card.platform'), ev.platform],
+  ]);
+  return rows ? section('context', t('card.context'), rows) : null;
+}
+
+function cardEvent() {
+  const parts = [eventNav()];
+  if (card.eventError) {
+    parts.push(
+      issuesMessage(
+        'alert',
+        t('card.eventFailed'),
+        cardErrText(card.eventError, 'card.eventNotFound'),
+        h(
+          'button',
+          { class: 'btn', onClick: () => loadCardEvent(state.eventId || 'latest') },
+          icon('refresh'),
+          t('common.retry'),
+        ),
+      ),
+    );
+  } else if (!card.event) {
+    parts.push(h('div', { class: 'card-skel tall', 'aria-hidden': 'true' }));
+  } else {
+    const ev = card.event;
+    parts.push(
+      ev.truncated?.size && h('p', { class: 'hint trimmed' }, t('card.eventTrimmed')),
+      ev.message && ev.message !== ev.title && h('pre', { class: 'event-message' }, ev.message),
+      stackSection(ev),
+      crumbsSection(ev),
+      tagsSection(ev),
+      requestSection(ev),
+      contextSection(ev),
+    );
+  }
+  return h('div', { class: `card-event${card.eventLoading && card.event ? ' loading' : ''}` }, parts);
+}
+
+function renderCardHead() {
+  const el = $('.card-head-slot');
+  if (el) {
+    clear(el).append(cardHead());
+    renderCardBar();
+  }
+}
+function renderCardEvent() {
+  const el = $('.card-event-slot');
+  if (el) {
+    clear(el).append(cardEvent());
+  }
+}
+
+function cardBar() {
+  const it = card.issue;
+  const open = () => openInSentry(it?.permalink);
+  return h(
+    'div',
+    { class: 'card-bar' },
+    h('button', { class: 'btn sm', onClick: backToList }, icon('back', 13), t('card.back')),
+    h('span', { class: 'grow ellipsis mono dim' }, it?.shortId || ''),
+    it &&
+      h(
+        'button',
+        { class: 'btn sm', title: t('common.openInSentry'), onClick: open },
+        icon('external', 13),
+        t('common.openInSentry'),
+      ),
+  );
+}
+function renderCardBar() {
+  $('.card-bar')?.replaceWith(cardBar());
+}
+
+async function viewIssue() {
+  let data;
+  try {
+    data = await request(REQ.connectionsList);
+  } catch (e) {
+    return h('div', { class: 'view' }, cardBar(), issuesMessage('alert', t('connections.loadFailed'), errText(e)));
+  }
+  const conn = data.connections.find((c) => c.id === data.activeId);
+  // Подключение сменили или удалили, пока открыта карточка, — её issue из другой org: назад к списку.
+  if (!conn || conn.id !== card.connId || !state.issueId) {
+    state.view = 'issues';
+    return viewIssues();
+  }
+  state.conn = conn;
+  const fresh = card.issueId === state.issueId && (card.issue || card.issueError);
+  const node = h(
+    'div',
+    { class: 'view card-view' },
+    cardBar(),
+    h('div', { class: 'card-head-slot' }, cardHead()),
+    h('div', { class: 'card-event-slot' }, cardEvent()),
+  );
+  node.onMount = () => {
+    if (!fresh) {
+      $('#main').scrollTop = 0;
+      reloadCard();
+    }
+  };
+  return node;
+}
+
+const views = { connections: viewConnections, issues: viewIssues, issue: viewIssue };
 const go = (view) => {
   state.view = view;
   render();
@@ -1284,6 +1868,7 @@ const go = (view) => {
 
 function renderHeader() {
   const onIssues = state.view === 'issues' && state.conn;
+  const onCard = state.view === 'issue' && state.conn;
   clear($('#header')).append(
     icon('bug', 16),
     h('span', { class: 'title' }, 'Sentry'),
@@ -1291,19 +1876,19 @@ function renderHeader() {
       ? h('span', { class: 'conn-label grow ellipsis', title: state.conn.name }, state.conn.name)
       : h('span', { class: 'grow' }),
     state.version && h('span', { class: 'version' }, `v${state.version}`),
-    onIssues &&
+    (onIssues || onCard) &&
       h(
         'button',
         {
           id: 'refresh-btn',
-          class: `icon-btn${iss.loading ? ' spin' : ''}`,
+          class: `icon-btn${(onCard ? card.issueLoading || card.eventLoading : iss.loading) ? ' spin' : ''}`,
           title: t('common.refresh'),
           'aria-label': t('common.refresh'),
-          onClick: () => refreshAll(),
+          onClick: () => (onCard ? reloadCard() : refreshAll()),
         },
         icon('refresh'),
       ),
-    onIssues
+    onIssues || onCard
       ? h(
           'button',
           {
