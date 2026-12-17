@@ -19,7 +19,7 @@
 6. **Закрытие одним шагом**: `orca linear status set ORC-N --to Done` → `orca terminal send`
    прощание → `orca terminal close --worktree path:<путь> --all` → `orca plugin dev unload`
    (если грузился) → `orca worktree rm --worktree path:<путь> --force` → **вернуть dev-плагин
-   владельца на main**: `orca plugin dev load <main-worktree> --approve <fp>`
+   владельца на main**: `orca plugin dev load <путь main-дерева> --approve <fp>`
    (fp печатает запуск без `--approve`; сверить список доступа). Эпик — Done, когда все дети Done.
 7. **Отчёт владельцу**: диф отревьюирован, гейт зелёный, мерж, Done. Пуш/тег — **только
    по слову владельца** (§4).
