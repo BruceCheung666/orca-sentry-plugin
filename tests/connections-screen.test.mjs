@@ -24,6 +24,7 @@ const { connState, currentConn, pickConn, pinTo, settleConn } = await import('..
 const { createRouter } = await import('../panel/core/router.js');
 const { wireEvents } = await import('../panel/shell.js');
 const { ConnectionsScreen, viewConnections } = await import('../panel/views/connections.js');
+const { Notice } = await import('../panel/views/notice.js');
 
 globalThis.window = { innerWidth: 1200 };
 
@@ -219,11 +220,14 @@ test('ConnectionsScreen: нет подключений — приглашени�
   main.clear();
 
   const broken = setup({ [REQ.connectionsList]: () => Promise.reject(fail('invalid_input', 'нет связи')) });
-  const node = await viewConnections(broken.ctx);
-  assert.ok(node instanceof globalThis.Node, 'ошибка — узел, а не описание экрана');
-  assert.ok(node.text.includes('нет связи'));
-  node.querySelector('.btn').emit('click');
+  const out = await viewConnections(broken.ctx);
+  assert.equal(out.Cls, Notice, 'ошибка — описание Notice, а не экрана подключений');
+  const failed = new Outlet(slots.main, 'main');
+  const notice = failed.show(out.Cls, broken.ctx, out.props);
+  assert.ok(notice.root.text.includes('нет связи'));
+  notice.$('.btn').emit('click');
   assert.deepEqual(broken.renders, ['connections'], '«Повторить» перерисовывает экран маршрута');
+  failed.clear();
 });
 
 test('connections.save: вход и таймаут, токен не остаётся ни в store, ни в кеше мутаций, ни в логе и DevTools; список перечитан', async () => {

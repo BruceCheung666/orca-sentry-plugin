@@ -7,6 +7,7 @@ import { CONNECTIONS_OPTS, keys } from '../core/queries.js';
 import { scopeBadge, scopeHelp, warningLines, warningText } from '../core/scopes.js';
 import { REQ } from '../core/transport.js';
 import { errText } from '../core/errors.js';
+import { Notice, issuesMessage } from './notice.js';
 
 const hostOf = (url) => {
   try {
@@ -59,12 +60,10 @@ function failedView(e, retry) {
   return h(
     'div',
     { class: 'view' },
-    h(
-      'div',
-      { class: 'empty' },
-      icon('alert', 28),
-      h('div', { class: 'empty-title' }, t('connections.loadFailed')),
-      h('p', null, errText(e)),
+    issuesMessage(
+      'alert',
+      t('connections.loadFailed'),
+      errText(e),
       h('button', { class: 'btn', onClick: retry }, icon('refresh'), t('common.retry')),
     ),
   );
@@ -305,14 +304,17 @@ export class ConnectionsScreen extends Component {
 /**
  * Экран маршрута connections (SCREENS.connections): читает список подключений (один запрос на страницу) и отдаёт описание
  * экрана { Cls, props } — монтирует его раскладка в main (shell.js showMain). data — connections.list, если раскладка его
- * уже читала. Ошибка чтения — узел с «Повторить»: прежний экран слота остаётся, пока идёт ответ.
+ * уже читала. Ошибка чтения — описание Notice с «Повторить»: прежний экран слота остаётся, пока идёт ответ.
  */
 export async function viewConnections(ctx, data) {
   try {
     data ??= await ctx.query.fetch(keys.connections(), CONNECTIONS_OPTS);
     settleConn(ctx, data);
   } catch (e) {
-    return failedView(e, () => ctx.router.render());
+    return {
+      Cls: Notice,
+      props: { title: t('connections.loadFailed'), text: errText(e), retry: () => ctx.router.render() },
+    };
   }
   return { Cls: ConnectionsScreen, props: {} };
 }

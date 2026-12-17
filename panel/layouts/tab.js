@@ -8,7 +8,8 @@ import { router } from '../core/router.js';
 import { CONNECTIONS_OPTS, keys } from '../core/queries.js';
 import { currentConn, pinTo, settleConn } from '../core/conn.js';
 import { SCREENS, createOutlets, showHeader, showMain } from '../shell.js';
-import { IssueList, issuesMessage, openIssue } from '../views/issues.js';
+import { Notice } from '../views/notice.js';
+import { IssueList, openIssue } from '../views/issues.js';
 
 // Уже этого список не помещается рядом с карточкой — становится drawer'ом (как у Git Control).
 const TAB_COMPACT_PX = 820;
@@ -65,7 +66,7 @@ export class TabLayout {
 
   /** Единственная точка смены экрана: резолвится, когда экран показан (или вытеснен более новым). */
   show() {
-    return showMain(this.outlets.main, this.ctx, (self) => this.mainView(self));
+    return showMain(this.outlets.main, this.ctx, (call) => this.mainView(call));
   }
 
   setDrawer(open) {
@@ -108,25 +109,25 @@ export class TabLayout {
   }
 
   pickIssueHint() {
-    return h('div', { class: 'view' }, issuesMessage('list', t('tab.pickIssue'), t('tab.pickIssueHint')));
+    return { Cls: Notice, props: { icon: 'list', title: t('tab.pickIssue'), text: t('tab.pickIssueHint') } };
   }
 
-  /** Вьюха main: подключение → список слева (при смене) → экран маршрута. Устаревший вызов (self.destroyed) — null. */
-  async mainView(self) {
+  /** Вьюха main: подключение → список слева (при смене) → описание экрана маршрута. Устаревший вызов (call.destroyed) — null. */
+  async mainView(call) {
     const { side } = this.outlets;
     const data = await this.readConnections().catch(() => null);
-    if (self.destroyed) {
+    if (call.destroyed) {
       return null;
     }
     const conn = data && settleConn(this.ctx, data);
-    let node;
+    let screen;
     if (!conn) {
       // Нет подключения или список не прочитан: экран подключений во всю ширину (ошибку и «Повторить» рисует он сам).
       this.sideConnId = null;
       side.clear();
       this.doc.body.classList.add('no-side');
       router.replace('connections');
-      node = await this.screens.connections(this.ctx, data ?? undefined);
+      screen = await this.screens.connections(this.ctx, data ?? undefined);
     } else {
       // Прежний список остаётся, пока подключения не прочитаны (await выше); другое подключение — новый список.
       if (this.sideConnId !== conn.id || !side.current) {
@@ -139,23 +140,23 @@ export class TabLayout {
         router.replace('issues');
       }
       const name = router.current.name;
-      node =
+      screen =
         name === 'connections'
           ? await this.screens.connections(this.ctx, data)
           : name === 'issue'
             ? await this.screens.issue(this.ctx, data)
             : null;
-      if (router.current.name !== name || !node) {
+      if (router.current.name !== name || !screen) {
         this.markSelected(null);
-        node = this.pickIssueHint();
+        screen = this.pickIssueHint();
       }
     }
-    if (self.destroyed) {
+    if (call.destroyed) {
       return null;
     }
     this.header.redraw();
     this.autoDrawer();
-    return node;
+    return screen;
   }
 
   enqueue(target) {

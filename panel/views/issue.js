@@ -20,7 +20,8 @@ import {
   tagsSection,
   when,
 } from './issue-sections.js';
-import { issuesMessage, publishRefresh, viewIssues } from './issues.js';
+import { Notice, issuesMessage } from './notice.js';
+import { publishRefresh, viewIssues } from './issues.js';
 import { TagDist } from './tag-dist.js';
 
 /** Содержимое панели «Назад / shortId / Открыть в Sentry»; it — issue, пока её нет, только «Назад». */
@@ -265,12 +266,10 @@ export async function viewIssue(ctx, data) {
   try {
     data ??= await ctx.query.fetch(keys.connections(), CONNECTIONS_OPTS);
   } catch (e) {
-    return h(
-      'div',
-      { class: 'view' },
-      h('div', { class: 'card-bar' }, barNodes(ctx)),
-      issuesMessage('alert', t('connections.loadFailed'), errText(e)),
-    );
+    return {
+      Cls: Notice,
+      props: { title: t('connections.loadFailed'), text: errText(e), bar: () => barNodes(ctx) },
+    };
   }
   const conn = settleConn(ctx, data);
   const { id, event } = ctx.router.current.params;

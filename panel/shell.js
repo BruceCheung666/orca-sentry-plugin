@@ -9,17 +9,23 @@ import { currentConn } from './core/conn.js';
 import { REQ, request } from './core/transport.js';
 import { Outlet } from '../kit/panel/component.js';
 import { Header } from './layouts/header.js';
-import { LegacyView } from './layouts/legacy-view.js';
 import { viewConnections } from './views/connections.js';
 import { viewIssue } from './views/issue.js';
 import { viewIssues } from './views/issues.js';
 import { refreshChanged } from './views/actions.js';
 import { applyPoll } from './views/notify-bar.js';
-import { keys } from './core/queries.js';
+import { PING_OPTS, keys } from './core/queries.js';
 
 // Имена событий воркера (worker/protocol.mjs EVENTS) — build инлайнит только REQUESTS.
 const EV_CONNECTIONS_CHANGED = 'connections.changed';
 const EV_ISSUES_CHANGED = 'issues.changed';
+
+// Версию воркера показывает шапка (наблюдатель ключа ping); здесь запрос делит с ней загрузку, а отказ — один тост.
+export function checkWorker(ctx) {
+  return ctx.query
+    .fetch(keys.ping(), PING_OPTS)
+    .catch((e) => ctx.overlays.toast(t('toast.workerNoReply', { error: errText(e) }), 'error'));
+}
 
 // Подписки на события воркера (app.js и тесты зовут её). connections.changed — инвалидация и рендер одним обработчиком:
 // порядок подписок у Orca не гарантирован. issues.changed: { ids } — кеш, { fresh } поллера (ORC-8) — только store notify.
@@ -36,8 +42,8 @@ export function wireEvents(ctx) {
 }
 
 // Экран маршрута → вьюха (async: запросы к воркеру); вызывается как (ctx, данные connections.list, если раскладка их уже
-// читала). Список, карточка и подключения отдают описание { Cls, props } — компонент ставит showMain. Новый экран — модуль в views/,
-// маршрут в core/router.js и строка тут.
+// читала). Экран отдаёт описание { Cls, props } (список, карточка, подключения или Notice с ошибкой) — компонент ставит
+// showMain. Новый экран — модуль в views/, маршрут в core/router.js и строка тут.
 export const SCREENS = {
   connections: viewConnections,
   issues: viewIssues,
@@ -49,28 +55,25 @@ export function createOutlets(doc, names) {
   return Object.fromEntries(names.map((name) => [name, new Outlet(doc.getElementById(name), name)]));
 }
 
-/**
- * Узлы экрана, который сейчас в слоте (до Outlet.show): LegacyView держит их, пока новая вьюха не ответила. Компонент kit
- * (карточка) при destroy вынимает из DOM корни своих детей, поэтому прежний экран держит копия его корня — неживая,
- * но без «обрезанной» карточки на время ответа.
- */
-export function keepOf(outlet) {
-  const current = outlet.current;
-  if (!current?.root) {
-    return [];
-  }
-  return current instanceof LegacyView ? [...current.root.childNodes] : [current.root.cloneNode(true)];
-}
+// Последний вызов showMain по слоту: устаревший (его вытеснил более новый) не трогает страницу.
+const latestCall = new WeakMap();
 
 /**
- * Экран в слот main: функция-вьюха идёт через LegacyView; вьюха, вернувшая { Cls, props } (карточка), заменяется
- * компонентом, если за время ответа слот не заняли другим экраном. Резолвится, когда экран показан или вытеснен.
+ * Экран в слот main: view(call) отдаёт описание { Cls, props } (или null — оставить слот как есть); прежний экран остаётся
+ * на месте и живым, пока вьюха не ответила, — Outlet.show заменяет его одним шагом. call.destroyed — true, если слот
+ * успел занять более новый вызов. Ошибка view уходит вызывающему, слот не меняется.
+ * Резолвится, когда экран показан или вытеснен.
  */
 export async function showMain(main, ctx, view) {
-  const holder = main.show(LegacyView, ctx, { view, keep: keepOf(main) });
-  await holder.ready;
-  if (holder.next && main.current === holder) {
-    main.show(holder.next.Cls, ctx, holder.next.props);
+  const call = { destroyed: false };
+  const prev = latestCall.get(main);
+  if (prev) {
+    prev.destroyed = true;
+  }
+  latestCall.set(main, call);
+  const screen = await view(call);
+  if (screen && !call.destroyed) {
+    main.show(screen.Cls, ctx, screen.props);
   }
 }
 

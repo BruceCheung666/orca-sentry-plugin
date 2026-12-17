@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
 import { test } from 'node:test';
 import {
   KIT,
@@ -150,9 +151,90 @@ test('build: import/export срезаны, код модулей — одним 
   );
 });
 
+// Граф импортов (ADR 0014 п. 8): узлы — модули панели (MODULES, i18n.js) и kit (KIT), рёбра — их import; пути от корня репо.
+const repoRoot = new URL('../', import.meta.url);
+const IMPORT_SPEC = /^\s*import\b[^;'"`]*?\bfrom\s+'([^']+)'|^\s*import\s+'([^']+)'/gm;
+
+const importGraph = () => {
+  const files = [...MODULES.map((m) => `panel/${m}`), 'panel/i18n.js', ...KIT];
+  return new Map(
+    files.map((file) => {
+      const source = readFileSync(new URL(file, repoRoot), 'utf8');
+      const deps = [...source.matchAll(IMPORT_SPEC)].map((m) =>
+        path.posix.join(path.posix.dirname(file), m[1] ?? m[2]),
+      );
+      return [file, deps];
+    }),
+  );
+};
+
+/** Первый цикл графа (Map узел → зависимости) как цепочка a → b → … → a; null, если циклов нет. */
+function findCycle(graph) {
+  const state = new Map(); // 1 — в обходе, 2 — разобран
+  const stack = [];
+  const visit = (node) => {
+    state.set(node, 1);
+    stack.push(node);
+    for (const dep of graph.get(node) ?? []) {
+      if (state.get(dep) === 1) {
+        return [...stack.slice(stack.indexOf(dep)), dep];
+      }
+      if (!state.has(dep)) {
+        const cycle = visit(dep);
+        if (cycle) {
+          return cycle;
+        }
+      }
+    }
+    stack.pop();
+    state.set(node, 2);
+    return null;
+  };
+  for (const node of graph.keys()) {
+    if (!state.has(node)) {
+      const cycle = visit(node);
+      if (cycle) {
+        return cycle;
+      }
+    }
+  }
+  return null;
+}
+
+test('findCycle: находит цикл и самоимпорт, не ругается на ромб', () => {
+  const g = (o) => new Map(Object.entries(o));
+  assert.deepEqual(findCycle(g({ a: ['b'], b: ['c'], c: ['a'] })), ['a', 'b', 'c', 'a']);
+  assert.deepEqual(findCycle(g({ a: ['a'] })), ['a', 'a']);
+  assert.equal(findCycle(g({ a: ['b', 'c'], b: ['d'], c: ['d'], d: [] })), null);
+});
+
+test('граф импортов панели: без циклов; импорт разрешается в известный модуль (kit не берёт из плагина — kit-boundary)', () => {
+  const graph = importGraph();
+  for (const [file, deps] of graph) {
+    for (const dep of deps) {
+      assert.ok(graph.has(dep) || dep.startsWith('panel/vendor/'), `${file}: импорт ${dep} — модуля нет в MODULES/KIT`);
+    }
+  }
+  const cycle = findCycle(graph);
+  assert.equal(cycle, null, `цикл импортов: ${cycle?.join(' → ')}`);
+});
+
+test('граф импортов панели: в MODULES зависимость стоит раньше зависимого', () => {
+  const order = MODULES.map((m) => `panel/${m}`);
+  const late = [];
+  for (const [file, deps] of importGraph()) {
+    for (const dep of deps.filter((d) => order.includes(d) && order.includes(file))) {
+      if (order.indexOf(dep) > order.indexOf(file)) {
+        late.push(`${file} → ${dep}`);
+      }
+    }
+  }
+  assert.deepEqual(late, []);
+});
+
 test('build: порядок склейки — код верхнего уровня собранной страницы выполняется без ReferenceError/TDZ', () => {
-  // Циклы между функциями экранов допустимы; const одного модуля, нужный другому при вычислении, — нет. Выполняем всё до
-  // старта в app.js (там уже DOM): top-level const и function тела не трогают document/window.
+  // const одного модуля, нужный другому при вычислении, не должен быть в TDZ. Выполняем всё до старта в app.js (там уже
+  // DOM): top-level const и function тела не трогают document/window.
   const script = build()['sidebar.html'].match(/<script type="module">\n([\s\S]*)\n<\/script>/)[1];
   const marker = 'router.mount(() => layout.show(router.current));';
   assert.ok(script.includes(marker), 'маркер старта в app.js');

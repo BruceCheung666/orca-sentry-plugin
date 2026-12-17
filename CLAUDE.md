@@ -48,7 +48,8 @@ git config core.hooksPath .githooks  # один раз: хуки pre-commit (bio
 `orca-plugin.json` (манифест: panels, customEditors, commands, statusBarItems, settings,
 capabilities), `worker/` (`main.mjs` — активация; хендлеры по областям: `connections`,
 `issues`, `actions`, `notify`, `workspace` (маркер таба); Sentry API клиент), `panel/` (`index.html` сайдбар,
-`tab.html` таб, `i18n.js`, модули `core/*`, `views/*` и `layouts/*` (раскладка таба), вход `app.js` —
+`tab.html` таб, `i18n.js`, модули `core/*` (`conn.js`, `queries.js`; stores — в `ctx`), `views/*` (экраны-компоненты, `notice.js` — экран-сообщение) и `layouts/*` (раскладки
+сайдбара и таба, шапка), вход `app.js` —
 исходники, порядок склейки — `MODULES` в `tools/build.mjs`; стили — `styles/{theme,tokens,base,overlays,components}.css`
 и `.css` рядом с модулем (`views/*.css`, `layouts/tab.css`), слои `@layer` и порядок — `STYLES`,
 [ADR 0011](.claude/docs/decisions/0011-panel-modules-router.md), таб —

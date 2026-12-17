@@ -8,6 +8,7 @@ import { route } from '../core/router.js';
 import { viewConnections } from './connections.js';
 import { IssueRow } from './issue-row.js';
 import { NotifyBar } from './notify-bar.js';
+import { Notice, issuesMessage } from './notice.js';
 
 const PERIODS = [
   ['1h', t('periods.h1')],
@@ -59,17 +60,6 @@ function fillSelect(el, options, error) {
 
 // Перерисовка нужна, только когда изменилось то, что видно: query-core уведомляет и о смене служебных полей.
 const resultChanged = (a, b) => !a || ['data', 'status', 'error', 'updatedAt'].some((f) => a[f] !== b[f]);
-
-export function issuesMessage(iconName, title, text, ...extra) {
-  return h(
-    'div',
-    { class: 'empty' },
-    icon(iconName, 28),
-    h('div', { class: 'empty-title' }, title),
-    text && h('p', null, text),
-    extra,
-  );
-}
 
 /** Кнопка шапки обновляет и крутится по ключам слота экрана; при destroy ключи снимаются (шапка не знает экранов). */
 export function publishRefresh(view, prefixes) {
@@ -367,16 +357,10 @@ export async function viewIssues(ctx, data) {
   try {
     data ??= await ctx.query.fetch(keys.connections(), CONNECTIONS_OPTS);
   } catch (e) {
-    return h(
-      'div',
-      { class: 'view' },
-      issuesMessage(
-        'alert',
-        t('connections.loadFailed'),
-        errText(e),
-        h('button', { class: 'btn', onClick: () => ctx.router.render() }, icon('refresh'), t('common.retry')),
-      ),
-    );
+    return {
+      Cls: Notice,
+      props: { title: t('connections.loadFailed'), text: errText(e), retry: () => ctx.router.render() },
+    };
   }
   const conn = settleConn(ctx, data);
   if (!conn) {

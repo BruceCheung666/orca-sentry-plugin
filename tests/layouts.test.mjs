@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
+import { Component, Outlet } from '../kit/panel/component.js';
 import { createQueryKit } from '../kit/panel/query.js';
 import { createStore } from '../kit/panel/store.js';
 import { REQUESTS } from '../worker/protocol.mjs';
@@ -12,14 +13,14 @@ console.warn = () => {};
 const { REQ } = await import('../panel/core/transport.js');
 Object.assign(REQ, REQUESTS);
 const { Header } = await import('../panel/layouts/header.js');
-const { LegacyView } = await import('../panel/layouts/legacy-view.js');
 const { SidebarLayout } = await import('../panel/layouts/sidebar.js');
 const { TabLayout } = await import('../panel/layouts/tab.js');
 const { cardState, keys, listState, notifyState } = await import('../panel/core/queries.js');
 const { connState } = await import('../panel/core/conn.js');
 const { router } = await import('../panel/core/router.js');
-const { state } = await import('../panel/core/state.js');
 const { h } = await import('../panel/core/dom.js');
+const { showMain } = await import('../panel/shell.js');
+const { Notice } = await import('../panel/views/notice.js');
 const { IssueList } = await import('../panel/views/issues.js');
 const { ConnectionsScreen, viewConnections } = await import('../panel/views/connections.js');
 
@@ -79,18 +80,23 @@ const seedConns = (data) => {
   connsReply = data ?? { connections: [], activeId: null };
   query.client.setQueryData(keys.connections(), connsReply);
 };
-const view = (text, log = []) => {
-  const node = h('div', { class: 'view' }, text);
-  node.onMount = () => log.push(`mount ${text}`);
-  return node;
-};
+// Экран-пустышка: описание { Cls, props }, как отдают вьюхи; log — порядок монтирования.
+class Probe extends Component {
+  render() {
+    return h('div', { class: 'view' }, this.props.text);
+  }
+
+  mounted() {
+    this.props.log?.push(`mount ${this.props.text}`);
+  }
+}
+const view = (text, log) => ({ Cls: Probe, props: { text, log } });
 const reset = () => {
   for (const el of Object.values(slots)) {
     el.replaceChildren();
     el.scrollTop = 0;
   }
   doc.body.cls = '';
-  state.version = null;
   connsReply = { connections: [], activeId: null };
   ui.set({ refreshKeys: {} });
   ctx.stores.conn.set(connState(), 'test/reset', { replace: true });
@@ -100,61 +106,79 @@ const reset = () => {
   router.current = { name: 'issues', params: {} };
 };
 
-test('LegacyView: экран попадает в корень слота, onMount — после вставки; ready ждёт view', async () => {
+test('showMain: описание экрана → компонент в main после ответа; до ответа слот не тронут, view получает call', async () => {
   reset();
   const log = [];
+  const main = new Outlet(slots.main, 'main');
+  const old = main.show(Probe, ctx, { text: 'old' });
   const gate = deferred();
-  const slot = slots.main;
-  const c = new LegacyView(ctx, { view: () => gate.promise }).mount(slot);
-  assert.equal(slot.children[0], c.root, 'до ответа в слоте пустой корень');
-  assert.equal(c.root.children.length, 0);
-  const node = view('A', log);
-  gate.resolve(node);
-  await c.ready;
-  assert.equal(c.root.children[0], node);
-  assert.deepEqual(log, ['mount A']);
-});
-
-test('LegacyView: destroy до ответа view — узел выброшен, onMount не вызван (роль renderSeq/tabSeq)', async () => {
-  reset();
-  const log = [];
-  const gate = deferred();
-  const c = new LegacyView(ctx, { view: () => gate.promise }).mount(slots.main);
-  c.destroy();
-  gate.resolve(view('late', log));
-  await c.ready;
-  assert.deepEqual(log, []);
-  assert.equal(slots.main.children.length, 0);
-});
-
-test('LegacyView: view получает компонент; keep лежит в корне до ответа, ответ заменяет его, ошибка view оставляет', async () => {
-  reset();
-  const old = view('old');
   let given;
-  const gate = deferred();
-  const c = new LegacyView(ctx, {
-    view: (self) => {
-      given = self;
-      return gate.promise;
-    },
-    keep: [old],
-  }).mount(slots.main);
-  assert.equal(given, c);
-  assert.deepEqual(c.root.children, [old], 'до ответа — старые узлы');
-  const next = view('next');
-  gate.resolve(next);
-  await c.ready;
-  assert.deepEqual(c.root.children, [next]);
+  const shown = showMain(main, ctx, (call) => {
+    given = call;
+    return gate.promise;
+  });
+  assert.equal(given.destroyed, false);
+  assert.equal(main.current, old, 'до ответа — прежний экран, живой');
+  assert.equal(old.destroyed, false);
+  gate.resolve(view('next', log));
+  await shown;
+  assert.ok(old.destroyed);
+  assert.equal(main.current.slotName, 'main');
+  assert.deepEqual(
+    slots.main.querySelectorAll('.view').map((n) => n.text),
+    ['next'],
+  );
+  assert.deepEqual(log, ['mount next']);
+});
 
-  const kept = view('kept');
-  const failing = new LegacyView(ctx, {
-    view: async () => {
+test('showMain: вытесненный вызов не ставит экран; null — слот как есть; ошибка view — слот как есть', async () => {
+  reset();
+  const log = [];
+  const main = new Outlet(slots.main, 'main');
+  const gate = deferred();
+  const stale = showMain(main, ctx, () => gate.promise);
+  let staleCall;
+  await showMain(main, ctx, (call) => {
+    staleCall = call;
+    return view('fresh', log);
+  });
+  assert.equal(staleCall.destroyed, false);
+  gate.resolve(view('late', log));
+  await stale;
+  assert.deepEqual(log, ['mount fresh']);
+  assert.equal(slots.main.querySelectorAll('.view').length, 1);
+
+  await showMain(main, ctx, () => null);
+  assert.equal(slots.main.querySelector('.view').text, 'fresh', 'null — экран не меняется');
+  await assert.rejects(
+    showMain(main, ctx, async () => {
       throw new Error('boom');
-    },
-    keep: [kept],
-  }).mount(slots.main);
-  await assert.rejects(failing.ready, /boom/);
-  assert.deepEqual(failing.root.children, [kept], 'ошибка вьюхи — прежний экран на месте');
+    }),
+    /boom/,
+  );
+  assert.equal(slots.main.querySelector('.view').text, 'fresh', 'ошибка вьюхи — прежний экран на месте');
+});
+
+test('Notice: сообщение с «Повторить» и панелью «Назад»; без них — только сообщение', () => {
+  reset();
+  const main = new Outlet(slots.main, 'main');
+  let retried = 0;
+  const full = main.show(Notice, ctx, {
+    title: 'T',
+    text: 'E',
+    retry: () => retried++,
+    bar: () => [h('span', { class: 'bar-item' }, 'back')],
+  });
+  assert.equal(full.$('.empty-title').text, 'T');
+  assert.ok(full.root.text.includes('E'));
+  assert.equal(full.$('.bar-item').text, 'back');
+  assert.ok(full.$('.card-bar'));
+  full.$('.btn').emit('click');
+  assert.equal(retried, 1);
+  const bare = main.show(Notice, ctx, { icon: 'list', title: 'Hint', text: 'Pick' });
+  assert.equal(bare.$('.btn'), null);
+  assert.equal(bare.$('.card-bar'), null);
+  assert.equal(bare.$('.empty-title').text, 'Hint');
 });
 
 test('Header: кнопка обновления — по ui.refreshKeys; без ключей её нет; подключения и «к списку» по маршруту', async () => {
@@ -195,13 +219,41 @@ test('Header: на экране подключений кнопки обновл
   assert.ok(header.$('.refresh-btn'), 'карточка — кнопка');
 });
 
-test('Header: версия воркера и redraw после destroy — без ошибок', () => {
+test('Header: версия воркера — из запроса ping (кеш kit) и его обновлений; без ответа её нет; redraw после destroy — без ошибок', async () => {
   reset();
-  state.version = '1.2.3';
+  const bare = new Header(ctx, { tools: () => null }).mount(slots.header);
+  assert.equal(bare.$('.version'), null, 'ответа ping ещё нет');
+  bare.destroy();
+  query.client.setQueryData(keys.ping(), { ok: true, version: '1.2.3' });
   const header = new Header(ctx, { tools: () => null }).mount(slots.header);
   assert.equal(header.$('.version').text, 'v1.2.3');
+  query.client.setQueryData(keys.ping(), { ok: true, version: '1.2.4' });
+  await tick();
+  assert.equal(header.$('.version').text, 'v1.2.4', 'шапка — подписчик запроса, а не разовый снимок');
   header.destroy();
   assert.doesNotThrow(() => header.redraw());
+});
+
+test('TabLayout.mainView: screens.issue вернул null — в main подсказка Notice «выберите issue» (значок list), выбор снят', async () => {
+  reset();
+  connsReply = SELF;
+  ctx.stores.list.set({ selectedId: '1' });
+  router.current = { name: 'issue', params: { id: '1' } };
+  ctx.stores.card.set({ connectionId: 'c1' });
+  const layout = new TabLayout(ctx, {
+    doc,
+    readConnections: async () => read(SELF),
+    screens: { issue: async () => null },
+  });
+  await layout.show();
+  const hint = layout.outlets.main.current;
+  assert.ok(hint instanceof Notice);
+  assert.deepEqual(
+    [hint.props.icon, hint.props.title, hint.props.text],
+    ['list', 'tab.pickIssue', 'tab.pickIssueHint'],
+  );
+  assert.equal(ctx.stores.list.get().selectedId, null);
+  assert.ok(slots.main.querySelector('.view'));
 });
 
 test('SidebarLayout: слоты → Outlet с именами, шапка смонтирована в header, экран — в main', async () => {

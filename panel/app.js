@@ -5,13 +5,12 @@
 import { LOCALE, t } from './i18n.js';
 import { initTheme } from './core/theme.js';
 import { router } from './core/router.js';
-import { state } from './core/state.js';
 import { connState } from './core/conn.js';
 import { REQ, hasOrca, request } from './core/transport.js';
-import { errCode, errText } from './core/errors.js';
+import { errCode } from './core/errors.js';
 import { cardState, listState, notifyState, timeoutOf } from './core/queries.js';
 import { toast } from './core/overlays.js';
-import { wireEvents } from './shell.js';
+import { checkWorker, wireEvents } from './shell.js';
 import { SidebarLayout } from './layouts/sidebar.js';
 import { TabLayout } from './layouts/tab.js';
 import { connectDevtools, connectQueryDevtools } from '../kit/panel/devtools.js';
@@ -75,10 +74,5 @@ if (hasOrca) {
   wireEvents(ctx);
   // Воркер локали не знает: уведомления отдаём на языке панели (ADR 0009).
   request(REQ.notifyLocale, { locale: LOCALE }).catch(() => {});
-  request(REQ.ping)
-    .then((r) => {
-      state.version = r?.version || null;
-      layout.header.redraw();
-    })
-    .catch((e) => toast(t('toast.workerNoReply', { error: errText(e) }), 'error'));
+  checkWorker(ctx);
 }

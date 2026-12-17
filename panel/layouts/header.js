@@ -4,14 +4,14 @@ import { Component } from '../../kit/panel/component.js';
 import { t } from '../i18n.js';
 import { append, clear, h, icon } from '../core/dom.js';
 import { currentConn } from '../core/conn.js';
-import { CONNECTIONS_OPTS, keys } from '../core/queries.js';
+import { CONNECTIONS_OPTS, PING_OPTS, keys } from '../core/queries.js';
 import { router } from '../core/router.js';
-import { state } from '../core/state.js';
+import { hasOrca } from '../core/transport.js';
 
 /**
- * props: { tools: () => Node | null }. redraw() зовут после смены экрана и ответа ping — пока подключение и версия
- * живёт в core/state.js (до ORC-31); подключение — запрос connections.list и store `conn` (шапка следит за обоими), ключи
- * обновления шапка читает из store сама. Экран без ключей (подключения) — без кнопки.
+ * props: { tools: () => Node | null }. redraw() зовут после смены экрана; подключение — запрос connections.list и store
+ * `conn`, версия воркера — запрос ping (шапка следит за ними сама), ключи обновления шапка читает из store. Экран без
+ * ключей (подключения) — без кнопки.
  */
 export class Header extends Component {
   render() {
@@ -33,8 +33,19 @@ export class Header extends Component {
       (s) => s,
       () => this.redraw(),
     );
+    // Версия воркера: вне Orca воркера нет — запроса тоже (ошибку ответа показывает app.js тостом).
+    this.version = null;
+    this.ping = this.query({ key: keys.ping(), enabled: hasOrca, ...PING_OPTS }, () => {
+      if (this.pingVersion() !== this.version) {
+        this.redraw();
+      }
+    });
     this.track(() => this.stopFetching?.());
     this.redraw();
+  }
+
+  pingVersion() {
+    return this.ping.result.data?.version || null;
   }
 
   onConns() {
@@ -85,6 +96,7 @@ export class Header extends Component {
     }
     const refresh = this.refreshTarget();
     const conn = currentConn(this.ctx);
+    this.version = this.pingVersion();
     // append(), не Element.append: условные кнопки дают false/null — нативный append вывел бы их текстом.
     append(clear(this.root), [
       icon('bug', 16),
@@ -92,7 +104,7 @@ export class Header extends Component {
       conn
         ? h('span', { class: 'conn-label grow ellipsis', title: conn.name }, conn.name)
         : h('span', { class: 'grow' }),
-      state.version && h('span', { class: 'version' }, `v${state.version}`),
+      this.version && h('span', { class: 'version' }, `v${this.version}`),
       this.props.tools(),
       refresh &&
         h(

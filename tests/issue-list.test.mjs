@@ -28,12 +28,12 @@ const { DEFAULT_FILTERS, cardState, keys, listItems, listState, mapListRows, not
   '../panel/core/queries.js'
 );
 const { createRouter } = await import('../panel/core/router.js');
-const { state } = await import('../panel/core/state.js');
 const { connState, currentConn } = await import('../panel/core/conn.js');
 const { wireEvents } = await import('../panel/shell.js');
 const { Header } = await import('../panel/layouts/header.js');
 const { actionsFor } = await import('../panel/views/actions.js');
 const { IssueList, viewIssues } = await import('../panel/views/issues.js');
+const { Notice } = await import('../panel/views/notice.js');
 
 globalThis.window = { innerWidth: 1200 };
 
@@ -132,7 +132,6 @@ const reset = () => {
   slots.main.replaceChildren();
   slots.main.scrollTop = 0;
   slots.header.replaceChildren();
-  state.version = null;
 };
 const show = (ctx, connectionId = 'c1', outlet = new Outlet(slots.main, 'main')) => {
   const view = outlet.show(IssueList, ctx, { connectionId });
@@ -581,9 +580,10 @@ test('viewIssues: описание списка для подключения; �
   assert.equal(fresh.props.connectionId, 'c1', 'данные раскладки (таб) принимаются как есть');
 
   const broken = setup({ [REQ.connectionsList]: () => Promise.reject(fail('network_error', 'нет связи')) });
-  const node = await viewIssues(broken.ctx);
-  assert.ok(node.text.includes('нет связи'));
-  assert.ok(node.querySelector('.btn'));
+  const failed = await viewIssues(broken.ctx);
+  assert.equal(failed.Cls, Notice);
+  assert.ok(failed.props.text.includes('нет связи'));
+  assert.equal(typeof failed.props.retry, 'function', '«Повторить» перерисовывает экран маршрута');
 });
 
 test('«N new»: правки кеша (действие, откат, issues.changed со строками и без) счётчик не сбрасывают; настоящая загрузка — сбрасывает', async () => {

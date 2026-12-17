@@ -35,11 +35,14 @@ const TIMEOUTS = [
  */
 export const CONNECTIONS_OPTS = Object.freeze({ staleTime: Infinity, gcTime: Infinity });
 
+export const PING_OPTS = CONNECTIONS_OPTS;
+
 /** Таймаут запроса по имени хендлера (createQueryKit.timeoutOf); нет в списке — умолчание транспорта. */
 export const timeoutOf = (name) => TIMEOUTS.find(([key]) => REQ[key] === name)?.[1];
 
 export const keys = {
   connections: () => [REQ.connectionsList, {}],
+  ping: () => [REQ.ping, {}],
   issue: (connectionId, id) => [REQ.issuesGet, { connectionId, id }],
   /** События issue; eventId нет в маршруте → 'latest'. */
   event: (connectionId, id, eventId) => [REQ.issuesEvent, { connectionId, id, eventId: eventId || 'latest' }],

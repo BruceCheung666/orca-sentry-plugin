@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import { Outlet } from '../kit/panel/component.js';
+import { Component, Outlet } from '../kit/panel/component.js';
 import { createQueryKit } from '../kit/panel/query.js';
 import { createStore } from '../kit/panel/store.js';
 import { REQUESTS } from '../worker/protocol.mjs';
@@ -18,7 +18,6 @@ const { cardRefreshKeys, cardState, keys, listState, notifyState, timeoutOf } = 
 );
 const { connState, currentConn } = await import('../panel/core/conn.js');
 const { createRouter } = await import('../panel/core/router.js');
-const { state } = await import('../panel/core/state.js');
 const { Header } = await import('../panel/layouts/header.js');
 const { SidebarLayout } = await import('../panel/layouts/sidebar.js');
 const { TabLayout } = await import('../panel/layouts/tab.js');
@@ -26,7 +25,16 @@ const { router: tabRouter } = await import('../panel/core/router.js');
 const { IssueCard, viewIssue } = await import('../panel/views/issue.js');
 const { IssueList } = await import('../panel/views/issues.js');
 const { ConnectionsScreen } = await import('../panel/views/connections.js');
+const { Notice } = await import('../panel/views/notice.js');
 const { h } = await import('../panel/core/dom.js');
+
+// Экран-пустышка: описание { Cls, props }, как отдают вьюхи.
+class Probe extends Component {
+  render() {
+    return h('div', { class: `view ${this.props.cls ?? ''}` }, this.props.text);
+  }
+}
+const probe = (text, cls) => ({ Cls: Probe, props: { text, cls } });
 
 globalThis.window = { innerWidth: 1200 };
 
@@ -134,7 +142,6 @@ const props = (over = {}) => ({ connectionId: 'c1', issueId: '1', eventId: 'late
 const reset = () => {
   slots.main.replaceChildren();
   slots.header.replaceChildren();
-  state.version = null;
 };
 const callsOf = (calls, name) => calls.filter((c) => c[0] === name);
 
@@ -375,9 +382,10 @@ test('viewIssue: ошибка connections.list — экран с «Назад» 
   reset();
   const { ctx } = setup(standard({ [REQ.connectionsList]: () => Promise.reject(fail('network_error', 'нет связи')) }));
   ctx.router.go('issue/1');
-  const node = await viewIssue(ctx);
-  assert.ok(node.querySelector('.btn'), 'кнопка «Назад»');
-  assert.ok(node.text.includes('нет связи'));
+  const failed = await viewIssue(ctx);
+  assert.equal(failed.Cls, Notice);
+  assert.equal(typeof failed.props.bar, 'function', 'панель с кнопкой «Назад»');
+  assert.ok(failed.props.text.includes('нет связи'));
 });
 
 test('SidebarLayout: карточка — пока подключение проверяется, в main прежний экран; затем IssueCard, шапка с кнопкой обновления', async () => {
@@ -386,7 +394,7 @@ test('SidebarLayout: карточка — пока подключение про
   const { ctx, ui } = setup(standard({ [REQ.connectionsList]: () => gate.promise }));
   const layout = new SidebarLayout(ctx, {
     doc,
-    screens: { issues: async () => h('div', { class: 'view' }, 'list'), issue: viewIssue },
+    screens: { issues: async () => probe('list'), issue: viewIssue },
   });
   ctx.router.go('issues');
   await layout.show(ctx.router.current);
@@ -411,7 +419,7 @@ test('SidebarLayout: быстрые переходы A (карточка) → B 
   const { ctx } = setup(standard({ [REQ.connectionsList]: () => gate.promise }));
   const layout = new SidebarLayout(ctx, {
     doc,
-    screens: { issues: async () => h('div', { class: 'view' }, 'list'), issue: viewIssue },
+    screens: { issues: async () => probe('list'), issue: viewIssue },
   });
   ctx.router.go('issue/1?event=latest');
   const first = layout.show(ctx.router.current);
@@ -419,12 +427,12 @@ test('SidebarLayout: быстрые переходы A (карточка) → B 
   await layout.show(ctx.router.current);
   gate.resolve({ connections: [CONN], activeId: 'c1' });
   await first;
-  assert.equal(layout.outlets.main.current.constructor.name, 'LegacyView');
+  assert.equal(layout.outlets.main.current.constructor.name, 'Probe');
   assert.equal(slots.main.querySelectorAll('.card-view').length, 0);
   assert.equal(slots.main.querySelector('.view').text, 'list');
 });
 
-test('SidebarLayout: уход с карточки — пока новый экран не ответил, в main её копия целиком (график, теги, кнопки), затем только новый', async () => {
+test('SidebarLayout: уход с карточки — пока новый экран не ответил, в main она же целиком и живая (график, теги, кнопки), затем только новый', async () => {
   reset();
   const gate = deferred();
   const { ctx } = setup(standard());
@@ -443,7 +451,8 @@ test('SidebarLayout: уход с карточки — пока новый экр
   assert.equal(shown.querySelector('.card-title').text, 'Title 1');
   assert.ok(shown.querySelector('.graph-slot').querySelector('.sec'), 'график не вынут');
   assert.ok(shown.querySelector('.card-actions'), 'кнопки действий не вынуты');
-  gate.resolve(h('div', { class: 'view conns' }, 'connections'));
+  assert.equal(layout.outlets.main.current.destroyed, false, 'карточка уничтожается при замене, не при запросе');
+  gate.resolve(probe('connections', 'conns'));
   await pending;
   assert.equal(slots.main.querySelector('.card-view'), null);
   assert.equal(slots.main.querySelector('.conns').text, 'connections');
@@ -486,7 +495,6 @@ test('TabLayout: карточка — mainView отдаёт описание, sh
   const data = { connections: [CONN], activeId: 'c1' };
   const seen = [];
   const gate = deferred();
-  doc.querySelector = (sel) => (sel === '#main' ? slots.main : null);
   doc.body.classList.add('no-side');
   const layout = new TabLayout(tabCtx, {
     doc,
@@ -529,10 +537,10 @@ test('TabLayout: карточка — mainView отдаёт описание, sh
   await tick();
   const pending = layout.show(tabRouter.current);
   const kept = slots.main.querySelector('.card-view');
-  assert.ok(kept, 'до ответа нового экрана — копия корня карточки');
+  assert.ok(kept, 'до ответа нового экрана — прежняя карточка, живая');
   assert.equal(kept.querySelector('.card-title').text, 'Title 1');
   assert.ok(kept.querySelector('.card-actions'));
-  gate.resolve(h('div', { class: 'view conns' }, 'connections'));
+  gate.resolve(probe('connections', 'conns'));
   await pending;
   assert.equal(slots.main.querySelector('.card-view'), null);
   tabRouter.mount(() => {});
