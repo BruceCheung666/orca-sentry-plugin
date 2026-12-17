@@ -18,12 +18,15 @@ export const REQUESTS = Object.freeze({
   membersList: 'members.list',
   teamsList: 'teams.list',
   usersMe: 'users.me',
+  tabOpen: 'tab.open',
 });
 
 // События воркер → панель (panels.post). Build их не инлайнит — панель держит имена у подписки.
 export const EVENTS = Object.freeze({
   connectionsChanged: 'connections.changed',
   issuesChanged: 'issues.changed',
+  // tab.open → открытому табу: показать { workspaceId, connectionId, issueId } (маркер мог не измениться — ADR 0012).
+  tabShow: 'tab.show',
 });
 
 // Стабильные коды ошибок воркера (SentryError.errorCode): панель переводит их как `error.<code>` (ADR 0007).
@@ -45,4 +48,8 @@ export const ERROR_CODES = Object.freeze([
   'answer_too_large',
   'answer_expired',
   'invalid_params',
+  'workspace_not_found',
+  'workspace_remote',
+  'tab_open_failed',
+  'marker_not_file',
 ]);

@@ -294,7 +294,9 @@ export function createNotifier(orca, connections, options = {}) {
         : fn,
     );
 
-  return { start, stop, check, seen, seenOnList, setLocale: setPanelLocale, updateStatus, state: last };
+  // text — переводчик на языке панели для других команд воркера (результат openTab, ORC-6).
+  const text = { t: (key, params) => tr().t(key, params), errorText };
+  return { start, stop, check, seen, seenOnList, setLocale: setPanelLocale, updateStatus, state: last, text };
 }
 
 /** Регистрирует notify.check / notify.locale и команду checkNow; возвращает notifier (start/stop — в main.mjs). */

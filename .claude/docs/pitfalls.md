@@ -86,6 +86,17 @@ Git Control v0.17.1; docs.sentry.io). Новый камень — отдельн
   (ADR 0007).
 - `shell.openExternal` — только по клику/нажатию в фрейме, desktop; для чужого
   хоста Orca спросит пользователя (`opened: false` при отказе).
+- (2026-12-17, ORC-6) У воркспейсов Orca (git worktree) `.git` — **файл** `gitdir: …/.git/worktrees/<name>`: exclude
+  лежит в общем каталоге (`gitdir` → `commondir` → `info/exclude`), а не в `<root>/.git/info/`. Удаление файла не
+  закрывает открытый таб, после `dev reload` таб восстанавливается из файла. Cmd/Ctrl-`keydown` во фрейме таба Orca
+  пересылает хосту (`editor.keydown`) без `preventDefault`. `workspaceId` из `readContext` (воркер и фрейм) и id из
+  `workspace.list` — одного вида `identity:wt2:local:<uuid>` (ADR 0012).
+- (2026-12-17, ORC-6) Smoke таба: `dev request . tab.open` резолвит workspace по **текущему фокусу Orca** — перед
+  **каждым** вызовом `orca worktree activate --worktree path:<свой>` и сверка `orca worktree show --worktree active`,
+  а не один раз перед серией (фокус переключают владелец и другие агенты — маркер уйдёт в чужой workspace). Когда
+  dev-папка плагина = workspace, запись маркера вызывает dev reload и фрейм таба перемонтируется, а `shot --editor`
+  монтирует новый фрейм на каждый снимок — живое событие (`tab.show`) так не проверить; живой таб виден в
+  `shot --window`.
 - Иконки панелей/status bar — фиксированный enum (`bug`, `bell`, `layers`…) или
   инлайн SVG-path (`engines.orca >= 1.4.274`).
 

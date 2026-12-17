@@ -2,7 +2,7 @@ import { t } from '../i18n.js';
 import { $, append, clear, h, icon } from '../core/dom.js';
 import { absTime, fmtCount, relTime, sparkline } from '../core/format.js';
 import { toast } from '../core/overlays.js';
-import { iss, notif, resetIssues, state } from '../core/state.js';
+import { iss, notif, pickConn, resetIssues, state } from '../core/state.js';
 import { REQ, request } from '../core/transport.js';
 import { errCode, errText } from '../core/errors.js';
 import { openInSentry } from '../core/external.js';
@@ -418,7 +418,7 @@ export async function viewIssues() {
       ),
     );
   }
-  const conn = data.connections.find((c) => c.id === data.activeId);
+  const conn = pickConn(data);
   if (!conn) {
     router.replace('connections');
     return viewConnections(data);

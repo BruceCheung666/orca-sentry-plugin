@@ -45,9 +45,11 @@ git config core.hooksPath .githooks  # один раз: хуки pre-commit (bio
 
 `orca-plugin.json` (манифест: panels, customEditors, commands, statusBarItems, settings,
 capabilities), `worker/` (`main.mjs` — активация; хендлеры по областям: `connections`,
-`issues`, `actions`, `notify`; Sentry API клиент), `panel/` (`index.html` сайдбар, `tab.html` таб,
-`style.css`, `i18n.js`, модули `core/*` и `views/*`, вход `app.js` — исходники, порядок склейки —
-`MODULES` в `tools/build.mjs`, [ADR 0011](.claude/docs/decisions/0011-panel-modules-router.md);
+`issues`, `actions`, `notify`, `workspace` (маркер таба); Sentry API клиент), `panel/` (`index.html` сайдбар,
+`tab.html` таб, `style.css`, `i18n.js`, модули `core/*`, `views/*` и `layouts/*` (раскладка таба), вход `app.js` —
+исходники, порядок склейки — `MODULES` в `tools/build.mjs`,
+[ADR 0011](.claude/docs/decisions/0011-panel-modules-router.md), таб —
+[ADR 0012](.claude/docs/decisions/0012-tab-marker-layout.md);
 `sidebar.html`, `tab-built.html` — сборка, не править руками),
 `tools/` (build, check-commit-msg, release), `tests/` (node:test), `assets/` (icon.png),
 `biome.jsonc` + `package.json` (только dev-скрипты и Biome), `.githooks/` (pre-commit, commit-msg),

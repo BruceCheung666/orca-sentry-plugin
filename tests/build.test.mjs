@@ -64,8 +64,8 @@ test('build: i18n.js и оба каталога переводов заинла�
 const panelDir = new URL('../panel/', import.meta.url);
 const listJs = (dir) => readdirSync(new URL(`${dir}/`, panelDir)).map((f) => `${dir}/${f}`);
 
-test('build: MODULES — все модули core/ и views/ плюс shell.js и app.js, без лишнего; вход последним', () => {
-  const onDisk = [...listJs('core'), ...listJs('views'), 'shell.js', 'app.js'].sort();
+test('build: MODULES — все модули core/, views/ и layouts/ плюс shell.js и app.js, без лишнего; вход последним', () => {
+  const onDisk = [...listJs('core'), ...listJs('views'), ...listJs('layouts'), 'shell.js', 'app.js'].sort();
   assert.deepEqual([...MODULES].sort(), onDisk, 'новый модуль — строка в MODULES (tools/build.mjs)');
   assert.equal(MODULES.at(-1), 'app.js');
 });

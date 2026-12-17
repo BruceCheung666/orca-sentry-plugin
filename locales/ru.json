@@ -282,6 +282,13 @@
       "seen": "Отмечено просмотренной"
     }
   },
+  "tab": {
+    "open": "Открыть в табе",
+    "opened": "Таб Sentry открыт",
+    "pickIssue": "Выберите issue в списке",
+    "pickIssueHint": "Здесь появятся её стектрейс, теги и breadcrumbs.",
+    "toggleList": "Список issues"
+  },
   "error": {
     "connection_not_found": "Подключение не найдено — обновите список",
     "no_active_connection": "Нет активного подключения к Sentry",
@@ -299,6 +306,10 @@
     "bad_response": "Ответ не похож на Sentry API — проверьте URL",
     "answer_too_large": "Ответ слишком большой, чтобы его показать",
     "answer_expired": "Ответ больше недоступен — обновите",
-    "invalid_params": "Неверные параметры запроса"
+    "invalid_params": "Неверные параметры запроса",
+    "workspace_not_found": "Не найден workspace для таба — выберите workspace в Orca и повторите",
+    "workspace_remote": "Workspace на другом хосте — таб Sentry открывается только в workspace на этом компьютере",
+    "tab_open_failed": "Orca не смогла открыть таб Sentry — повторите",
+    "marker_not_file": "Sentry.sentry в корне workspace — ссылка или папка, а не файл. Удалите его и повторите"
   }
 }

@@ -6,9 +6,6 @@ export const REQ = /*@protocol*/ {}; /*@end*/
 
 export const hasOrca = typeof window !== 'undefined' && typeof window.orca !== 'undefined';
 
-// Открыто полноэкранным табом (custom editor), а не панелью сайдбара; ветвления — с табом (ORC-6).
-const _IN_TAB = hasOrca && !!window.orca.document;
-
 export async function request(name, input, timeoutMs = 30000) {
   if (!hasOrca) {
     throw new Error(t('app.openInOrca'));

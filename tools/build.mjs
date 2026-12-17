@@ -37,11 +37,15 @@ export const MODULES = [
   'views/issue.js',
   'views/actions.js',
   'shell.js',
+  'layouts/tab.js',
   'app.js',
 ];
 
-// Исходник → результат; таб (tab.html → tab-built.html) добавится сюда же.
-export const PAGES = [['index.html', 'sidebar.html']];
+// Исходник → результат: сайдбар и полноэкранный таб (custom editor) — один код модулей, разная раскладка (ADR 0012).
+export const PAGES = [
+  ['index.html', 'sidebar.html'],
+  ['tab.html', 'tab-built.html'],
+];
 
 const LINK_TAG = /<link rel="stylesheet" href="style\.css"\s*\/?>/;
 const CATALOGS = /\/\*@catalogs\*\/[\s\S]*?\/\*@end\*\//;

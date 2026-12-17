@@ -6,6 +6,7 @@ import { registerConnections } from './connections.mjs';
 import { registerIssues } from './issues.mjs';
 import { createNotifier, registerNotify } from './notify.mjs';
 import { REQUESTS } from './protocol.mjs';
+import { registerTab } from './workspace.mjs';
 
 const VERSION = JSON.parse(readFileSync(new URL('../orca-plugin.json', import.meta.url), 'utf8')).version;
 
@@ -25,7 +26,7 @@ export default function activate(orca) {
   registerNotify(orca, handle, notifier);
   registerActions(orca, handle, connections);
 
-  orca.commands.register('openTab', async () => 'The tab will appear in a future version');
+  registerTab(orca, handle, notifier.text);
 
   notifier.start();
 }

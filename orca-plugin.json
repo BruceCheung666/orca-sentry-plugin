@@ -24,6 +24,14 @@
         "whenHidden": "keep"
       }
     ],
+    "customEditors": [
+      {
+        "id": "tab",
+        "title": "Sentry",
+        "extensions": [".sentry"],
+        "entry": "panel/tab-built.html"
+      }
+    ],
     "settings": [
       {
         "key": "notifyNewIssues",

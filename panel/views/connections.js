@@ -2,7 +2,7 @@ import { t } from '../i18n.js';
 import { h, icon } from '../core/dom.js';
 import { confirmBox, dialog, menu, toast } from '../core/overlays.js';
 import { scopeBadge, scopeHelp, warningLines, warningText } from '../core/scopes.js';
-import { state } from '../core/state.js';
+import { pickConn, state } from '../core/state.js';
 import { REQ, request } from '../core/transport.js';
 import { errText } from '../core/errors.js';
 import { router } from '../core/router.js';
@@ -120,6 +120,8 @@ async function deleteConnection(conn) {
 }
 
 async function setActiveConnection(conn) {
+  // Выбор пользователя: таб закрепляет это подключение (в сайдбаре pinnedId не читается).
+  state.pinnedId = conn.id;
   try {
     await request(REQ.connectionsSetActive, { id: conn.id });
   } catch (e) {
@@ -180,7 +182,7 @@ export async function viewConnections(prefetched) {
   let data = prefetched;
   try {
     data ??= await request(REQ.connectionsList);
-    state.conn = data.connections.find((c) => c.id === data.activeId) || null;
+    state.conn = pickConn(data);
   } catch (e) {
     return h(
       'div',
@@ -221,7 +223,7 @@ export async function viewConnections(prefetched) {
     h(
       'div',
       { class: 'conn-list' },
-      data.connections.map((c) => connectionRow(c, c.id === data.activeId)),
+      data.connections.map((c) => connectionRow(c, c.id === state.conn?.id)),
     ),
   );
 }

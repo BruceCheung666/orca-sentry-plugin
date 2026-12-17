@@ -1,7 +1,7 @@
 import { t } from '../i18n.js';
 import { $, clear, h, icon } from '../core/dom.js';
 import { absTime, fmtCount } from '../core/format.js';
-import { card, iss, state } from '../core/state.js';
+import { card, iss, pickConn, state } from '../core/state.js';
 import { REQ, request } from '../core/transport.js';
 import { errText } from '../core/errors.js';
 import { openInSentry } from '../core/external.js';
@@ -271,7 +271,7 @@ export async function viewIssue() {
   } catch (e) {
     return h('div', { class: 'view' }, cardBar(), issuesMessage('alert', t('connections.loadFailed'), errText(e)));
   }
-  const conn = data.connections.find((c) => c.id === data.activeId);
+  const conn = pickConn(data);
   // Подключение сменили или удалили, пока открыта карточка, — её issue из другой org: назад к списку.
   if (!conn || conn.id !== card.connId || !router.current.params.id) {
     router.replace('issues');

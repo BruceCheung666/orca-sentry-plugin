@@ -40,7 +40,8 @@ test('worker: activate регистрирует хендлеры, команду
     assert.deepEqual(Object.keys(f.handlers).sort(), Object.values(REQUESTS).sort());
     assert.deepEqual(await f.handlers.ping(null), { ok: true, version: manifest.version });
 
-    assert.equal(await f.commands.openTab(), 'The tab will appear in a future version');
+    // Фейковый host не знает фокусного workspace — команда отвечает текстом ошибки, файл не пишет (ORC-6).
+    assert.match(await f.commands.openTab(), /workspace/i);
 
     const bar = f.calls.find((c) => c.method === 'statusBar.update');
     assert.ok(bar, 'statusBar.update при активации');

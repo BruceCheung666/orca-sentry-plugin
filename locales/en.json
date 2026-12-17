@@ -268,6 +268,13 @@
       "seen": "Marked as seen"
     }
   },
+  "tab": {
+    "open": "Open in tab",
+    "opened": "Sentry tab opened",
+    "pickIssue": "Select an issue in the list",
+    "pickIssueHint": "Its stack trace, tags and breadcrumbs will appear here.",
+    "toggleList": "Issue list"
+  },
   "error": {
     "connection_not_found": "Connection not found — refresh the list",
     "no_active_connection": "No active Sentry connection",
@@ -285,6 +292,10 @@
     "bad_response": "The response does not look like the Sentry API — check the URL",
     "answer_too_large": "The response is too large to show",
     "answer_expired": "The response is no longer available — refresh",
-    "invalid_params": "Invalid request parameters"
+    "invalid_params": "Invalid request parameters",
+    "workspace_not_found": "No workspace to open the tab in — select a workspace in Orca and try again",
+    "workspace_remote": "The workspace is on another host — the Sentry tab opens only in workspaces on this computer",
+    "tab_open_failed": "Orca could not open the Sentry tab — try again",
+    "marker_not_file": "Sentry.sentry in the workspace root is a link or a folder, not a file — remove it and try again"
   }
 }

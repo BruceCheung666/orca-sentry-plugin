@@ -1,6 +1,17 @@
 // Какой экран открыт — в router (core/router.js). backScroll: позиция списка при уходе в карточку; viewIssues
 // восстанавливает её один раз.
-export const state = { version: null, conn: null, selectedId: null, backScroll: null };
+// pinConn/pinnedId: таб (ORC-6) держит своё подключение — из маркера или выбранное в нём, сайдбар следует активному.
+export const state = { version: null, conn: null, selectedId: null, backScroll: null, pinConn: false, pinnedId: null };
+
+/** Подключение экрана из connections.list: закреплённое (таб), если оно ещё есть, иначе активное. */
+export function pickConn(data) {
+  const pinned = state.pinConn && data.connections.find((c) => c.id === state.pinnedId);
+  const conn = pinned || data.connections.find((c) => c.id === data.activeId) || null;
+  if (state.pinConn) {
+    state.pinnedId = conn?.id ?? null;
+  }
+  return conn;
+}
 
 const DEFAULT_FILTERS = Object.freeze({
   query: 'is:unresolved',
