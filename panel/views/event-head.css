@@ -1,0 +1,42 @@
+/* Шапка события карточки (views/event-head.js). */
+
+.event-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--t3);
+}
+.event-head-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  color: var(--t2);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--press);
+    color: var(--t1);
+  }
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  &.copy {
+    margin-left: -6px;
+  }
+}
+.event-head-full {
+  flex-basis: 100%;
+  color: var(--t1);
+  user-select: text;
+  overflow-wrap: anywhere;
+}

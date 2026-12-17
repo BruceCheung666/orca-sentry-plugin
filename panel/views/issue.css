@@ -122,11 +122,6 @@
     }
   }
 }
-.event-id {
-  display: flex;
-  gap: 8px;
-  margin-left: 6px;
-}
 .card-event {
   &.loading > :not(.event-nav) {
     opacity: 0.5;

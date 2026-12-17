@@ -7,6 +7,7 @@ import { errText } from '../core/errors.js';
 import { openInSentry } from '../core/external.js';
 import { route, router } from '../core/router.js';
 import { cardActions } from './actions.js';
+import { eventHead } from './event-head.js';
 import {
   cardErrText,
   contextSection,
@@ -184,12 +185,7 @@ function eventNav() {
     btn('prev', t('card.prev'), ev?.previousEventID),
     btn('chevron', t('card.next'), ev?.nextEventID),
     btn('last', t('card.latest'), ev && !ev.nextEventID ? null : 'latest'),
-    h(
-      'span',
-      { class: 'grow ellipsis event-id' },
-      ev && !card.eventError && h('span', { class: 'mono', title: ev.eventID }, (ev.eventID || '').slice(0, 8)),
-      ev?.dateCreated && !card.eventError && h('span', { title: when(ev.dateCreated, absTime) }, when(ev.dateCreated)),
-    ),
+    h('span', { class: 'grow' }),
     busy && h('span', { class: 'busy', role: 'status', title: t('card.loadingEvent') }, icon('refresh', 13)),
   );
 }
@@ -215,6 +211,7 @@ function cardEvent() {
   } else {
     const ev = card.event;
     parts.push(
+      eventHead(),
       ev.truncated?.size && h('p', { class: 'hint trimmed' }, t('card.eventTrimmed')),
       ev.message && ev.message !== ev.title && h('pre', { class: 'event-message' }, ev.message),
       stackSection(ev),
@@ -232,6 +229,8 @@ export function renderCardHead() {
   if (el) {
     clear(el).append(cardHead());
     renderCardBar();
+    // Ссылки шапки события зависят от project.slug issue, а он может прийти позже события.
+    $('.event-head')?.replaceWith(eventHead());
   }
 }
 
