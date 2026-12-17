@@ -217,6 +217,15 @@ Git Control v0.17.1; docs.sentry.io). Новый камень — отдельн
   `GET …/issues/{id}/` (ADR 0010). `members/` отдаёт и приглашённых без аккаунта (`user: null`) — назначить их нельзя.
 - (2026-12-17, ORC-22) График issue — `GET organizations/{org}/events-stats/?query=issue.id:{id}&yAxis=count()&yAxis=count_unique(user)&statsPeriod=…&interval=…&project=-1&dataset=errors` (по исходникам Sentry 24.8): два `yAxis` → ответ `{ "count()": { data: [[сек, [{count}]]…] }, "count_unique(user)": {…} }` (при одном — `{ data }` без обёртки); пустая корзина — значение `[]`; неверный `interval` Sentry молча заменяет своим; без `partial=1` текущая незаполненная корзина отрезается (у свежей issue «нет событий» при живом итоге). Без `project` берутся только проекты пользователя, `-1` — все доступные. Уникальных пользователей по корзинам не сложить — итог за период даёт `GET …/events/?field=count()&field=count_unique(user)&per_page=1` (`data[0]`). `dataset=errors` только для `issueCategory: error` (и отсутствующей), для остальных — `issuePlatform`, иначе ряды пустые. `events-timeseries` — новый эндпоинт, на self-hosted 24.x его нет.
 
+## @tanstack/query-core (вендор панели, ADR 0014)
+
+- (2026-12-17, ORC-23; документация v5 через context7, на 5.108.8 подтвердить в ORC-25) Ванильный `QueryClient`
+  подписывается на `focusManager`/`onlineManager` только после `client.mount()`. `focusManager` по умолчанию слушает
+  **только `visibilitychange`** — при `whenHidden: keep` его может не быть; свой слушатель — `setEventListener`, где
+  колбэк без аргумента переоценивает фокус и будит наблюдателей, а `false` ставит повторы на паузу (blur фрейма в
+  Orca — не повод). `networkMode` по умолчанию `'online'` смотрит `navigator.onLine` фрейма — для запросов к воркеру
+  по IPC это ложный сигнал, нужен `'always'`. В Node `isServer === true`: `gcTime` по умолчанию `Infinity`.
+
 ## Процесс (локальные камни)
 
 - `node --test <dir>/` в Node 24 не работает — glob-паттерны файлов.
@@ -226,3 +235,6 @@ Git Control v0.17.1; docs.sentry.io). Новый камень — отдельн
   при сборке не виден (имя найдётся в соседнем модуле), а в ESM-исходнике — `ReferenceError`. Проверка:
   `bunx biome lint --only=correctness/noUndeclaredVariables --only=correctness/noUnusedImports panel`; тест
   «модули грузятся в Node» ловит обращение к `window`/`document` на верхнем уровне.
+- (2026-12-17, ORC-23) `biome.jsonc` включает `panel/**` целиком: вендор в `panel/vendor/` без исключения
+  `!panel/vendor/**` Biome переформатирует и отлинтует (дифф в чужом коде, падение гейта); `kit/` в `files.includes`
+  нет — добавить вместе с ним.
