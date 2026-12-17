@@ -52,7 +52,7 @@ capabilities), `worker/` (`main.mjs` — активация; хендлеры п
 [ADR 0011](.claude/docs/decisions/0011-panel-modules-router.md), таб —
 [ADR 0012](.claude/docs/decisions/0012-tab-marker-layout.md);
 `sidebar.html`, `tab-built.html` — сборка, не править руками),
-`tools/` (build, check-commit-msg, release), `tests/` (node:test), `assets/` (icon.png),
+`tools/` (build, check-commit-msg, release, css-nesting), `tests/` (node:test), `assets/` (icon.png),
 `biome.jsonc` + `package.json` (только dev-скрипты и Biome), `.githooks/` (pre-commit, commit-msg),
 `.changeset/` (описания изменений по тикетам — [ADR 0002](.claude/docs/decisions/0002-release-model.md);
 версию в манифесте тикеты не трогают), `CHANGELOG.md`, `.claude/` (правила агентов, хуки, доки).

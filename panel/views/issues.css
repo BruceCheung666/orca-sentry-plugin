@@ -22,19 +22,20 @@
   border-radius: var(--r-sm);
   background: var(--raised);
   color: var(--t3);
-}
-.search:focus-within {
-  box-shadow: var(--focus);
-}
-.search input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: none;
-  background: none;
-  color: var(--t1);
-  font-family: var(--mono);
-  font-size: 11.5px;
+
+  &:focus-within {
+    box-shadow: var(--focus);
+  }
+  & input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: none;
+    color: var(--t1);
+    font-family: var(--mono);
+    font-size: 11.5px;
+  }
 }
 .filters {
   display: grid;
@@ -50,9 +51,10 @@
   background: var(--raised);
   color: var(--t2);
   font-size: 12px;
-}
-.filter:hover {
-  border-color: var(--line-hi);
+
+  &:hover {
+    border-color: var(--line-hi);
+  }
 }
 
 /* строки issues: полоса слева — уровень */
@@ -70,38 +72,49 @@
   padding: 7px 6px 7px 12px;
   border-radius: var(--r-sm);
   cursor: pointer;
-}
-.issue::before {
-  content: '';
-  position: absolute;
-  left: 4px;
-  top: 9px;
-  bottom: 9px;
-  width: 3px;
-  border-radius: 2px;
-  background: var(--lvl);
-}
-.issue.lvl-fatal,
-.issue.lvl-error {
-  --lvl: var(--danger);
-}
-.issue.lvl-warning {
-  --lvl: var(--warn);
-}
-.issue.lvl-info {
-  --lvl: var(--accent);
-}
-.issue:hover {
-  background: var(--hover);
-}
-.issue.selected {
-  background: var(--card-hi);
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: 4px;
+    top: 9px;
+    bottom: 9px;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--lvl);
+  }
+  &.lvl-fatal,
+  &.lvl-error {
+    --lvl: var(--danger);
+  }
+  &.lvl-warning {
+    --lvl: var(--warn);
+  }
+  &.lvl-info {
+    --lvl: var(--accent);
+  }
+  &:hover {
+    background: var(--hover);
+  }
+  &.selected {
+    background: var(--card-hi);
+  }
+  &.unseen .issue-title {
+    font-weight: 650;
+  }
+  &:hover .issue-open,
+  &:hover .issue-more {
+    opacity: 1;
+  }
+  /* решённая/архивная строка — зачёркнута до рефреша списка (ORC-7) */
+  &.closed .issue-title,
+  &.closed .issue-culprit {
+    text-decoration: line-through;
+    color: var(--t3);
+  }
 }
 .issue-title {
   font-weight: 500;
-}
-.issue.unseen .issue-title {
-  font-weight: 650;
 }
 .issue-culprit {
   font-size: 11.5px;
@@ -116,6 +129,11 @@
   font-size: 11px;
   color: var(--t3);
   white-space: nowrap;
+
+  & .badge {
+    font-size: 10px;
+    padding: 0 5px;
+  }
 }
 .issue-short {
   flex: none;
@@ -126,10 +144,11 @@
   font-family: var(--mono);
   font-size: 11px;
   cursor: pointer;
-}
-.issue-short:hover {
-  color: var(--accent);
-  text-decoration: underline;
+
+  &:hover {
+    color: var(--accent);
+    text-decoration: underline;
+  }
 }
 .issue-assignee {
   display: inline-flex;
@@ -158,11 +177,12 @@
   font-size: 11px;
   color: var(--t2);
   font-variant-numeric: tabular-nums;
-}
-.issue-counts span {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
+
+  & span {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
 }
 .issue-open {
   position: absolute;
@@ -170,29 +190,22 @@
   right: 5px;
   opacity: 0;
   background: var(--card-hi);
+
+  &:focus-visible {
+    opacity: 1;
+  }
 }
-.issue:hover .issue-open,
-.issue-open:focus-visible,
-.issue:hover .issue-more,
-.issue-more:focus-visible {
-  opacity: 1;
-}
-/* действия (ORC-7): «⋯» рядом с «Открыть в Sentry»; решённая/архивная строка — зачёркнута до рефреша списка */
+/* действия (ORC-7): «⋯» рядом с «Открыть в Sentry» */
 .issue-more {
   position: absolute;
   top: 5px;
   right: 31px;
   opacity: 0;
   background: var(--card-hi);
-}
-.issue.closed .issue-title,
-.issue.closed .issue-culprit {
-  text-decoration: line-through;
-  color: var(--t3);
-}
-.issue-meta .badge {
-  font-size: 10px;
-  padding: 0 5px;
+
+  &:focus-visible {
+    opacity: 1;
+  }
 }
 .issue-flag {
   display: inline-flex;

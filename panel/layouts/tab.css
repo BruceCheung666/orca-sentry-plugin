@@ -13,39 +13,44 @@
   border-right: 1px solid var(--line);
   background: var(--bg);
 }
-body.no-side .wide-body {
-  grid-template-columns: minmax(0, 1fr);
-}
+/* Список селекторов не вкладываем: `&` в :is() взял бы наибольшую специфичность списка. */
 body.no-side #side,
 .drawer-backdrop,
 body:not(.compact) .drawer-toggle,
 body.no-side .drawer-toggle {
   display: none;
 }
-body.compact .wide-body {
-  grid-template-columns: minmax(0, 1fr);
-}
-body.compact #side {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 45;
-  width: min(380px, 88vw);
-  box-shadow: var(--shadow);
-  transform: translateX(-102%);
-  transition: transform 0.16s var(--ease);
-}
-body.compact.drawer-open #side {
-  transform: none;
-}
-body.resizing #side {
-  transition: none;
-}
-body.compact.drawer-open .drawer-backdrop {
-  display: block;
-  position: absolute;
-  inset: 0;
-  z-index: 44;
-  background: var(--scrim-drawer);
+body {
+  &.no-side .wide-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  &.compact {
+    & .wide-body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    & #side {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 45;
+      width: min(380px, 88vw);
+      box-shadow: var(--shadow);
+      transform: translateX(-102%);
+      transition: transform 0.16s var(--ease);
+    }
+    &.drawer-open #side {
+      transform: none;
+    }
+    &.drawer-open .drawer-backdrop {
+      display: block;
+      position: absolute;
+      inset: 0;
+      z-index: 44;
+      background: var(--scrim-drawer);
+    }
+  }
+  &.resizing #side {
+    transition: none;
+  }
 }

@@ -127,24 +127,24 @@ header {
   gap: 8px;
   padding: 10px 12px;
   border-bottom: 1px solid var(--line);
-}
-header .title {
-  font-weight: 600;
-  font-size: 13px;
-}
-header .version {
-  font-size: 11px;
-  color: var(--t3);
+
+  & .title {
+    font-weight: 600;
+    font-size: 13px;
+  }
+  & .version {
+    font-size: 11px;
+    color: var(--t3);
+  }
+  & .conn-label {
+    font-size: 12px;
+    color: var(--t3);
+  }
 }
 main {
   flex: 1;
   min-height: 0;
   overflow: auto;
-}
-
-header .conn-label {
-  font-size: 12px;
-  color: var(--t3);
 }
 
 @keyframes pulse {
@@ -207,15 +207,16 @@ header .conn-label {
   cursor: pointer;
   animation: pop 0.14s var(--ease);
   word-break: break-word;
-}
-.toast.ok svg {
-  color: var(--ok);
-}
-.toast.error svg {
-  color: var(--danger);
-}
-.toast.warn svg {
-  color: var(--warn);
+
+  &.ok svg {
+    color: var(--ok);
+  }
+  &.error svg {
+    color: var(--danger);
+  }
+  &.warn svg {
+    color: var(--warn);
+  }
 }
 .toast-act {
   border: 0;
@@ -237,9 +238,10 @@ header .conn-label {
   padding: 56px 16px;
   background: var(--scrim);
   animation: fade 0.14s ease-out;
-}
-.overlay.stacked {
-  z-index: var(--z-overlay-stacked);
+
+  &.stacked {
+    z-index: var(--z-overlay-stacked);
+  }
 }
 .dialog {
   width: 100%;
@@ -253,73 +255,77 @@ header .conn-label {
   border: 1px solid var(--line-hi);
   box-shadow: var(--shadow);
   animation: pop 0.18s var(--ease);
-}
-.dialog h3 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-}
-.dialog p {
-  margin: 0;
-  white-space: pre-line;
-  word-break: break-word;
-  color: var(--t2);
-  line-height: 1.55;
-}
-.dialog .buttons {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 4px;
+
+  & h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  & p {
+    margin: 0;
+    white-space: pre-line;
+    word-break: break-word;
+    color: var(--t2);
+    line-height: 1.55;
+  }
+  & .buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 4px;
+  }
 }
 .field {
   display: flex;
   flex-direction: column;
   gap: 4px;
+
+  & label {
+    color: var(--t2);
+  }
+  & .hint {
+    font-size: 11px;
+    color: var(--t3);
+  }
+  & input,
+  & select,
+  & textarea {
+    width: 100%;
+    padding: 6px 8px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--line-hi);
+    background: var(--raised);
+  }
+  & textarea {
+    min-height: 72px;
+    resize: vertical;
+  }
 }
-.field label {
-  color: var(--t2);
-}
-.field .hint {
-  font-size: 11px;
-  color: var(--t3);
-}
-.scope-help summary {
-  margin-top: 4px;
-  color: var(--t2);
-  cursor: pointer;
-}
-.scope-help table {
-  width: 100%;
-  margin: 4px 0;
-  border-collapse: collapse;
-}
-.scope-help th,
-.scope-help td {
-  padding: 2px 4px;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-  vertical-align: top;
-}
-.scope-help th {
-  color: var(--t2);
-  font-weight: 600;
-}
-.scope-help td:nth-child(-n + 2) {
-  white-space: nowrap;
-}
-.field input,
-.field select,
-.field textarea {
-  width: 100%;
-  padding: 6px 8px;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--line-hi);
-  background: var(--raised);
-}
-.field textarea {
-  min-height: 72px;
-  resize: vertical;
+.scope-help {
+  & summary {
+    margin-top: 4px;
+    color: var(--t2);
+    cursor: pointer;
+  }
+  & table {
+    width: 100%;
+    margin: 4px 0;
+    border-collapse: collapse;
+  }
+  & th,
+  & td {
+    padding: 2px 4px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+  & th {
+    color: var(--t2);
+    font-weight: 600;
+  }
+  & td:nth-child(-n + 2) {
+    white-space: nowrap;
+  }
 }
 label.check {
   display: flex;
@@ -336,37 +342,40 @@ label.check {
   border: 1px solid var(--line-hi);
   background: var(--raised);
   word-break: break-word;
-}
-.dialog-status[hidden] {
-  display: none;
-}
-.dialog-status svg {
-  margin-top: 2px;
-}
-.dialog-status .status-line {
-  font-size: 11.5px;
-  color: var(--t2);
-}
-.dialog-status.ok svg {
-  color: var(--ok);
-}
-.dialog-status.warn {
-  background: color-mix(in srgb, var(--warn) 14%, var(--bg));
-  border-color: color-mix(in srgb, var(--warn) 40%, var(--bg));
-}
-.dialog-status.warn svg {
-  color: var(--warn);
-}
-.dialog-status.error {
-  background: color-mix(in srgb, var(--danger) 12%, var(--bg));
-  border-color: color-mix(in srgb, var(--danger) 40%, var(--bg));
-}
-.dialog-status.error svg {
-  color: var(--danger);
-}
-.dialog-status.busy svg {
-  color: var(--t3);
-  animation: spin 1s linear infinite;
+
+  &[hidden] {
+    display: none;
+  }
+  & svg {
+    margin-top: 2px;
+  }
+  & .status-line {
+    font-size: 11.5px;
+    color: var(--t2);
+  }
+  &.ok svg {
+    color: var(--ok);
+  }
+  &.warn {
+    background: color-mix(in srgb, var(--warn) 14%, var(--bg));
+    border-color: color-mix(in srgb, var(--warn) 40%, var(--bg));
+
+    & svg {
+      color: var(--warn);
+    }
+  }
+  &.error {
+    background: color-mix(in srgb, var(--danger) 12%, var(--bg));
+    border-color: color-mix(in srgb, var(--danger) 40%, var(--bg));
+
+    & svg {
+      color: var(--danger);
+    }
+  }
+  &.busy svg {
+    color: var(--t3);
+    animation: spin 1s linear infinite;
+  }
 }
 
 /* меню */
@@ -383,51 +392,56 @@ label.check {
   border: 1px solid var(--line-hi);
   box-shadow: var(--shadow);
   animation: pop 0.12s var(--ease);
-}
-.menu button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 7px 8px;
-  border: 0;
-  border-radius: var(--r-xs);
-  background: none;
-  color: var(--t1);
-  cursor: pointer;
-  text-align: left;
-  white-space: nowrap;
-}
-.menu button svg {
-  color: var(--t2);
-}
-.menu button:hover,
-.menu button:focus-visible {
-  background: var(--hover);
-  box-shadow: none;
-}
-.menu button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.menu button.danger,
-.menu button.danger svg {
-  color: var(--danger);
-}
-.menu hr {
-  margin: 4px 3px;
-  border: 0;
-  border-top: 1px solid var(--line);
-}
-.menu .label {
-  padding: 8px 8px 3px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--t3);
-}
-.menu.searchable {
-  width: 260px;
-  padding-top: 0;
+
+  & button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 8px;
+    border: 0;
+    border-radius: var(--r-xs);
+    background: none;
+    color: var(--t1);
+    cursor: pointer;
+    text-align: left;
+    white-space: nowrap;
+
+    & svg {
+      color: var(--t2);
+    }
+    &:hover,
+    &:focus-visible {
+      background: var(--hover);
+      box-shadow: none;
+    }
+    &:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    &.danger,
+    &.danger svg {
+      color: var(--danger);
+    }
+    &[hidden] {
+      display: none;
+    }
+  }
+  & hr {
+    margin: 4px 3px;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  & .label {
+    padding: 8px 8px 3px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--t3);
+  }
+  &.searchable {
+    width: 260px;
+    padding-top: 0;
+  }
 }
 .menu-search {
   position: sticky;
@@ -442,9 +456,6 @@ label.check {
   background: var(--card);
   color: var(--t1);
   outline: none;
-}
-.menu button[hidden] {
-  display: none;
 }
 .menu-badge {
   font-size: 11px;
@@ -475,38 +486,41 @@ label.check {
     background 0.12s,
     border-color 0.12s,
     transform 0.08s;
-}
-.btn:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.btn:hover:not(:disabled) {
-  background: var(--card-hi);
-}
-.btn:active:not(:disabled) {
-  transform: scale(0.97);
-}
-.btn.sm {
-  height: 26px;
-  padding: 0 8px;
-  font-size: 12px;
-}
-.btn.primary {
-  background: var(--accent);
-  color: var(--on-accent);
-  border-color: transparent;
-  font-weight: 500;
-}
-.btn.primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 86%, var(--on-accent));
-}
-.btn.danger {
-  color: var(--danger);
-}
-.btn.danger.solid {
-  background: var(--danger);
-  color: var(--on-accent);
-  border-color: transparent;
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  &:hover:not(:disabled) {
+    background: var(--card-hi);
+  }
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  &.sm {
+    height: 26px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  &.primary {
+    background: var(--accent);
+    color: var(--on-accent);
+    border-color: transparent;
+    font-weight: 500;
+
+    &:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--accent) 86%, var(--on-accent));
+    }
+  }
+  &.danger {
+    color: var(--danger);
+
+    &.solid {
+      background: var(--danger);
+      color: var(--on-accent);
+      border-color: transparent;
+    }
+  }
 }
 
 /* пустое состояние */
@@ -517,19 +531,20 @@ label.check {
   gap: 8px;
   padding: 48px 20px;
   text-align: center;
-}
-.empty > svg {
-  color: var(--t3);
-  margin-bottom: 4px;
-}
-.empty .empty-title {
-  font-size: 14px;
-  font-weight: 600;
-}
-.empty p {
-  margin: 0 0 8px;
-  max-width: 260px;
-  color: var(--t2);
+
+  & > svg {
+    color: var(--t3);
+    margin-bottom: 4px;
+  }
+  & .empty-title {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  & p {
+    margin: 0 0 8px;
+    max-width: 260px;
+    color: var(--t2);
+  }
 }
 
 /* баннер «плагин обновлён» */
@@ -549,10 +564,11 @@ label.check {
   font-size: 10.5px;
   background: var(--card-hi);
   color: var(--t2);
-}
-.badge.warn {
-  background: color-mix(in srgb, var(--warn) 18%, var(--bg));
-  color: var(--warn);
+
+  &.warn {
+    background: color-mix(in srgb, var(--warn) 18%, var(--bg));
+    color: var(--warn);
+  }
 }
 
 .icon-btn {
@@ -567,14 +583,14 @@ label.check {
   background: none;
   color: var(--t2);
   cursor: pointer;
-}
-.icon-btn:hover {
-  background: var(--press);
-  color: var(--t1);
-}
 
-.icon-btn.spin svg {
-  animation: spin 1s linear infinite;
+  &:hover {
+    background: var(--press);
+    color: var(--t1);
+  }
+  &.spin svg {
+    animation: spin 1s linear infinite;
+  }
 }
 }
 
@@ -604,13 +620,19 @@ label.check {
   padding: 7px 6px 7px 8px;
   border-radius: var(--r-sm);
   cursor: pointer;
-}
-.conn:hover {
-  background: var(--hover);
-}
-.conn.active {
-  background: var(--card);
-  cursor: default;
+
+  &:hover {
+    background: var(--hover);
+  }
+  &.active {
+    background: var(--card);
+    cursor: default;
+
+    & .conn-dot {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+  }
 }
 .conn-dot {
   flex: none;
@@ -618,10 +640,6 @@ label.check {
   height: 8px;
   border-radius: 50%;
   border: 1.5px solid var(--t3);
-}
-.conn.active .conn-dot {
-  background: var(--accent);
-  border-color: var(--accent);
 }
 .conn-name {
   font-weight: 500;
@@ -665,19 +683,20 @@ label.check {
   border-radius: var(--r-sm);
   background: var(--raised);
   color: var(--t3);
-}
-.search:focus-within {
-  box-shadow: var(--focus);
-}
-.search input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: none;
-  background: none;
-  color: var(--t1);
-  font-family: var(--mono);
-  font-size: 11.5px;
+
+  &:focus-within {
+    box-shadow: var(--focus);
+  }
+  & input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: none;
+    color: var(--t1);
+    font-family: var(--mono);
+    font-size: 11.5px;
+  }
 }
 .filters {
   display: grid;
@@ -693,9 +712,10 @@ label.check {
   background: var(--raised);
   color: var(--t2);
   font-size: 12px;
-}
-.filter:hover {
-  border-color: var(--line-hi);
+
+  &:hover {
+    border-color: var(--line-hi);
+  }
 }
 
 /* строки issues: полоса слева — уровень */
@@ -713,38 +733,49 @@ label.check {
   padding: 7px 6px 7px 12px;
   border-radius: var(--r-sm);
   cursor: pointer;
-}
-.issue::before {
-  content: '';
-  position: absolute;
-  left: 4px;
-  top: 9px;
-  bottom: 9px;
-  width: 3px;
-  border-radius: 2px;
-  background: var(--lvl);
-}
-.issue.lvl-fatal,
-.issue.lvl-error {
-  --lvl: var(--danger);
-}
-.issue.lvl-warning {
-  --lvl: var(--warn);
-}
-.issue.lvl-info {
-  --lvl: var(--accent);
-}
-.issue:hover {
-  background: var(--hover);
-}
-.issue.selected {
-  background: var(--card-hi);
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: 4px;
+    top: 9px;
+    bottom: 9px;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--lvl);
+  }
+  &.lvl-fatal,
+  &.lvl-error {
+    --lvl: var(--danger);
+  }
+  &.lvl-warning {
+    --lvl: var(--warn);
+  }
+  &.lvl-info {
+    --lvl: var(--accent);
+  }
+  &:hover {
+    background: var(--hover);
+  }
+  &.selected {
+    background: var(--card-hi);
+  }
+  &.unseen .issue-title {
+    font-weight: 650;
+  }
+  &:hover .issue-open,
+  &:hover .issue-more {
+    opacity: 1;
+  }
+  /* решённая/архивная строка — зачёркнута до рефреша списка (ORC-7) */
+  &.closed .issue-title,
+  &.closed .issue-culprit {
+    text-decoration: line-through;
+    color: var(--t3);
+  }
 }
 .issue-title {
   font-weight: 500;
-}
-.issue.unseen .issue-title {
-  font-weight: 650;
 }
 .issue-culprit {
   font-size: 11.5px;
@@ -759,6 +790,11 @@ label.check {
   font-size: 11px;
   color: var(--t3);
   white-space: nowrap;
+
+  & .badge {
+    font-size: 10px;
+    padding: 0 5px;
+  }
 }
 .issue-short {
   flex: none;
@@ -769,10 +805,11 @@ label.check {
   font-family: var(--mono);
   font-size: 11px;
   cursor: pointer;
-}
-.issue-short:hover {
-  color: var(--accent);
-  text-decoration: underline;
+
+  &:hover {
+    color: var(--accent);
+    text-decoration: underline;
+  }
 }
 .issue-assignee {
   display: inline-flex;
@@ -801,11 +838,12 @@ label.check {
   font-size: 11px;
   color: var(--t2);
   font-variant-numeric: tabular-nums;
-}
-.issue-counts span {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
+
+  & span {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
 }
 .issue-open {
   position: absolute;
@@ -813,29 +851,22 @@ label.check {
   right: 5px;
   opacity: 0;
   background: var(--card-hi);
+
+  &:focus-visible {
+    opacity: 1;
+  }
 }
-.issue:hover .issue-open,
-.issue-open:focus-visible,
-.issue:hover .issue-more,
-.issue-more:focus-visible {
-  opacity: 1;
-}
-/* действия (ORC-7): «⋯» рядом с «Открыть в Sentry»; решённая/архивная строка — зачёркнута до рефреша списка */
+/* действия (ORC-7): «⋯» рядом с «Открыть в Sentry» */
 .issue-more {
   position: absolute;
   top: 5px;
   right: 31px;
   opacity: 0;
   background: var(--card-hi);
-}
-.issue.closed .issue-title,
-.issue.closed .issue-culprit {
-  text-decoration: line-through;
-  color: var(--t3);
-}
-.issue-meta .badge {
-  font-size: 10px;
-  padding: 0 5px;
+
+  &:focus-visible {
+    opacity: 1;
+  }
 }
 .issue-flag {
   display: inline-flex;
@@ -878,9 +909,10 @@ label.check {
   cursor: pointer;
   background: color-mix(in srgb, var(--accent) 22%, var(--bg));
   color: var(--t1);
-}
-.badge.new:hover {
-  background: color-mix(in srgb, var(--accent) 34%, var(--bg));
+
+  &:hover {
+    background: color-mix(in srgb, var(--accent) 34%, var(--bg));
+  }
 }
 }
 
@@ -953,25 +985,26 @@ label.check {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
-}
-.card-stats > div {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 5px 7px;
-  border-radius: var(--r-sm);
-  background: var(--raised);
-}
-.card-stats b {
-  overflow: hidden;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.card-stats span {
-  font-size: 10.5px;
-  color: var(--t3);
+
+  & > div {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 5px 7px;
+    border-radius: var(--r-sm);
+    background: var(--raised);
+  }
+  & b {
+    overflow: hidden;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  & span {
+    font-size: 10.5px;
+    color: var(--t3);
+  }
 }
 
 .card-skel {
@@ -980,9 +1013,10 @@ label.check {
   border-radius: var(--r-sm);
   background: var(--raised);
   animation: pulse 1.1s ease-in-out infinite alternate;
-}
-.card-skel.tall {
-  height: 260px;
+
+  &.tall {
+    height: 260px;
+  }
 }
 .event-nav {
   display: flex;
@@ -992,36 +1026,40 @@ label.check {
   border-bottom: 1px solid var(--line);
   font-size: 11px;
   color: var(--t3);
-}
-.event-nav .icon-btn:disabled {
-  opacity: 0.35;
-  cursor: default;
-  background: none;
+
+  & .icon-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+    background: none;
+  }
+  & .busy {
+    display: inline-flex;
+    color: var(--t2);
+
+    & svg {
+      animation: spin 1s linear infinite;
+    }
+  }
 }
 .event-id {
   display: flex;
   gap: 8px;
   margin-left: 6px;
 }
-.event-nav .busy {
-  display: inline-flex;
-  color: var(--t2);
-}
-.event-nav .busy svg {
-  animation: spin 1s linear infinite;
-}
-.card-event.loading > :not(.event-nav) {
-  opacity: 0.5;
-  pointer-events: none;
-}
-.card-event .hint {
-  margin: 0 0 6px;
-  font-size: 11px;
-  color: var(--t3);
-}
-.card-event > .hint.trimmed {
-  margin: 8px 12px 0;
-  color: var(--warn);
+.card-event {
+  &.loading > :not(.event-nav) {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  & .hint {
+    margin: 0 0 6px;
+    font-size: 11px;
+    color: var(--t3);
+  }
+  & > .hint.trimmed {
+    margin: 8px 12px 0;
+    color: var(--warn);
+  }
 }
 .event-message {
   margin: 8px 12px 0;
@@ -1041,40 +1079,44 @@ label.check {
   border-collapse: collapse;
   font-size: 11.5px;
   table-layout: fixed;
-}
-.kv th {
-  width: 32%;
-  padding: 2px 8px 2px 0;
-  color: var(--t3);
-  font-weight: 400;
-  text-align: left;
-  vertical-align: top;
-  overflow-wrap: anywhere;
-}
-.kv td {
-  padding: 2px 0;
-  overflow-wrap: anywhere;
+
+  & th {
+    width: 32%;
+    padding: 2px 8px 2px 0;
+    color: var(--t3);
+    font-weight: 400;
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  & td {
+    padding: 2px 0;
+    overflow-wrap: anywhere;
+  }
 }
 
 .sec {
   border-bottom: 1px solid var(--line);
+
+  & > summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+    &:hover {
+      background: var(--hover);
+    }
+  }
 }
-.sec > summary {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
-  font-weight: 600;
-  cursor: pointer;
-  list-style: none;
-  user-select: none;
-}
-.sec > summary::-webkit-details-marker {
-  display: none;
-}
-.sec > summary:hover {
-  background: var(--hover);
-}
+/* Списки селекторов не вкладываем: `&` в :is() взял бы наибольшую специфичность списка. */
 .sec > summary svg,
 .frame-group svg {
   color: var(--t3);
@@ -1123,9 +1165,10 @@ label.check {
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
   overflow: hidden;
-}
-.frames > * + * {
-  border-top: 1px solid var(--line);
+
+  & > * + * {
+    border-top: 1px solid var(--line);
+  }
 }
 .frame-head {
   display: flex;
@@ -1137,21 +1180,24 @@ label.check {
   color: var(--t2);
   cursor: pointer;
   list-style: none;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
 }
-.frame-head::-webkit-details-marker {
-  display: none;
-}
-.frame.no-ctx .frame-head {
-  cursor: default;
-}
-.frame summary:hover {
-  background: var(--hover);
-}
-.frame.in-app .frame-head {
-  color: var(--t1);
-}
-.frame.in-app .frame-file {
-  font-weight: 600;
+.frame {
+  &.no-ctx .frame-head {
+    cursor: default;
+  }
+  & summary:hover {
+    background: var(--hover);
+  }
+  &.in-app .frame-head {
+    color: var(--t1);
+  }
+  &.in-app .frame-file {
+    font-weight: 600;
+  }
 }
 .frame-file {
   flex: 0 1 auto;
@@ -1165,18 +1211,19 @@ label.check {
   font: inherit;
   text-align: left;
   cursor: pointer;
-}
-.frame-open:hover {
-  color: var(--accent);
-  text-decoration: underline;
-}
-.frame-open:focus-visible {
-  outline: 1px solid var(--accent);
-  outline-offset: 1px;
-}
-.frame-open:disabled {
-  cursor: progress;
-  opacity: 0.6;
+
+  &:hover {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+  &:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: 1px;
+  }
+  &:disabled {
+    cursor: progress;
+    opacity: 0.6;
+  }
 }
 .frame-fn {
   flex: 0 1 auto;
@@ -1186,9 +1233,6 @@ label.check {
   flex: none;
   margin-left: auto;
   color: var(--t3);
-}
-.frame-group-list .frame {
-  background: var(--raised);
 }
 .frame-group {
   display: flex;
@@ -1202,15 +1246,20 @@ label.check {
   font-size: 11px;
   text-align: left;
   cursor: pointer;
-}
-.frame-group:hover {
-  color: var(--t1);
+
+  &:hover {
+    color: var(--t1);
+  }
 }
 .frame-group-list {
   border-top: 1px solid var(--line);
-}
-.frame-group-list > * + * {
-  border-top: 1px solid var(--line);
+
+  & .frame {
+    background: var(--raised);
+  }
+  & > * + * {
+    border-top: 1px solid var(--line);
+  }
 }
 .ctx {
   padding: 2px 0;
@@ -1223,22 +1272,23 @@ label.check {
   display: flex;
   min-width: max-content;
   color: var(--t2);
-}
-.ctx-line.hl {
-  background: color-mix(in srgb, var(--danger) 16%, transparent);
-  color: var(--t1);
-}
-.ctx-line .ln {
-  flex: none;
-  width: 4.5em;
-  padding-right: 10px;
-  text-align: right;
-  color: var(--t3);
-  user-select: none;
-}
-.ctx-line .code {
-  padding-right: 10px;
-  white-space: pre;
+
+  &.hl {
+    background: color-mix(in srgb, var(--danger) 16%, transparent);
+    color: var(--t1);
+  }
+  & .ln {
+    flex: none;
+    width: 4.5em;
+    padding-right: 10px;
+    text-align: right;
+    color: var(--t3);
+    user-select: none;
+  }
+  & .code {
+    padding-right: 10px;
+    white-space: pre;
+  }
 }
 
 .chip {
@@ -1292,13 +1342,20 @@ label.check {
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 11px;
+
+  & th {
+    padding: 2px 6px 4px 0;
+    font-weight: 400;
+    color: var(--t3);
+    text-align: left;
+  }
+  & td {
+    padding: 3px 6px 3px 0;
+    border-top: 1px solid var(--line);
+    vertical-align: top;
+  }
 }
-.crumbs th {
-  padding: 2px 6px 4px 0;
-  font-weight: 400;
-  color: var(--t3);
-  text-align: left;
-}
+/* Списки селекторов не вкладываем: `&` в :is() взял бы наибольшую специфичность списка. */
 .crumbs th:first-child,
 .c-time {
   width: 6.2em;
@@ -1307,11 +1364,6 @@ label.check {
 .c-cat {
   width: 26%;
 }
-.crumbs td {
-  padding: 3px 6px 3px 0;
-  border-top: 1px solid var(--line);
-  vertical-align: top;
-}
 .c-time {
   font-family: var(--mono);
   color: var(--t3);
@@ -1319,6 +1371,12 @@ label.check {
 }
 .c-msg {
   overflow-wrap: anywhere;
+
+  &.open .c-sum {
+    display: block;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+  }
 }
 .c-sum {
   display: -webkit-box;
@@ -1326,11 +1384,6 @@ label.check {
   -webkit-line-clamp: 3;
   line-clamp: 3;
   overflow: hidden;
-}
-.c-msg.open .c-sum {
-  display: block;
-  -webkit-line-clamp: unset;
-  line-clamp: unset;
 }
 .crumb-toggle {
   display: flex;
@@ -1343,18 +1396,19 @@ label.check {
   font-size: inherit;
   text-align: left;
   cursor: pointer;
-}
-.crumb-toggle svg {
-  margin-top: 2px;
-  color: var(--t3);
-  transition: transform 0.15s var(--ease);
-}
-.crumb-toggle[aria-expanded='true'] svg {
-  transform: rotate(90deg);
-}
-.crumb-toggle .c-sum {
-  flex: 1;
-  min-width: 0;
+
+  & svg {
+    margin-top: 2px;
+    color: var(--t3);
+    transition: transform 0.15s var(--ease);
+  }
+  &[aria-expanded='true'] svg {
+    transform: rotate(90deg);
+  }
+  & .c-sum {
+    flex: 1;
+    min-width: 0;
+  }
 }
 .crumb-cut {
   margin-left: 4px;
@@ -1374,12 +1428,14 @@ label.check {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.crumb.lvl-error .c-cat,
-.crumb.lvl-fatal .c-cat {
-  color: var(--danger);
-}
-.crumb.lvl-warning .c-cat {
-  color: var(--warn);
+.crumb {
+  &.lvl-error .c-cat,
+  &.lvl-fatal .c-cat {
+    color: var(--danger);
+  }
+  &.lvl-warning .c-cat {
+    color: var(--warn);
+  }
 }
 }
 
@@ -1399,41 +1455,46 @@ label.check {
   border-right: 1px solid var(--line);
   background: var(--bg);
 }
-body.no-side .wide-body {
-  grid-template-columns: minmax(0, 1fr);
-}
+/* Список селекторов не вкладываем: `&` в :is() взял бы наибольшую специфичность списка. */
 body.no-side #side,
 .drawer-backdrop,
 body:not(.compact) .drawer-toggle,
 body.no-side .drawer-toggle {
   display: none;
 }
-body.compact .wide-body {
-  grid-template-columns: minmax(0, 1fr);
-}
-body.compact #side {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 45;
-  width: min(380px, 88vw);
-  box-shadow: var(--shadow);
-  transform: translateX(-102%);
-  transition: transform 0.16s var(--ease);
-}
-body.compact.drawer-open #side {
-  transform: none;
-}
-body.resizing #side {
-  transition: none;
-}
-body.compact.drawer-open .drawer-backdrop {
-  display: block;
-  position: absolute;
-  inset: 0;
-  z-index: 44;
-  background: var(--scrim-drawer);
+body {
+  &.no-side .wide-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  &.compact {
+    & .wide-body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    & #side {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 45;
+      width: min(380px, 88vw);
+      box-shadow: var(--shadow);
+      transform: translateX(-102%);
+      transition: transform 0.16s var(--ease);
+    }
+    &.drawer-open #side {
+      transform: none;
+    }
+    &.drawer-open .drawer-backdrop {
+      display: block;
+      position: absolute;
+      inset: 0;
+      z-index: 44;
+      background: var(--scrim-drawer);
+    }
+  }
+  &.resizing #side {
+    transition: none;
+  }
 }
 }
 

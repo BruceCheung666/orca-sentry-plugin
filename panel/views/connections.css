@@ -23,13 +23,19 @@
   padding: 7px 6px 7px 8px;
   border-radius: var(--r-sm);
   cursor: pointer;
-}
-.conn:hover {
-  background: var(--hover);
-}
-.conn.active {
-  background: var(--card);
-  cursor: default;
+
+  &:hover {
+    background: var(--hover);
+  }
+  &.active {
+    background: var(--card);
+    cursor: default;
+
+    & .conn-dot {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+  }
 }
 .conn-dot {
   flex: none;
@@ -37,10 +43,6 @@
   height: 8px;
   border-radius: 50%;
   border: 1.5px solid var(--t3);
-}
-.conn.active .conn-dot {
-  background: var(--accent);
-  border-color: var(--accent);
 }
 .conn-name {
   font-weight: 500;

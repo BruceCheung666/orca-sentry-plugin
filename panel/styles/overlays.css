@@ -27,15 +27,16 @@
   cursor: pointer;
   animation: pop 0.14s var(--ease);
   word-break: break-word;
-}
-.toast.ok svg {
-  color: var(--ok);
-}
-.toast.error svg {
-  color: var(--danger);
-}
-.toast.warn svg {
-  color: var(--warn);
+
+  &.ok svg {
+    color: var(--ok);
+  }
+  &.error svg {
+    color: var(--danger);
+  }
+  &.warn svg {
+    color: var(--warn);
+  }
 }
 .toast-act {
   border: 0;
@@ -57,9 +58,10 @@
   padding: 56px 16px;
   background: var(--scrim);
   animation: fade 0.14s ease-out;
-}
-.overlay.stacked {
-  z-index: var(--z-overlay-stacked);
+
+  &.stacked {
+    z-index: var(--z-overlay-stacked);
+  }
 }
 .dialog {
   width: 100%;
@@ -73,73 +75,77 @@
   border: 1px solid var(--line-hi);
   box-shadow: var(--shadow);
   animation: pop 0.18s var(--ease);
-}
-.dialog h3 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-}
-.dialog p {
-  margin: 0;
-  white-space: pre-line;
-  word-break: break-word;
-  color: var(--t2);
-  line-height: 1.55;
-}
-.dialog .buttons {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 4px;
+
+  & h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  & p {
+    margin: 0;
+    white-space: pre-line;
+    word-break: break-word;
+    color: var(--t2);
+    line-height: 1.55;
+  }
+  & .buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 4px;
+  }
 }
 .field {
   display: flex;
   flex-direction: column;
   gap: 4px;
+
+  & label {
+    color: var(--t2);
+  }
+  & .hint {
+    font-size: 11px;
+    color: var(--t3);
+  }
+  & input,
+  & select,
+  & textarea {
+    width: 100%;
+    padding: 6px 8px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--line-hi);
+    background: var(--raised);
+  }
+  & textarea {
+    min-height: 72px;
+    resize: vertical;
+  }
 }
-.field label {
-  color: var(--t2);
-}
-.field .hint {
-  font-size: 11px;
-  color: var(--t3);
-}
-.scope-help summary {
-  margin-top: 4px;
-  color: var(--t2);
-  cursor: pointer;
-}
-.scope-help table {
-  width: 100%;
-  margin: 4px 0;
-  border-collapse: collapse;
-}
-.scope-help th,
-.scope-help td {
-  padding: 2px 4px;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-  vertical-align: top;
-}
-.scope-help th {
-  color: var(--t2);
-  font-weight: 600;
-}
-.scope-help td:nth-child(-n + 2) {
-  white-space: nowrap;
-}
-.field input,
-.field select,
-.field textarea {
-  width: 100%;
-  padding: 6px 8px;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--line-hi);
-  background: var(--raised);
-}
-.field textarea {
-  min-height: 72px;
-  resize: vertical;
+.scope-help {
+  & summary {
+    margin-top: 4px;
+    color: var(--t2);
+    cursor: pointer;
+  }
+  & table {
+    width: 100%;
+    margin: 4px 0;
+    border-collapse: collapse;
+  }
+  & th,
+  & td {
+    padding: 2px 4px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+  & th {
+    color: var(--t2);
+    font-weight: 600;
+  }
+  & td:nth-child(-n + 2) {
+    white-space: nowrap;
+  }
 }
 label.check {
   display: flex;
@@ -156,37 +162,40 @@ label.check {
   border: 1px solid var(--line-hi);
   background: var(--raised);
   word-break: break-word;
-}
-.dialog-status[hidden] {
-  display: none;
-}
-.dialog-status svg {
-  margin-top: 2px;
-}
-.dialog-status .status-line {
-  font-size: 11.5px;
-  color: var(--t2);
-}
-.dialog-status.ok svg {
-  color: var(--ok);
-}
-.dialog-status.warn {
-  background: color-mix(in srgb, var(--warn) 14%, var(--bg));
-  border-color: color-mix(in srgb, var(--warn) 40%, var(--bg));
-}
-.dialog-status.warn svg {
-  color: var(--warn);
-}
-.dialog-status.error {
-  background: color-mix(in srgb, var(--danger) 12%, var(--bg));
-  border-color: color-mix(in srgb, var(--danger) 40%, var(--bg));
-}
-.dialog-status.error svg {
-  color: var(--danger);
-}
-.dialog-status.busy svg {
-  color: var(--t3);
-  animation: spin 1s linear infinite;
+
+  &[hidden] {
+    display: none;
+  }
+  & svg {
+    margin-top: 2px;
+  }
+  & .status-line {
+    font-size: 11.5px;
+    color: var(--t2);
+  }
+  &.ok svg {
+    color: var(--ok);
+  }
+  &.warn {
+    background: color-mix(in srgb, var(--warn) 14%, var(--bg));
+    border-color: color-mix(in srgb, var(--warn) 40%, var(--bg));
+
+    & svg {
+      color: var(--warn);
+    }
+  }
+  &.error {
+    background: color-mix(in srgb, var(--danger) 12%, var(--bg));
+    border-color: color-mix(in srgb, var(--danger) 40%, var(--bg));
+
+    & svg {
+      color: var(--danger);
+    }
+  }
+  &.busy svg {
+    color: var(--t3);
+    animation: spin 1s linear infinite;
+  }
 }
 
 /* меню */
@@ -203,51 +212,56 @@ label.check {
   border: 1px solid var(--line-hi);
   box-shadow: var(--shadow);
   animation: pop 0.12s var(--ease);
-}
-.menu button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 7px 8px;
-  border: 0;
-  border-radius: var(--r-xs);
-  background: none;
-  color: var(--t1);
-  cursor: pointer;
-  text-align: left;
-  white-space: nowrap;
-}
-.menu button svg {
-  color: var(--t2);
-}
-.menu button:hover,
-.menu button:focus-visible {
-  background: var(--hover);
-  box-shadow: none;
-}
-.menu button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.menu button.danger,
-.menu button.danger svg {
-  color: var(--danger);
-}
-.menu hr {
-  margin: 4px 3px;
-  border: 0;
-  border-top: 1px solid var(--line);
-}
-.menu .label {
-  padding: 8px 8px 3px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--t3);
-}
-.menu.searchable {
-  width: 260px;
-  padding-top: 0;
+
+  & button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 8px;
+    border: 0;
+    border-radius: var(--r-xs);
+    background: none;
+    color: var(--t1);
+    cursor: pointer;
+    text-align: left;
+    white-space: nowrap;
+
+    & svg {
+      color: var(--t2);
+    }
+    &:hover,
+    &:focus-visible {
+      background: var(--hover);
+      box-shadow: none;
+    }
+    &:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    &.danger,
+    &.danger svg {
+      color: var(--danger);
+    }
+    &[hidden] {
+      display: none;
+    }
+  }
+  & hr {
+    margin: 4px 3px;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  & .label {
+    padding: 8px 8px 3px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--t3);
+  }
+  &.searchable {
+    width: 260px;
+    padding-top: 0;
+  }
 }
 .menu-search {
   position: sticky;
@@ -262,9 +276,6 @@ label.check {
   background: var(--card);
   color: var(--t1);
   outline: none;
-}
-.menu button[hidden] {
-  display: none;
 }
 .menu-badge {
   font-size: 11px;

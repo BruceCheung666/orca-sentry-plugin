@@ -16,7 +16,8 @@
   cursor: pointer;
   background: color-mix(in srgb, var(--accent) 22%, var(--bg));
   color: var(--t1);
-}
-.badge.new:hover {
-  background: color-mix(in srgb, var(--accent) 34%, var(--bg));
+
+  &:hover {
+    background: color-mix(in srgb, var(--accent) 34%, var(--bg));
+  }
 }

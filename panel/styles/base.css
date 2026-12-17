@@ -54,24 +54,24 @@ header {
   gap: 8px;
   padding: 10px 12px;
   border-bottom: 1px solid var(--line);
-}
-header .title {
-  font-weight: 600;
-  font-size: 13px;
-}
-header .version {
-  font-size: 11px;
-  color: var(--t3);
+
+  & .title {
+    font-weight: 600;
+    font-size: 13px;
+  }
+  & .version {
+    font-size: 11px;
+    color: var(--t3);
+  }
+  & .conn-label {
+    font-size: 12px;
+    color: var(--t3);
+  }
 }
 main {
   flex: 1;
   min-height: 0;
   overflow: auto;
-}
-
-header .conn-label {
-  font-size: 12px;
-  color: var(--t3);
 }
 
 @keyframes pulse {
