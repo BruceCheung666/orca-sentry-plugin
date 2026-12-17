@@ -1,11 +1,10 @@
-import { LOCALE, t, tExists, fmtDate, fmtNumber } from '../i18n.js';
+import { t, tExists, fmtNumber } from '../i18n.js';
 import { append, h, icon } from '../core/dom.js';
 import { relTime } from '../core/format.js';
+import { crumbRow } from './crumbs.js';
 import { card } from '../core/state.js';
 import { errCode, errText } from '../core/errors.js';
 import { frameFile } from './frame-open.js';
-
-const CRUMB_LEVELS = ['fatal', 'error', 'warning', 'info', 'debug'];
 
 // null-дату Intl отформатировал бы как 1970 год.
 export const when = (iso, fmt = relTime) => (iso ? fmt(iso) : '—');
@@ -186,38 +185,13 @@ export function tagsSection(ev) {
   );
 }
 
-const crumbTimeFormat = new Intl.DateTimeFormat(LOCALE, {
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hour12: false,
-});
-
-// timestamp — ISO-строка, у старых SDK — секунды числом.
-const crumbDate = (ts) => new Date(typeof ts === 'number' ? ts * 1000 : ts);
-
 export function crumbsSection(ev) {
   const list = ev.breadcrumbs ?? [];
   if (list.length === 0) {
     return null;
   }
   const cut = ev.truncated?.breadcrumbs;
-  const rows = list
-    .slice()
-    .reverse()
-    .map((b) => {
-      const d = crumbDate(b.timestamp);
-      const valid = !Number.isNaN(d.getTime());
-      const data = b.data ? JSON.stringify(b.data) : '';
-      const level = CRUMB_LEVELS.includes(b.level) ? b.level : 'other';
-      return h(
-        'tr',
-        { class: `crumb lvl-${level}` },
-        h('td', { class: 'c-time', title: valid ? fmtDate(d) : null }, valid ? crumbTimeFormat.format(d) : ''),
-        h('td', { class: 'c-cat ellipsis', title: b.category || b.type }, b.category || b.type || ''),
-        h('td', { class: 'c-msg', title: data || null }, b.message || data),
-      );
-    });
+  const rows = list.slice().reverse().map(crumbRow);
   return section(
     'crumbs',
     t('card.breadcrumbs'),

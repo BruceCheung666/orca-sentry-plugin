@@ -43,3 +43,46 @@ export function sparkline(stats, w = 56, ht = 18) {
   svg.append(title);
   return svg;
 }
+
+/** Строка после trim() начинается с `{`/`[` и проходит JSON.parse → значение, иначе null (скаляры не раскрываем). */
+export function parseJsonContainer(text) {
+  if (typeof text !== 'string') {
+    return null;
+  }
+  const s = text.trim();
+  if (s[0] !== '{' && s[0] !== '[') {
+    return null;
+  }
+  try {
+    const v = JSON.parse(s);
+    return v !== null && typeof v === 'object' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+// Sentry JS SDK пишет в message console-breadcrumb String(arg), сам объект — в data.arguments.
+const OBJECT_PLACEHOLDER = '[object Object]';
+
+/**
+ * Что показать в строке breadcrumb: summary — свёрнутый текст, messageJson — разобранный JSON из message,
+ * data — данные для блока «Данные», dataCut — воркер заменил data на { truncated: true }.
+ */
+export function crumbParts(b) {
+  const data = b?.data !== null && typeof b?.data === 'object' ? b.data : null;
+  const keys = data ? Object.keys(data) : [];
+  const dataCut = keys.length === 1 && data.truncated === true;
+  const dataVal = data && !dataCut && keys.length > 0 ? data : null;
+  const message = typeof b?.message === 'string' ? b.message : '';
+  const args = dataVal?.arguments;
+  let summary = message;
+  if (message === OBJECT_PLACEHOLDER && args !== undefined) {
+    summary = JSON.stringify(args);
+  } else if (!message && dataVal) {
+    summary = JSON.stringify(dataVal);
+  }
+  const parsed = parseJsonContainer(message);
+  // `{}`/`[]` раскрывать нечего — кнопка без пользы.
+  const messageJson = parsed !== null && Object.keys(parsed).length > 0 ? parsed : null;
+  return { summary, messageJson, data: dataVal, dataCut };
+}

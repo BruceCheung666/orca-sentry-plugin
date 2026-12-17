@@ -1,0 +1,72 @@
+import { LOCALE, t, fmtDate } from '../i18n.js';
+import { h, icon } from '../core/dom.js';
+import { crumbParts } from '../core/format.js';
+
+const CRUMB_LEVELS = ['fatal', 'error', 'warning', 'info', 'debug'];
+
+const crumbTimeFormat = new Intl.DateTimeFormat(LOCALE, {
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false,
+});
+
+// timestamp — ISO-строка, у старых SDK — секунды числом.
+const crumbDate = (ts) => new Date(typeof ts === 'number' ? ts * 1000 : ts);
+
+const pretty = (label, value) =>
+  h(
+    'div',
+    { class: 'crumb-block' },
+    label && h('div', { class: 'crumb-label' }, label),
+    h('pre', { class: 'crumb-json' }, JSON.stringify(value, null, 2)),
+  );
+
+// Раскрытие переключает одну строку (hidden у блока деталей), карточку не перерисовывает; детали строятся при первом клике.
+function crumbMessage(b) {
+  const p = crumbParts(b);
+  const summary = h('span', { class: 'c-sum' }, p.summary);
+  const cut = p.dataCut && h('span', { class: 'dim crumb-cut' }, t('card.crumbDataCut'));
+  if (p.messageJson === null && p.data === null) {
+    return h('td', { class: 'c-msg' }, summary, cut);
+  }
+  let details = null;
+  const toggle = h(
+    'button',
+    { class: 'crumb-toggle', type: 'button', 'aria-expanded': 'false', title: t('card.crumbExpand') },
+    icon('chevron', 12),
+    summary,
+  );
+  const td = h('td', { class: 'c-msg' }, toggle, cut);
+  toggle.addEventListener('click', () => {
+    const open = toggle.getAttribute('aria-expanded') !== 'true';
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.title = t(open ? 'card.crumbCollapse' : 'card.crumbExpand');
+    // JSON уже в pre — сырую строку в .c-sum не разворачиваем, чтобы он не дублировался.
+    td.classList.toggle('open', open && p.messageJson === null);
+    if (!details) {
+      details = h(
+        'div',
+        { class: 'crumb-details' },
+        p.messageJson !== null && pretty(null, p.messageJson),
+        p.data !== null && pretty(t('card.crumbData'), p.data),
+      );
+      td.append(details);
+    }
+    details.hidden = !open;
+  });
+  return td;
+}
+
+export function crumbRow(b) {
+  const d = crumbDate(b.timestamp);
+  const valid = !Number.isNaN(d.getTime());
+  const level = CRUMB_LEVELS.includes(b.level) ? b.level : 'other';
+  return h(
+    'tr',
+    { class: `crumb lvl-${level}` },
+    h('td', { class: 'c-time', title: valid ? fmtDate(d) : null }, valid ? crumbTimeFormat.format(d) : ''),
+    h('td', { class: 'c-cat ellipsis', title: b.category || b.type }, b.category || b.type || ''),
+    crumbMessage(b),
+  );
+}

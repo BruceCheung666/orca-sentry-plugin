@@ -86,7 +86,8 @@ export function issueFixture(n, overrides = {}) {
 /**
  * Событие issue как его отдаёт Sentry (research/sentry-api-mvp §4): entries, frames oldest-first, мусорные для
  * панели поля (_meta, packages, sdkUpdates, debugmeta, registers). Тяжесть — опциями: vars (байт на кадр),
- * crumbData (байт data на breadcrumb), line (длина строк контекста).
+ * crumbData (байт data на breadcrumb), richCrumbs (в конец — crumb с JSON в message и console-crumb
+ * `[object Object]` + data.arguments), line (длина строк контекста).
  */
 export function eventFixture({
   id = 'a1b2c3d4e5f60718293a4b5c6d7e8f90',
@@ -95,6 +96,7 @@ export function eventFixture({
   vars = 0,
   crumbs = 5,
   crumbData = 0,
+  richCrumbs = false,
   line = 40,
   threads = 0,
   requestData = 'a=1',
@@ -147,7 +149,28 @@ export function eventFixture({
           timestamp: new Date(Date.UTC(2026, 11, 17, 9, 0, i)).toISOString(),
           data: crumbData ? { blob: pad(crumbData, 'd') } : { i },
           event_id: null,
-        })),
+        })).concat(
+          richCrumbs
+            ? [
+                {
+                  type: 'default',
+                  category: 'API ERROR',
+                  level: 'error',
+                  message: JSON.stringify({ code: 3621, detail: 'quota exceeded', retry: [1, 2, 3] }),
+                  timestamp: new Date(Date.UTC(2026, 11, 17, 9, 1, 0)).toISOString(),
+                  data: { url: '/api/x', status: 429 },
+                },
+                {
+                  type: 'default',
+                  category: 'console',
+                  level: 'log',
+                  message: '[object Object]',
+                  timestamp: new Date(Date.UTC(2026, 11, 17, 9, 1, 1)).toISOString(),
+                  data: { arguments: [{ user: 7, ok: true }], logger: 'console' },
+                },
+              ]
+            : [],
+        ),
       },
     },
     {

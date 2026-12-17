@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, afterEach, before, test } from 'node:test';
 import activate, { deactivate } from '../worker/main.mjs';
 import { REQUESTS } from '../worker/protocol.mjs';
+import { crumbParts } from '../panel/core/format.js';
 import { MAX_EVENT_BYTES } from '../worker/trim-event.mjs';
 import { eventFixture, issueFixture, startFakeSentry } from './helpers/fake-sentry.mjs';
 
@@ -9,6 +10,7 @@ const TOKEN = 'sntryu_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 const ISSUE = '/api/0/organizations/acme/issues/1001/';
 const EVENTS = `${ISSUE}events/`;
 const BIG_ID = 'c'.repeat(32);
+const RICH_ID = 'e'.repeat(32);
 
 let sentry;
 before(async () => {
@@ -28,6 +30,7 @@ before(async () => {
   sentry.route(`GET ${EVENTS}${BIG_ID}/`, () => ({
     body: eventFixture({ id: BIG_ID, frames: 300, vars: 4096, crumbs: 1000, crumbData: 1200, line: 200 }),
   }));
+  sentry.route(`GET ${EVENTS}${RICH_ID}/`, () => ({ body: eventFixture({ id: RICH_ID, richCrumbs: true }) }));
 });
 after(() => sentry.close());
 afterEach(() => deactivate());
@@ -155,4 +158,14 @@ test('issues.get/event: id и eventId валидируются до запрос
   );
   await assert.rejects(call(REQUESTS.issuesEvent, { connectionId: id, id: '1001', eventId: '../../x' }), /Invalid/);
   assert.equal(sentry.requests.length, before, 'в Sentry ничего не ушло');
+});
+
+test('issues.event: JSON в message и console-crumb с data.arguments доходят до панели и разбираются', async () => {
+  const { call, id } = await setup();
+  const ev = await call(REQUESTS.issuesEvent, { connectionId: id, id: '1001', eventId: RICH_ID });
+  const [apiErr, consoleCrumb] = ev.breadcrumbs.slice(-2).map(crumbParts);
+  assert.deepEqual(apiErr.messageJson, { code: 3621, detail: 'quota exceeded', retry: [1, 2, 3] });
+  assert.deepEqual(apiErr.data, { url: '/api/x', status: 429 });
+  assert.equal(consoleCrumb.summary, '[{"user":7,"ok":true}]');
+  assert.equal(consoleCrumb.messageJson, null);
 });
