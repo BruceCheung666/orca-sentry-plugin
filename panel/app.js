@@ -54,6 +54,10 @@ const ICONS = {
   edit: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
   plug: '<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/>',
+  external: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
 };
 function icon(name, size = 14) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -441,7 +445,8 @@ function syncTheme() {
 }
 
 /* ---------- состояние и вьюхи ---------- */
-const state = { view: 'connections', version: null };
+// view 'issues' без активного подключения сам переключается на 'connections'.
+const state = { view: 'issues', version: null, conn: null, selectedId: null };
 
 /* ---------- подключения ---------- */
 // Имя события воркера (worker/protocol.mjs EVENTS) — build инлайнит только REQUESTS.
@@ -522,6 +527,9 @@ async function editConnection(conn) {
   });
   if (saved) {
     toast(isNew ? 'Подключение добавлено' : 'Подключение сохранено');
+    if (isNew && saved.connections.length === 1) {
+      state.view = 'issues';
+    }
     render();
   }
 }
@@ -608,10 +616,11 @@ function connectionRow(conn, active) {
   );
 }
 
-async function viewConnections() {
-  let data;
+async function viewConnections(prefetched) {
+  let data = prefetched;
   try {
-    data = await request(REQ.connectionsList);
+    data ??= await request(REQ.connectionsList);
+    state.conn = data.connections.find((c) => c.id === data.activeId) || null;
   } catch (e) {
     return h(
       'div',
@@ -656,23 +665,551 @@ async function viewConnections() {
     ),
   );
 }
-const views = { connections: viewConnections };
+/* ---------- список issues ---------- */
+const PERIODS = [
+  ['1h', '1 час'],
+  ['24h', '24 часа'],
+  ['7d', '7 дней'],
+  ['14d', '14 дней'],
+  ['30d', '30 дней'],
+  ['90d', '90 дней'],
+];
+const SORTS = [
+  ['date', 'Последние'],
+  ['new', 'Новые'],
+  ['freq', 'Частые'],
+  ['user', 'По пользователям'],
+];
+const LEVELS = ['fatal', 'error', 'warning', 'info', 'debug'];
+const DEFAULT_FILTERS = Object.freeze({
+  query: 'is:unresolved',
+  project: '',
+  environment: '',
+  statsPeriod: '24h',
+  sort: 'date',
+});
+const SEARCH_DEBOUNCE_MS = 300;
+// focus приходит на каждый возврат в панель из другого окна — не дёргать Sentry чаще.
+const FOCUS_REFRESH_MS = 15000;
+const LIST_TIMEOUT_MS = 20000;
+const SVG_NS = 'http://www.w3.org/2000/svg';
 
-function renderHeader() {
-  clear($('#header')).append(
-    icon('bug', 16),
-    h('span', { class: 'title grow' }, 'Sentry'),
-    state.version && h('span', { class: 'version' }, `v${state.version}`),
+// gen растёт при каждой перезагрузке списка: «Ещё» от старого курсора не доклеивается к новому списку.
+const iss = {
+  connId: null,
+  filters: { ...DEFAULT_FILTERS },
+  items: [],
+  next: null,
+  loaded: false,
+  error: null,
+  loading: false,
+  loadingMore: false,
+  loadedAt: 0,
+  gen: 0,
+  lookups: { projects: [], environments: [] },
+};
+
+function resetIssues(connId) {
+  Object.assign(iss, {
+    connId,
+    filters: { ...DEFAULT_FILTERS },
+    items: [],
+    next: null,
+    loaded: false,
+    error: null,
+    loadingMore: false,
+    loadedAt: 0,
+    gen: iss.gen + 1,
+    lookups: { projects: [], environments: [] },
+  });
+  state.selectedId = null;
+}
+
+const listInput = (cursor) => ({
+  connectionId: iss.connId,
+  query: iss.filters.query,
+  project: iss.filters.project ? [iss.filters.project] : [],
+  environment: iss.filters.environment ? [iss.filters.environment] : [],
+  statsPeriod: iss.filters.statsPeriod,
+  sort: iss.filters.sort,
+  cursor,
+});
+
+async function loadIssues() {
+  const connId = iss.connId;
+  const key = JSON.stringify(iss.filters);
+  if (!connId) {
+    return;
+  }
+  // После await контекст мог смениться (подключение, фильтры) — тогда результат выбрасываем.
+  const stale = () => connId !== iss.connId || key !== JSON.stringify(iss.filters);
+  try {
+    const r = await request(REQ.issuesList, listInput(), LIST_TIMEOUT_MS);
+    if (stale()) {
+      return;
+    }
+    Object.assign(iss, { items: r.items, next: r.next, error: null });
+  } catch (e) {
+    if (stale()) {
+      return;
+    }
+    iss.error = e;
+  }
+  Object.assign(iss, { loaded: true, loadedAt: Date.now(), loadingMore: false, gen: iss.gen + 1 });
+  renderIssueList();
+}
+
+// Дедупликация: параллельный вызов не шлёт второй запрос, а ставит один отложенный повтор.
+let refreshing = null;
+let pendingRefresh = false;
+function refreshAll() {
+  if (refreshing) {
+    pendingRefresh = true;
+    return refreshing;
+  }
+  refreshing = (async () => {
+    setLoading(true);
+    try {
+      do {
+        pendingRefresh = false;
+        await loadIssues();
+      } while (pendingRefresh);
+    } finally {
+      refreshing = null;
+      setLoading(false);
+    }
+  })();
+  return refreshing;
+}
+function setLoading(on) {
+  iss.loading = on;
+  $('#refresh-btn')?.classList.toggle('spin', on);
+}
+
+async function loadMore() {
+  if (!iss.next || iss.loadingMore) {
+    return;
+  }
+  const { connId, gen } = iss;
+  iss.loadingMore = true;
+  renderIssueList();
+  try {
+    const r = await request(REQ.issuesList, listInput(iss.next.cursor), LIST_TIMEOUT_MS);
+    if (connId !== iss.connId || gen !== iss.gen) {
+      return;
+    }
+    const seen = new Set(iss.items.map((i) => i.id));
+    iss.items = iss.items.concat(r.items.filter((i) => !seen.has(i.id)));
+    iss.next = r.next;
+  } catch (e) {
+    if (connId === iss.connId && gen === iss.gen) {
+      toast(e?.message || String(e), 'error');
+    }
+  } finally {
+    if (connId === iss.connId && gen === iss.gen) {
+      iss.loadingMore = false;
+      renderIssueList();
+    }
+  }
+}
+
+async function loadLookups() {
+  const connId = iss.connId;
+  const [p, e] = await Promise.allSettled([
+    request(REQ.projectsList, { connectionId: connId }),
+    request(REQ.environmentsList, { connectionId: connId }),
+  ]);
+  if (connId !== iss.connId) {
+    return;
+  }
+  if (p.status === 'fulfilled' && Array.isArray(p.value)) {
+    iss.lookups.projects = p.value;
+  }
+  if (e.status === 'fulfilled' && Array.isArray(e.value)) {
+    iss.lookups.environments = e.value;
+  }
+  const failed = [p, e].find((r) => r.status === 'rejected');
+  fillSelect($('#f-project'), projectOptions(), failed?.reason);
+  fillSelect($('#f-environment'), environmentOptions(), failed?.reason);
+}
+
+// Выбранное значение, которого (ещё) нет в справочнике, остаётся опцией — фильтр не сбрасывается молча.
+const withCurrent = (opts, value) => (value && !opts.some(([v]) => v === value) ? [...opts, [value, value]] : opts);
+const projectOptions = () =>
+  withCurrent([['', 'Все проекты'], ...iss.lookups.projects.map((p) => [p.id, p.slug || p.name])], iss.filters.project);
+const environmentOptions = () =>
+  withCurrent(
+    [['', 'Все окружения'], ...iss.lookups.environments.map((e) => [e.name, e.name])],
+    iss.filters.environment,
+  );
+
+function fillSelect(el, options, error) {
+  if (!el) {
+    return;
+  }
+  const value = el.value;
+  clear(el).append(...options.map(([v, l]) => h('option', { value: v, selected: v === value }, l)));
+  el.title = error ? `Справочник не загружен: ${error?.message || error}` : el.getAttribute('aria-label');
+}
+
+/* ---------- форматирование ---------- */
+function relTime(iso) {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) {
+    return '';
+  }
+  const s = Math.max(0, (Date.now() - t) / 1000);
+  if (s < 60) {
+    return 'только что';
+  }
+  const [v, unit] =
+    s < 3600
+      ? [s / 60, 'мин']
+      : s < 86400
+        ? [s / 3600, 'ч']
+        : s < 30 * 86400
+          ? [s / 86400, 'д']
+          : s < 365 * 86400
+            ? [s / (30 * 86400), 'мес']
+            : [s / (365 * 86400), 'г'];
+  return `${Math.floor(v)} ${unit} назад`;
+}
+const absTime = (iso) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString();
+};
+function fmtCount(n) {
+  const v = Number(n) || 0;
+  if (v < 1000) {
+    return String(v);
+  }
+  const [d, suffix] = v < 1e6 ? [1e3, 'k'] : [1e6, 'M'];
+  return `${(v / d).toFixed(v / d < 10 ? 1 : 0).replace(/\.0$/, '')}${suffix}`;
+}
+
+/** Sparkline из stats [[ts, n]…]: SVG через createElementNS, в атрибуты попадают только числа. */
+function sparkline(stats, w = 56, ht = 18) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  for (const [k, v] of Object.entries({ width: w, height: ht, viewBox: `0 0 ${w} ${ht}`, class: 'spark' })) {
+    svg.setAttribute(k, v);
+  }
+  const values = (Array.isArray(stats) ? stats : []).map((p) => Math.max(0, Number(p?.[1]) || 0));
+  const base = document.createElementNS(SVG_NS, 'path');
+  base.setAttribute('class', 'spark-base');
+  base.setAttribute('d', `M0 ${ht - 0.5}H${w}`);
+  svg.append(base);
+  if (values.length > 0) {
+    const max = Math.max(1, ...values);
+    const bw = w / values.length;
+    let d = '';
+    values.forEach((v, i) => {
+      if (v > 0) {
+        const bh = Math.max(1.5, (v / max) * ht);
+        d += `M${(i * bw).toFixed(2)} ${ht}V${(ht - bh).toFixed(2)}h${Math.max(bw - 1, 0.8).toFixed(2)}V${ht}z`;
+      }
+    });
+    const bars = document.createElementNS(SVG_NS, 'path');
+    bars.setAttribute('d', d);
+    bars.setAttribute('fill', 'currentColor');
+    svg.append(bars);
+  }
+  const title = document.createElementNS(SVG_NS, 'title');
+  title.textContent = `${values.reduce((a, b) => a + b, 0)} событий за 24 ч`;
+  svg.append(title);
+  return svg;
+}
+
+async function openInSentry(url) {
+  // permalink приходит из Sentry — открываем только http(s).
+  if (!hasOrca || typeof url !== 'string' || !/^https?:\/\//i.test(url)) {
+    toast('Нет ссылки на issue', 'error');
+    return;
+  }
+  try {
+    const r = await window.orca.host.call('shell.openExternal', { url });
+    if (r?.opened === false) {
+      toast('Открытие отменено', 'warn');
+    }
+  } catch (e) {
+    toast(e?.message || String(e), 'error');
+  }
+}
+
+function selectIssue(id) {
+  state.selectedId = id;
+  for (const row of document.querySelectorAll('.issue')) {
+    row.classList.toggle('selected', row.dataset.id === id);
+  }
+}
+
+function issueRow(it) {
+  const level = LEVELS.includes(it.level) ? it.level : 'other';
+  const open = (e) => {
+    e.stopPropagation();
+    openInSentry(it.permalink);
+  };
+  const assignee = it.assignedTo?.name;
+  return h(
+    'div',
+    {
+      class: `issue lvl-${level}${it.id === state.selectedId ? ' selected' : ''}${it.hasSeen ? '' : ' unseen'}`,
+      role: 'button',
+      tabindex: '0',
+      'data-id': it.id,
+      onClick: () => selectIssue(it.id),
+      onKeydown: (e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+          e.preventDefault();
+          selectIssue(it.id);
+        }
+      },
+    },
+    h(
+      'div',
+      { class: 'issue-main grow' },
+      h('div', { class: 'issue-title ellipsis', title: it.title }, it.title || '(без заголовка)'),
+      it.culprit && h('div', { class: 'issue-culprit ellipsis', title: it.culprit }, it.culprit),
+      h(
+        'div',
+        { class: 'issue-meta' },
+        h('button', { class: 'issue-short', title: 'Открыть в Sentry', onClick: open }, it.shortId || it.id),
+        it.project.slug && h('span', { class: 'ellipsis' }, it.project.slug),
+        it.lastSeen && h('span', { title: `Последнее событие: ${absTime(it.lastSeen)}` }, relTime(it.lastSeen)),
+        assignee &&
+          h('span', { class: 'issue-assignee ellipsis', title: `Назначено: ${assignee}` }, icon('user', 11), assignee),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'issue-side' },
+      sparkline(it.stats),
+      h(
+        'div',
+        { class: 'issue-counts' },
+        h('span', { title: `Событий: ${it.count}` }, fmtCount(it.count)),
+        h('span', { title: `Пользователей: ${it.userCount}` }, icon('user', 11), fmtCount(it.userCount)),
+      ),
+    ),
+    h(
+      'button',
+      { class: 'icon-btn issue-open', title: 'Открыть в Sentry', 'aria-label': 'Открыть в Sentry', onClick: open },
+      icon('external', 13),
+    ),
   );
 }
 
-// Вьюхи станут async (запросы к воркеру): renderSeq не даёт устаревшему рендеру лечь поверх нового.
+function issuesMessage(iconName, title, text, ...extra) {
+  return h(
+    'div',
+    { class: 'empty' },
+    icon(iconName, 28),
+    h('div', { class: 'empty-title' }, title),
+    text && h('p', null, text),
+    extra,
+  );
+}
+
+function renderIssueList(el = $('.issue-list')) {
+  if (!el) {
+    return;
+  }
+  if (!iss.loaded) {
+    append(
+      clear(el),
+      Array.from({ length: 6 }, () => h('div', { class: 'issue-skel', 'aria-hidden': 'true' })),
+    );
+    return;
+  }
+  if (iss.error) {
+    const e = iss.error;
+    const denied = e?.status === 403 || /\(403\)/.test(e?.message || '');
+    clear(el).append(
+      issuesMessage(
+        'alert',
+        'Не удалось загрузить issues',
+        e?.message || String(e),
+        denied && h('p', { class: 'hint' }, 'Проверьте scopes токена: для списка issues нужен event:read.'),
+        h('button', { class: 'btn', onClick: () => refreshAll() }, icon('refresh'), 'Повторить'),
+      ),
+    );
+    return;
+  }
+  if (iss.items.length === 0) {
+    clear(el).append(issuesMessage('check', 'Issues не найдены', 'Измените запрос, фильтры или период.'));
+    return;
+  }
+  // append(), не Element.append: массив строк разворачивается, `null` вместо «Ещё» пропускается.
+  append(clear(el), [
+    iss.items.map(issueRow),
+    iss.next &&
+      h(
+        'div',
+        { class: 'more-row' },
+        h(
+          'button',
+          { class: 'btn sm', disabled: iss.loadingMore, onClick: () => loadMore() },
+          iss.loadingMore ? 'Загрузка…' : 'Ещё',
+        ),
+      ),
+  ]);
+}
+
+function issuesToolbar() {
+  const f = iss.filters;
+  const connId = iss.connId;
+  let timer;
+  const search = h('input', {
+    type: 'search',
+    value: f.query,
+    placeholder: 'is:unresolved level:error …',
+    spellcheck: 'false',
+    autocomplete: 'off',
+    'aria-label': 'Поиск issues',
+    title: 'Синтаксис поиска Sentry: is:unresolved, level:error, assigned:me, release:latest, свободный текст',
+  });
+  const apply = () => {
+    clearTimeout(timer);
+    const q = search.value.trim();
+    if (connId === iss.connId && q !== iss.filters.query) {
+      iss.filters.query = q;
+      refreshAll();
+    }
+  };
+  search.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(apply, SEARCH_DEBOUNCE_MS);
+  });
+  search.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      apply();
+    }
+  });
+  const select = (key, options, label) => {
+    const el = h(
+      'select',
+      {
+        id: `f-${key}`,
+        class: 'filter',
+        title: label,
+        'aria-label': label,
+        onChange: () => {
+          iss.filters[key] = el.value;
+          refreshAll();
+        },
+      },
+      options.map(([v, l]) => h('option', { value: v, selected: v === f[key] }, l)),
+    );
+    return el;
+  };
+  return h(
+    'div',
+    { class: 'toolbar' },
+    h('label', { class: 'search' }, icon('search', 13), search),
+    h(
+      'div',
+      { class: 'filters' },
+      select('project', projectOptions(), 'Проект'),
+      select('environment', environmentOptions(), 'Окружение'),
+      select('statsPeriod', PERIODS, 'Период'),
+      select('sort', SORTS, 'Сортировка'),
+    ),
+  );
+}
+
+async function viewIssues() {
+  let data;
+  try {
+    data = await request(REQ.connectionsList);
+  } catch (e) {
+    return h(
+      'div',
+      { class: 'view' },
+      issuesMessage(
+        'alert',
+        'Не удалось загрузить подключения',
+        e?.message || String(e),
+        h('button', { class: 'btn', onClick: () => render() }, icon('refresh'), 'Повторить'),
+      ),
+    );
+  }
+  const conn = data.connections.find((c) => c.id === data.activeId);
+  if (!conn) {
+    state.view = 'connections';
+    return viewConnections(data);
+  }
+  state.conn = conn;
+  if (iss.connId !== conn.id) {
+    resetIssues(conn.id);
+  }
+  const list = h('div', { class: 'issue-list' });
+  renderIssueList(list);
+  const node = h('div', { class: 'view issues-view' }, issuesToolbar(), list);
+  // Загрузка — после вставки в DOM: обновления списка и селектов ищут элементы в документе.
+  node.onMount = () => {
+    loadLookups();
+    refreshAll();
+  };
+  return node;
+}
+
+const views = { connections: viewConnections, issues: viewIssues };
+const go = (view) => {
+  state.view = view;
+  render();
+};
+
+function renderHeader() {
+  const onIssues = state.view === 'issues' && state.conn;
+  clear($('#header')).append(
+    icon('bug', 16),
+    h('span', { class: 'title' }, 'Sentry'),
+    state.conn
+      ? h('span', { class: 'conn-label grow ellipsis', title: state.conn.name }, state.conn.name)
+      : h('span', { class: 'grow' }),
+    state.version && h('span', { class: 'version' }, `v${state.version}`),
+    onIssues &&
+      h(
+        'button',
+        {
+          id: 'refresh-btn',
+          class: `icon-btn${iss.loading ? ' spin' : ''}`,
+          title: 'Обновить',
+          'aria-label': 'Обновить',
+          onClick: () => refreshAll(),
+        },
+        icon('refresh'),
+      ),
+    onIssues
+      ? h(
+          'button',
+          { class: 'icon-btn', title: 'Подключения', 'aria-label': 'Подключения', onClick: () => go('connections') },
+          icon('plug'),
+        )
+      : state.view === 'connections' &&
+          state.conn &&
+          h(
+            'button',
+            {
+              class: 'icon-btn',
+              title: 'К списку issues',
+              'aria-label': 'К списку issues',
+              onClick: () => go('issues'),
+            },
+            icon('list'),
+          ),
+  );
+}
+
+// Вьюхи async (запросы к воркеру): renderSeq не даёт устаревшему рендеру лечь поверх нового.
 let renderSeq = 0;
 async function render() {
   const seq = ++renderSeq;
   const node = await views[state.view]();
   if (seq === renderSeq) {
     clear($('#main')).append(node);
+    renderHeader();
+    node.onMount?.();
   }
 }
 
@@ -690,9 +1227,14 @@ if (hasOrca) {
 
 renderHeader();
 render();
+// При whenHidden: keep событий показа может не быть (pitfalls) — это страховка, основной рефреш по кнопке.
+const issuesShown = () => state.view === 'issues' && iss.loaded && !document.hidden;
+document.addEventListener('visibilitychange', () => issuesShown() && refreshAll());
+window.addEventListener('focus', () => issuesShown() && Date.now() - iss.loadedAt > FOCUS_REFRESH_MS && refreshAll());
 if (hasOrca) {
   // Подключения меняет и другая открытая панель (сайдбар ↔ таб) — воркер шлёт событие всем.
-  window.orca.plugin?.on?.(EV_CONNECTIONS_CHANGED, () => state.view === 'connections' && render());
+  // На списке смена активного сбрасывает фильтры (viewIssues → resetIssues) и перезагружает его.
+  window.orca.plugin?.on?.(EV_CONNECTIONS_CHANGED, () => render());
   request(REQ.ping)
     .then((r) => {
       state.version = r?.version || null;

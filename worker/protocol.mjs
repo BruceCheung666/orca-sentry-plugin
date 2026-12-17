@@ -7,6 +7,9 @@ export const REQUESTS = Object.freeze({
   connectionsDelete: 'connections.delete',
   connectionsSetActive: 'connections.setActive',
   connectionsTest: 'connections.test',
+  issuesList: 'issues.list',
+  projectsList: 'projects.list',
+  environmentsList: 'environments.list',
 });
 
 // События воркер → панель (panels.post). Build их не инлайнит — панель держит имена у подписки.

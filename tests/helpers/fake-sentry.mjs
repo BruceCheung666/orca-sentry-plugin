@@ -44,3 +44,41 @@ export async function startFakeSentry(routes = {}) {
       }),
   };
 }
+
+/** Элемент списка issues как его отдаёт Sentry (research/sentry-api-mvp §2): `count` строкой, лишние поля. */
+export function issueFixture(n, overrides = {}) {
+  const id = String(1000 + n);
+  return {
+    id,
+    shareId: null,
+    shortId: `ACME-${n}`,
+    title: `TypeError: boom ${n}`,
+    culprit: `app/module${n}.js in handler`,
+    permalink: `https://sentry.example/organizations/acme/issues/${id}/`,
+    logger: null,
+    level: 'error',
+    status: 'unresolved',
+    statusDetails: {},
+    substatus: 'ongoing',
+    isPublic: false,
+    platform: 'javascript',
+    priority: 'high',
+    project: { id: '7', name: 'Web', slug: 'web', platform: 'javascript' },
+    type: 'error',
+    metadata: { type: 'TypeError', value: `boom ${n}`, filename: 'app.js' },
+    numComments: 0,
+    assignedTo: { type: 'user', id: '42', name: 'Jane', email: 'jane@example.com' },
+    isBookmarked: false,
+    isSubscribed: true,
+    subscriptionDetails: null,
+    hasSeen: true,
+    annotations: [],
+    isUnhandled: true,
+    count: String(10 * n + 5),
+    userCount: n,
+    firstSeen: '2026-12-01T10:00:00Z',
+    lastSeen: '2026-12-17T09:00:00Z',
+    stats: { '24h': Array.from({ length: 24 }, (_, i) => [1_765_900_000 + i * 3600, i % 3]) },
+    ...overrides,
+  };
+}

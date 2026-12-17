@@ -104,6 +104,13 @@ Git Control v0.17.1; docs.sentry.io). Новый камень — отдельн
   папки>` — каждый новый воркспейс даёт новый fp при неизменных манифесте и доступе.
   Правки кода внутри той же папки нового одобрения не требуют; координатор перед
   одобрением сверяет список доступа в `orca plugin dev load <dir> --json` (без `--approve`).
+- (2026-12-17, ORC-4) Dev-загрузка из воркспейса работает на **том же storage/secrets ключа
+  `local.orca-sentry`**, что и плагин владельца: в `connections.list` видны его реальные подключения, а
+  `dev request … issues.list|projects.list` без `connectionId` идёт в его активный Sentry. В smoke передавать
+  `connectionId` явно; если для снимка меняли активное, вернуть прежний `activeId` до `connections.delete`.
+- (2026-12-17, ORC-4) `orca plugin shot` html-панели с `whenHidden: keep` снимает уже открытую страницу: повторный
+  `dev load` без правок её не перезагружает, `visibilitychange` при съёмке не приходит — рефреш для снимка
+  вызывать событием воркера (например, `connections.setActive` → `connections.changed`).
 - (2026-12-17) **`orca plugin install <папка>` / UI «Local folder» копирует и хэширует все файлы,
   кроме корневого `.git/`** — `node_modules/` входит, а симлинк `node_modules/.bin/biome` от
   `bun install` даёт «unsafe file path or symlink» (то же у `plugin inspect`). Ignore-механизма
