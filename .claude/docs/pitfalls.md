@@ -196,3 +196,7 @@ Git Control v0.17.1; docs.sentry.io). Новый камень — отдельн
 - `node --test <dir>/` в Node 24 не работает — glob-паттерны файлов.
 - Хук `guard-bash` матчит текст команды целиком: строка «git commit … Co-Authored-By»
   в `echo`/кавычках тоже блокируется.
+- (2026-12-17, ORC-13) Модули панели склеиваются в одну область видимости (ADR 0011): забытый `import` в исходнике
+  при сборке не виден (имя найдётся в соседнем модуле), а в ESM-исходнике — `ReferenceError`. Проверка:
+  `bunx biome lint --only=correctness/noUndeclaredVariables --only=correctness/noUnusedImports panel`; тест
+  «модули грузятся в Node» ловит обращение к `window`/`document` на верхнем уровне.

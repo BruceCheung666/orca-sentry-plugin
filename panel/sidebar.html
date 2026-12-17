@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <!-- Сгенерировано tools/build.mjs из index.html, style.css, i18n.js, locales/*.json и app.js. Не редактировать. -->
+    <!-- Сгенерировано tools/build.mjs из index.html, style.css, i18n.js, locales/*.json и модулей панели (MODULES). Не редактировать. -->
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Sentry</title>
@@ -1388,13 +1388,6 @@ function createI18n(locale, catalogs) {
 const LOCALE = pickLocale(globalThis.window?.orca?.locale);
 const { t, exists: tExists, fmtDate, fmtRelative, fmtNumber } = createI18n(LOCALE, I18N_CATALOGS);
 
-// Панель Orca Sentry: plain JS без зависимостей, общий для сайдбара и (позже) таба.
-// С воркером (worker/main.mjs) говорит через orca.plugin.request; имена хендлеров инлайнит build.
-
-// Подставляется tools/build.mjs из worker/protocol.mjs — не редактировать руками.
-const REQ = /*@protocol*/ {"ping":"ping","answerPart":"answer.part","connectionsList":"connections.list","connectionsSave":"connections.save","connectionsDelete":"connections.delete","connectionsSetActive":"connections.setActive","connectionsTest":"connections.test","issuesList":"issues.list","issuesGet":"issues.get","issuesEvent":"issues.event","projectsList":"projects.list","environmentsList":"environments.list","notifyCheck":"notify.check","notifyLocale":"notify.locale","issuesUpdate":"issues.update","membersList":"members.list","teamsList":"teams.list","usersMe":"users.me"} /*@end*/
-
-/* ---------- DOM-примитивы: текст только через text node (guardrail 5) ---------- */
 const $ = (sel, root = document) => root.querySelector(sel);
 
 function h(tag, props, ...children) {
@@ -1419,6 +1412,7 @@ function h(tag, props, ...children) {
   }
   return append(el, children);
 }
+
 function append(el, children) {
   for (const c of children.flat(Infinity)) {
     if (c == null || c === false) {
@@ -1428,6 +1422,7 @@ function append(el, children) {
   }
   return el;
 }
+
 const clear = (el) => {
   el.replaceChildren();
   return el;
@@ -1460,6 +1455,7 @@ const ICONS = {
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   close: '<path d="M18 6 6 18M6 6l12 12"/>',
 };
+
 function icon(name, size = 14) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   for (const [k, v] of Object.entries({
@@ -1479,49 +1475,13 @@ function icon(name, size = 14) {
   return s;
 }
 
-/* ---------- транспорт к воркеру ---------- */
-const hasOrca = typeof window.orca !== 'undefined';
-// Открыто полноэкранным табом (custom editor), а не панелью сайдбара; ветвления — с табом (ORC-6).
-const _IN_TAB = hasOrca && !!window.orca.document;
-
-async function request(name, input, timeoutMs = 30000) {
-  if (!hasOrca) {
-    throw new Error(t('app.openInOrca'));
-  }
-  input = JSON.parse(JSON.stringify(input ?? {})); // Orca отклоняет undefined во входе как invalid input
-  const send = async (name, input) => {
-    if (window.orca.plugin?.request) {
-      return await window.orca.plugin.request(name, input, { timeoutMs });
-    }
-    const r = await window.orca.host.call('plugin.request', { name, input, timeoutMs });
-    return r.output;
-  };
-  try {
-    const out = await send(name, input);
-    // Ответ больше лимита Orca (1 MiB) приходит частями — дочитать и склеить.
-    if (!out || typeof out !== 'object' || !out.__parts) {
-      return out;
-    }
-    const { id, count } = out.__parts;
-    let text = out.part;
-    for (let index = 1; index < count; index++) {
-      text += (await send(REQ.answerPart, { id, index })).part;
-    }
-    return JSON.parse(text);
-  } catch (e) {
-    if (/changed or is no longer approved/i.test(e?.message || '')) {
-      pluginUpdated();
-    }
-    throw e;
-  }
-}
-
 /**
  * Текст ошибки для пользователя. Воркер кладёт стабильный код префиксом message: `[sentry_forbidden] Access denied
  * (403): detail` (ADR 0007). Известный код → перевод, `detail` Sentry (после первого ': ') — как есть;
  * неизвестный или без кода — message целиком.
  */
 const ERROR_PREFIX = /^\[([a-z_]+)\] /;
+
 function errText(e) {
   const raw = e?.message || String(e);
   const m = ERROR_PREFIX.exec(raw);
@@ -1532,27 +1492,9 @@ function errText(e) {
   const i = rest.indexOf(': ');
   return i >= 0 ? `${t(`error.${m[1]}`)}: ${rest.slice(i + 2)}` : t(`error.${m[1]}`);
 }
+
 const errCode = (e) => ERROR_PREFIX.exec(e?.message || '')?.[1];
 
-/** Плагин обновлён (или ждёт повторного одобрения): эта страница — старая, предложить перезагрузку. */
-let updateShown = false;
-function pluginUpdated() {
-  if (updateShown) {
-    return;
-  }
-  updateShown = true;
-  $('#banner').append(
-    h(
-      'div',
-      { class: 'update-bar' },
-      icon('refresh', 13),
-      h('span', { class: 'grow' }, t('update.message')),
-      h('button', { class: 'btn sm primary', onClick: () => location.reload() }, t('common.reload')),
-    ),
-  );
-}
-
-/* ---------- обратная связь: тосты, диалоги, меню ---------- */
 function toast(msg, kind = 'ok', ms, action) {
   const el = h(
     'div',
@@ -1589,6 +1531,7 @@ function closeOverlays(sel = '.menu, .overlay') {
     e.remove();
   });
 }
+
 /** Клавиши обрабатывает только верхний оверлей и только если над ним нет меню. */
 const isTopOverlay = (o) => {
   if (document.querySelector('.menu')) {
@@ -1862,7 +1805,81 @@ function menu(anchor, items, opts = {}) {
   return el;
 }
 
-/* ---------- тема: Orca отдаёт цвета переменными --orca-*, светлую определяем по яркости фона ---------- */
+// Подставляется tools/build.mjs из worker/protocol.mjs — не редактировать руками.
+const REQ = /*@protocol*/ {"ping":"ping","answerPart":"answer.part","connectionsList":"connections.list","connectionsSave":"connections.save","connectionsDelete":"connections.delete","connectionsSetActive":"connections.setActive","connectionsTest":"connections.test","issuesList":"issues.list","issuesGet":"issues.get","issuesEvent":"issues.event","projectsList":"projects.list","environmentsList":"environments.list","notifyCheck":"notify.check","notifyLocale":"notify.locale","issuesUpdate":"issues.update","membersList":"members.list","teamsList":"teams.list","usersMe":"users.me"} /*@end*/
+
+const hasOrca = typeof window !== 'undefined' && typeof window.orca !== 'undefined';
+
+// Открыто полноэкранным табом (custom editor), а не панелью сайдбара; ветвления — с табом (ORC-6).
+const _IN_TAB = hasOrca && !!window.orca.document;
+
+async function request(name, input, timeoutMs = 30000) {
+  if (!hasOrca) {
+    throw new Error(t('app.openInOrca'));
+  }
+  input = JSON.parse(JSON.stringify(input ?? {})); // Orca отклоняет undefined во входе как invalid input
+  const send = async (name, input) => {
+    if (window.orca.plugin?.request) {
+      return await window.orca.plugin.request(name, input, { timeoutMs });
+    }
+    const r = await window.orca.host.call('plugin.request', { name, input, timeoutMs });
+    return r.output;
+  };
+  try {
+    const out = await send(name, input);
+    // Ответ больше лимита Orca (1 MiB) приходит частями — дочитать и склеить.
+    if (!out || typeof out !== 'object' || !out.__parts) {
+      return out;
+    }
+    const { id, count } = out.__parts;
+    let text = out.part;
+    for (let index = 1; index < count; index++) {
+      text += (await send(REQ.answerPart, { id, index })).part;
+    }
+    return JSON.parse(text);
+  } catch (e) {
+    if (/changed or is no longer approved/i.test(e?.message || '')) {
+      pluginUpdated();
+    }
+    throw e;
+  }
+}
+
+/** Плагин обновлён (или ждёт повторного одобрения): эта страница — старая, предложить перезагрузку. */
+let updateShown = false;
+
+function pluginUpdated() {
+  if (updateShown) {
+    return;
+  }
+  updateShown = true;
+  $('#banner').append(
+    h(
+      'div',
+      { class: 'update-bar' },
+      icon('refresh', 13),
+      h('span', { class: 'grow' }, t('update.message')),
+      h('button', { class: 'btn sm primary', onClick: () => location.reload() }, t('common.reload')),
+    ),
+  );
+}
+
+async function openInSentry(url) {
+  // permalink приходит из Sentry — открываем только http(s).
+  if (!hasOrca || typeof url !== 'string' || !/^https?:\/\//i.test(url)) {
+    toast(t('issues.noLink'), 'error');
+    return;
+  }
+  try {
+    const r = await window.orca.host.call('shell.openExternal', { url });
+    if (r?.opened === false) {
+      toast(t('issues.openCancelled'), 'warn');
+    }
+  } catch (e) {
+    toast(errText(e), 'error');
+  }
+}
+
 function syncTheme() {
   const probe = h('div', {
     style: { position: 'absolute', visibility: 'hidden', background: 'var(--orca-background, var(--bg))' },
@@ -1881,15 +1898,215 @@ function syncTheme() {
   document.documentElement.classList.toggle('light', lum > 0.4);
 }
 
-/* ---------- состояние и вьюхи ---------- */
-// view 'issues' без активного подключения сам переключается на 'connections'; 'issue' — карточка (issueId, eventId).
-const state = { view: 'issues', version: null, conn: null, selectedId: null, issueId: null, eventId: null };
+// Роутер экранов панели (ADR 0011): маршрут — { name, params }, текущий и стек «Назад» живут в самом роутере, а не в
+// location.hash/history — во фрейме Orca они не проверены. Модуль без DOM и импортов: тесты берут его как есть.
 
-/* ---------- подключения ---------- */
-// Имя события воркера (worker/protocol.mjs EVENTS) — build инлайнит только REQUESTS.
-const EV_CONNECTIONS_CHANGED = 'connections.changed';
-const EV_ISSUES_CHANGED = 'issues.changed';
-const TEST_TIMEOUT_MS = 40000; // два запроса к Sentry по 15 с
+// Известные экраны: params, идущие в путь (по порядку), и в query. Новый экран — строка здесь + вьюха в views/ + запись в shell.js.
+const ROUTES = {
+  issues: { path: [], query: [] },
+  issue: { path: ['id'], query: ['event'] },
+  connections: { path: [], query: [] },
+};
+const DEFAULT_ROUTE = 'issues';
+const MAX_STACK = 50;
+
+/** Маршрут с нормализованными params: только известные ключи экрана, пустые отброшены. Неизвестный экран → issues. */
+function route(name, params = {}) {
+  const spec = ROUTES[name];
+  if (!spec) {
+    return { name: DEFAULT_ROUTE, params: {} };
+  }
+  const known = {};
+  for (const key of [...spec.path, ...spec.query]) {
+    if (params?.[key] != null && params[key] !== '') {
+      known[key] = String(params[key]);
+    }
+  }
+  return { name, params: known };
+}
+
+/** { name: 'issue', params: { id: '42', event: 'latest' } } → 'issue/42?event=latest'. */
+function routeToString({ name, params = {} }) {
+  const spec = ROUTES[name] ?? ROUTES[DEFAULT_ROUTE];
+  const path = [name, ...spec.path.map((key) => encodeURIComponent(params[key] ?? ''))];
+  const query = spec.query.filter((key) => params[key] != null && params[key] !== '');
+  const search = query.map((key) => `${key}=${encodeURIComponent(params[key])}`).join('&');
+  return search ? `${path.join('/')}?${search}` : path.join('/');
+}
+
+/** Обратное к routeToString; неизвестный экран, нет обязательного сегмента пути или битая строка → issues. */
+function parseRoute(text) {
+  try {
+    const [pathPart, search = ''] = String(text ?? '')
+      .replace(/^[#/]+/, '')
+      .split('?');
+    const [name, ...segments] = pathPart.split('/');
+    const spec = ROUTES[name];
+    if (!spec || segments.length !== spec.path.length || segments.some((s) => s === '')) {
+      return route(DEFAULT_ROUTE);
+    }
+    const params = Object.fromEntries(spec.path.map((key, i) => [key, decodeURIComponent(segments[i])]));
+    for (const pair of search.split('&')) {
+      const [key, value = ''] = pair.split('=');
+      if (spec.query.includes(key)) {
+        params[key] = decodeURIComponent(value);
+      }
+    }
+    return route(name, params);
+  } catch {
+    return route(DEFAULT_ROUTE);
+  }
+}
+
+const toRoute = (next) => (typeof next === 'string' ? parseRoute(next) : route(next?.name, next?.params));
+
+/**
+ * Роутер: `go` кладёт текущий маршрут в стек и рисует новый, `back` достаёт из стека (пустой → fallback),
+ * `replace` — перенаправление без истории и отрисовки (вьюха сама вернёт узел), `update` — правка params
+ * текущего маршрута без отрисовки (смена события в карточке). Рисует функция, зарегистрированная `mount`.
+ */
+function createRouter(initial = DEFAULT_ROUTE) {
+  let renderer = null;
+  const router = {
+    current: toRoute(initial),
+    stack: [],
+    mount(fn) {
+      renderer = fn;
+    },
+    render() {
+      return renderer?.();
+    },
+    go(next) {
+      const target = toRoute(next);
+      if (routeToString(target) !== routeToString(router.current)) {
+        router.stack.push(router.current);
+        router.stack.splice(0, router.stack.length - MAX_STACK);
+      }
+      router.current = target;
+      return router.render();
+    },
+    back(fallback = DEFAULT_ROUTE) {
+      router.current = router.stack.pop() ?? toRoute(fallback);
+      return router.render();
+    },
+    replace(next) {
+      router.current = toRoute(next);
+    },
+    update(params) {
+      router.current = route(router.current.name, { ...router.current.params, ...params });
+    },
+  };
+  return router;
+}
+
+const router = createRouter();
+
+// Какой экран открыт — в router (core/router.js). backScroll: позиция списка при уходе в карточку; viewIssues
+// восстанавливает её один раз.
+const state = { version: null, conn: null, selectedId: null, backScroll: null };
+
+const DEFAULT_FILTERS = Object.freeze({
+  query: 'is:unresolved',
+  project: '',
+  environment: '',
+  statsPeriod: '24h',
+  sort: 'date',
+});
+
+// Опрос новых issues (ORC-8): время проверки и счётчик приходят событием воркера и ответом notify.check.
+const notif = { checking: false, checkedAt: 0, unseen: 0 };
+
+// gen растёт при каждой перезагрузке списка: «Ещё» от старого курсора не доклеивается к новому списку.
+const iss = {
+  connId: null,
+  filters: { ...DEFAULT_FILTERS },
+  items: [],
+  next: null,
+  loaded: false,
+  error: null,
+  loading: false,
+  loadingMore: false,
+  loadedAt: 0,
+  gen: 0,
+  lookups: { projects: [], environments: [] },
+};
+
+function resetIssues(connId) {
+  Object.assign(iss, {
+    connId,
+    filters: { ...DEFAULT_FILTERS },
+    items: [],
+    next: null,
+    loaded: false,
+    error: null,
+    loadingMore: false,
+    loadedAt: 0,
+    gen: iss.gen + 1,
+    lookups: { projects: [], environments: [] },
+  });
+  state.selectedId = null;
+  Object.assign(notif, { checkedAt: 0, unseen: 0 });
+}
+
+// issueSeq/eventSeq: ответ на устаревший запрос (другая issue, другое событие) не ложится поверх нового.
+const card = {
+  connId: null,
+  issueId: null,
+  issue: null,
+  issueError: null,
+  issueLoading: false,
+  event: null,
+  eventError: null,
+  eventLoading: false,
+  issueSeq: 0,
+  eventSeq: 0,
+  closed: new Set(), // свёрнутые секции — переживают переход между событиями и issues
+  listScroll: 0,
+};
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+// Время и числа — Intl.* из i18n.js (fmtRelative/fmtDate/fmtNumber) с языком Orca.
+const relTime = (iso) => fmtRelative(iso);
+
+const absTime = (iso) => fmtDate(iso);
+
+const fmtCount = (n) => {
+  const v = Number(n) || 0;
+  return v < 1000 ? fmtNumber(v) : fmtNumber(v, { notation: 'compact', maximumFractionDigits: 1 });
+};
+
+/** Sparkline из stats [[ts, n]…]: SVG через createElementNS, в атрибуты попадают только числа. */
+function sparkline(stats, w = 56, ht = 18) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  for (const [k, v] of Object.entries({ width: w, height: ht, viewBox: `0 0 ${w} ${ht}`, class: 'spark' })) {
+    svg.setAttribute(k, v);
+  }
+  const values = (Array.isArray(stats) ? stats : []).map((p) => Math.max(0, Number(p?.[1]) || 0));
+  const base = document.createElementNS(SVG_NS, 'path');
+  base.setAttribute('class', 'spark-base');
+  base.setAttribute('d', `M0 ${ht - 0.5}H${w}`);
+  svg.append(base);
+  if (values.length > 0) {
+    const max = Math.max(1, ...values);
+    const bw = w / values.length;
+    let d = '';
+    values.forEach((v, i) => {
+      if (v > 0) {
+        const bh = Math.max(1.5, (v / max) * ht);
+        d += `M${(i * bw).toFixed(2)} ${ht}V${(ht - bh).toFixed(2)}h${Math.max(bw - 1, 0.8).toFixed(2)}V${ht}z`;
+      }
+    });
+    const bars = document.createElementNS(SVG_NS, 'path');
+    bars.setAttribute('d', d);
+    bars.setAttribute('fill', 'currentColor');
+    svg.append(bars);
+  }
+  const title = document.createElementNS(SVG_NS, 'title');
+  title.textContent = t('issues.eventsIn24h', { count: values.reduce((a, b) => a + b, 0) });
+  svg.append(title);
+  return svg;
+}
 
 // Карта scopes (ORC-10) — синхронно с SCOPES в worker/connections.mjs; section/level — как в форме токена Sentry.
 const SCOPE_MAP = [
@@ -1917,6 +2134,7 @@ const SCOPE_MAP = [
   { scope: 'member:read', section: 'Member', level: 'Read', gives: t('scopes.memberRead.gives') },
   { scope: 'team:read', section: 'Team', level: 'Read', gives: t('scopes.teamRead.gives') },
 ];
+
 const scopeInfo = (scope) => SCOPE_MAP.find((s) => s.scope === scope);
 
 /**
@@ -1929,15 +2147,18 @@ const scopeInfo = (scope) => SCOPE_MAP.find((s) => s.scope === scope);
 function can(conn, scope) {
   return Array.isArray(conn?.scopes) ? conn.scopes.includes(scope) : null;
 }
+
 function scopeHint(scope) {
   const s = scopeInfo(scope);
   return s
     ? t('scopes.hint', { section: s.section, level: s.level, scope, gives: s.gives })
     : t('scopes.hintUnknown', { scope });
 }
+
 /** Недостающие scopes карты; null — не проверено. */
 const missingScopes = (conn) =>
   Array.isArray(conn?.scopes) ? SCOPE_MAP.filter((s) => can(conn, s.scope) === false).map((s) => s.scope) : null;
+
 function scopeBadge(conn) {
   const missing = missingScopes(conn);
   if (!missing) {
@@ -1961,6 +2182,7 @@ const warningText = (w) =>
     : w.startsWith('missing scope ')
       ? t('scopes.warning.missingScope', { scope: w.slice(14) })
       : w;
+
 /** warnings → строки; недостающие scopes — по разделам формы Sentry с наибольшим нужным уровнем. */
 function warningLines(warnings) {
   const missing = new Set(warnings.filter((w) => w.startsWith('missing scope ')).map((w) => w.slice(14)));
@@ -1982,6 +2204,7 @@ function warningLines(warnings) {
     ),
   ];
 }
+
 const scopeHelp = () =>
   h(
     'details',
@@ -2003,6 +2226,9 @@ const scopeHelp = () =>
     ),
     h('div', null, t('scopes.helpNote')),
   );
+
+const TEST_TIMEOUT_MS = 40000; // два запроса к Sentry по 15 с
+
 const hostOf = (url) => {
   try {
     return new URL(url).host;
@@ -2072,9 +2298,9 @@ async function editConnection(conn) {
   if (saved) {
     toast(isNew ? t('toast.connectionAdded') : t('toast.connectionSaved'));
     if (isNew && saved.connections.length === 1) {
-      state.view = 'issues';
+      router.replace('issues');
     }
-    render();
+    router.render();
   }
 }
 
@@ -2110,7 +2336,7 @@ async function deleteConnection(conn) {
   } catch (e) {
     toast(errText(e), 'error');
   }
-  render();
+  router.render();
 }
 
 async function setActiveConnection(conn) {
@@ -2119,7 +2345,7 @@ async function setActiveConnection(conn) {
   } catch (e) {
     toast(errText(e), 'error');
   }
-  render();
+  router.render();
 }
 
 function connectionRow(conn, active) {
@@ -2185,7 +2411,7 @@ async function viewConnections(prefetched) {
         icon('alert', 28),
         h('div', { class: 'empty-title' }, t('connections.loadFailed')),
         h('p', null, errText(e)),
-        h('button', { class: 'btn', onClick: () => render() }, icon('refresh'), t('common.retry')),
+        h('button', { class: 'btn', onClick: () => router.render() }, icon('refresh'), t('common.retry')),
       ),
     );
   }
@@ -2219,7 +2445,338 @@ async function viewConnections(prefetched) {
     ),
   );
 }
-/* ---------- список issues ---------- */
+
+const CHECK_TIMEOUT_MS = 40000;
+
+function fillNotifyBar(bar) {
+  // append() из h(), не bar.append: нативный append печатает `false` текстом.
+  append(bar, [
+    h(
+      'button',
+      { class: 'btn sm', disabled: notif.checking, onClick: checkNow },
+      icon('bell', 13),
+      t(notif.checking ? 'notify.checking' : 'notify.checkNow'),
+    ),
+    notif.unseen > 0 &&
+      h(
+        'button',
+        { class: 'badge new', title: t('notify.newIssuesHint'), onClick: () => refreshAll() },
+        t('notify.newIssues', { count: notif.unseen }),
+      ),
+    h(
+      'span',
+      { class: 'grow ellipsis notify-time' },
+      notif.checkedAt ? t('notify.checkedAt', { time: fmtRelative(notif.checkedAt) }) : '',
+    ),
+  ]);
+  return bar;
+}
+
+const notifyBar = () => fillNotifyBar(h('div', { class: 'notify-bar', id: 'notify-bar' }));
+
+function renderNotifyBar() {
+  const bar = $('#notify-bar');
+  if (bar) {
+    fillNotifyBar(clear(bar));
+  }
+}
+
+async function checkNow() {
+  if (notif.checking) {
+    return;
+  }
+  notif.checking = true;
+  renderNotifyBar();
+  try {
+    const r = await request(REQ.notifyCheck, {}, CHECK_TIMEOUT_MS);
+    notif.checkedAt = r?.checkedAt || notif.checkedAt;
+    toast(r?.fresh ? t('notify.checkDone', { count: r.fresh }) : t('notify.checkNone'));
+  } catch (e) {
+    toast(t('notify.checkFailed', { error: errText(e) }), 'error');
+  } finally {
+    notif.checking = false;
+    renderNotifyBar();
+  }
+}
+
+const CRUMB_LEVELS = ['fatal', 'error', 'warning', 'info', 'debug'];
+
+// null-дату Intl отформатировал бы как 1970 год.
+const when = (iso, fmt = relTime) => (iso ? fmt(iso) : '—');
+
+// 404 в карточке — не «проверьте URL/org» (подключение рабочее): issue удалена, событие вне срока хранения.
+const cardErrText = (e, notFoundKey) => (errCode(e) === 'sentry_not_found' ? t(notFoundKey) : errText(e));
+
+// Известное значение — перевод, неизвестное (новый статус Sentry) — как есть.
+const enumLabel = (group, v) => (v && tExists(`card.${group}.${v}`) ? t(`card.${group}.${v}`) : v || '');
+
+function section(key, title, body, count) {
+  const el = h(
+    'details',
+    { class: 'sec', open: !card.closed.has(key) },
+    h(
+      'summary',
+      null,
+      icon('chevron', 12),
+      h('span', { class: 'grow' }, title),
+      count != null && h('span', { class: 'sec-count' }, fmtNumber(count)),
+    ),
+    h('div', { class: 'sec-body' }, body),
+  );
+  el.addEventListener('toggle', () => (el.open ? card.closed.delete(key) : card.closed.add(key)));
+  return el;
+}
+
+function kvRows(rows) {
+  const list = rows.filter(([, v]) => v != null && v !== '');
+  return (
+    list.length > 0 &&
+    h(
+      'table',
+      { class: 'kv' },
+      h(
+        'tbody',
+        null,
+        list.map(([k, v]) => h('tr', null, h('th', null, k), h('td', null, v))),
+      ),
+    )
+  );
+}
+
+function frameRow(f, open) {
+  const file = f.filename || f.absPath || f.module || '';
+  const loc = f.lineNo == null ? '' : f.colNo == null ? String(f.lineNo) : `${f.lineNo}:${f.colNo}`;
+  const head = [
+    h('span', { class: 'frame-file ellipsis' }, file),
+    f.function && h('span', { class: 'frame-fn ellipsis' }, f.function),
+    loc && h('span', { class: 'frame-loc' }, loc),
+  ];
+  const cls = `frame${f.inApp ? ' in-app' : ''}`;
+  if (f.context.length === 0) {
+    return h('div', { class: `${cls} no-ctx`, title: f.absPath || file }, h('div', { class: 'frame-head' }, head));
+  }
+  return h(
+    'details',
+    { class: cls, open },
+    h('summary', { class: 'frame-head', title: f.absPath || file }, head),
+    h(
+      'div',
+      { class: 'ctx' },
+      f.context.map(([n, line]) =>
+        h(
+          'div',
+          { class: `ctx-line${n === f.lineNo ? ' hl' : ''}` },
+          h('span', { class: 'ln' }, String(n)),
+          h('span', { class: 'code' }, line),
+        ),
+      ),
+    ),
+  );
+}
+
+// Цепочка системных кадров — одна свёрнутая строка «N system frames»; кадры строятся при первом раскрытии.
+function systemGroup(frames) {
+  const list = h('div', { class: 'frame-group-list', hidden: true });
+  const btn = h(
+    'button',
+    {
+      class: 'frame-group',
+      'aria-expanded': 'false',
+      onClick: () => {
+        if (list.hidden && !list.firstChild) {
+          append(
+            list,
+            frames.map((f) => frameRow(f, false)),
+          );
+        }
+        list.hidden = !list.hidden;
+        btn.setAttribute('aria-expanded', String(!list.hidden));
+      },
+    },
+    icon('chevron', 12),
+    t('card.systemFrames', { count: frames.length }),
+  );
+  return h('div', null, btn, list);
+}
+
+function framesList(frames) {
+  // Нет ни одного in-app кадра — группировать нечего, показываем все (как Sentry).
+  const grouped = frames.some((f) => f.inApp);
+  const out = [];
+  let run = [];
+  const flush = () => {
+    if (run.length > 0) {
+      out.push(systemGroup(run));
+      run = [];
+    }
+  };
+  for (const f of frames) {
+    if (grouped && !f.inApp) {
+      run.push(f);
+      continue;
+    }
+    flush();
+    out.push(frameRow(f, f.inApp));
+  }
+  flush();
+  return h('div', { class: 'frames' }, out);
+}
+
+function stackBlock(title, value, unhandled, frames) {
+  return h(
+    'div',
+    { class: 'exc' },
+    h(
+      'div',
+      { class: 'exc-head' },
+      h('span', { class: 'exc-type' }, title),
+      unhandled && h('span', { class: 'badge warn' }, t('card.unhandled')),
+    ),
+    value && h('div', { class: 'exc-value' }, value),
+    frames.length > 0 ? framesList(frames) : h('p', { class: 'dim' }, t('card.noFrames')),
+  );
+}
+
+function stackSection(ev) {
+  const values = ev.exception?.values ?? [];
+  const blocks = values.map((v) =>
+    stackBlock(v.type || t('card.stacktrace'), v.value, v.mechanism?.handled === false, v.frames),
+  );
+  // Без стека в исключении — стек упавшего/текущего потока (native, JVM).
+  if (!values.some((v) => v.frames.length > 0)) {
+    const th = (ev.threads?.values ?? []).find((x) => (x.crashed || x.current) && x.frames.length > 0);
+    if (th) {
+      const title = th.name || (th.id ? t('card.thread', { id: th.id }) : t('card.stacktrace'));
+      blocks.push(stackBlock(title, null, false, th.frames));
+    }
+  }
+  if (blocks.length === 0) {
+    return null;
+  }
+  const order = ev.platform === 'python' ? t('card.oldestFirst') : t('card.newestFirst');
+  return section('stack', t('card.stacktrace'), [h('p', { class: 'hint' }, order), blocks]);
+}
+
+function tagsSection(ev) {
+  if (!ev.tags?.length) {
+    return null;
+  }
+  return section(
+    'tags',
+    t('card.tags'),
+    h(
+      'div',
+      { class: 'chips' },
+      ev.tags.map((tg) =>
+        h(
+          'span',
+          { class: 'chip', title: `${tg.key}: ${tg.value}` },
+          h('span', { class: 'chip-k' }, tg.key),
+          h('span', { class: 'chip-v' }, tg.value),
+        ),
+      ),
+    ),
+    ev.tags.length,
+  );
+}
+
+const crumbTimeFormat = new Intl.DateTimeFormat(LOCALE, {
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false,
+});
+
+// timestamp — ISO-строка, у старых SDK — секунды числом.
+const crumbDate = (ts) => new Date(typeof ts === 'number' ? ts * 1000 : ts);
+
+function crumbsSection(ev) {
+  const list = ev.breadcrumbs ?? [];
+  if (list.length === 0) {
+    return null;
+  }
+  const cut = ev.truncated?.breadcrumbs;
+  const rows = list
+    .slice()
+    .reverse()
+    .map((b) => {
+      const d = crumbDate(b.timestamp);
+      const valid = !Number.isNaN(d.getTime());
+      const data = b.data ? JSON.stringify(b.data) : '';
+      const level = CRUMB_LEVELS.includes(b.level) ? b.level : 'other';
+      return h(
+        'tr',
+        { class: `crumb lvl-${level}` },
+        h('td', { class: 'c-time', title: valid ? fmtDate(d) : null }, valid ? crumbTimeFormat.format(d) : ''),
+        h('td', { class: 'c-cat ellipsis', title: b.category || b.type }, b.category || b.type || ''),
+        h('td', { class: 'c-msg', title: data || null }, b.message || data),
+      );
+    });
+  return section(
+    'crumbs',
+    t('card.breadcrumbs'),
+    [
+      cut && h('p', { class: 'hint' }, t('card.crumbsTrimmed', { kept: cut.kept, total: cut.total })),
+      h(
+        'table',
+        { class: 'crumbs' },
+        h(
+          'thead',
+          null,
+          h(
+            'tr',
+            null,
+            h('th', null, t('card.crumbTime')),
+            h('th', null, t('card.crumbCategory')),
+            h('th', null, t('card.crumbMessage')),
+          ),
+        ),
+        h('tbody', null, rows),
+      ),
+    ],
+    list.length,
+  );
+}
+
+const pairsText = (v) => (Array.isArray(v) ? v.map(([k, x]) => `${k}=${x ?? ''}`).join('&') : v);
+
+function requestSection(ev) {
+  const r = ev.request;
+  if (!r || !(r.url || r.method)) {
+    return null;
+  }
+  const data = r.data == null ? null : typeof r.data === 'string' ? r.data : JSON.stringify(r.data, null, 2);
+  return section('request', t('card.request'), [
+    h('div', { class: 'req-line mono' }, r.method && h('b', null, r.method), ' ', r.url),
+    kvRows([
+      [t('card.query'), pairsText(r.query)],
+      [t('card.fragment'), r.fragment],
+      [t('card.contentType'), r.inferredContentType],
+    ]),
+    r.headers?.length > 0 && h('div', { class: 'sub-title' }, t('card.headers')),
+    kvRows(r.headers ?? []),
+    data && h('div', { class: 'sub-title' }, t('card.body')),
+    data && h('pre', { class: 'code-block' }, data),
+  ]);
+}
+
+function contextSection(ev) {
+  const c = ev.contexts ?? {};
+  const nv = (x) => (x?.name ? [x.name, x.version].filter(Boolean).join(' ') : null);
+  const u = ev.user;
+  const user = u && [u.email || u.username || u.name || u.id, u.ipAddress].filter(Boolean).join(' · ');
+  const rows = kvRows([
+    [t('card.user'), user],
+    [t('card.release'), ev.release && h('span', { class: 'mono', title: ev.release.version }, ev.release.version)],
+    [t('card.os'), nv(c.os)],
+    [t('card.browser'), nv(c.browser)],
+    [t('card.runtime'), nv(c.runtime)],
+    [t('card.device'), nv(c.device)],
+    [t('card.platform'), ev.platform],
+  ]);
+  return rows ? section('context', t('card.context'), rows) : null;
+}
+
 const PERIODS = [
   ['1h', t('periods.h1')],
   ['24h', t('periods.h24')],
@@ -2228,61 +2785,22 @@ const PERIODS = [
   ['30d', t('periods.d30')],
   ['90d', t('periods.d90')],
 ];
+
 const SORTS = [
   ['date', t('sorts.date')],
   ['new', t('sorts.new')],
   ['freq', t('sorts.freq')],
   ['user', t('sorts.user')],
 ];
+
 const LEVELS = ['fatal', 'error', 'warning', 'info', 'debug'];
-const DEFAULT_FILTERS = Object.freeze({
-  query: 'is:unresolved',
-  project: '',
-  environment: '',
-  statsPeriod: '24h',
-  sort: 'date',
-});
+
 const SEARCH_DEBOUNCE_MS = 300;
+
 // focus приходит на каждый возврат в панель из другого окна — не дёргать Sentry чаще.
 const FOCUS_REFRESH_MS = 15000;
+
 const LIST_TIMEOUT_MS = 20000;
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
-// Опрос новых issues (ORC-8): время проверки и счётчик приходят событием воркера и ответом notify.check.
-const notif = { checking: false, checkedAt: 0, unseen: 0 };
-const CHECK_TIMEOUT_MS = 40000;
-
-// gen растёт при каждой перезагрузке списка: «Ещё» от старого курсора не доклеивается к новому списку.
-const iss = {
-  connId: null,
-  filters: { ...DEFAULT_FILTERS },
-  items: [],
-  next: null,
-  loaded: false,
-  error: null,
-  loading: false,
-  loadingMore: false,
-  loadedAt: 0,
-  gen: 0,
-  lookups: { projects: [], environments: [] },
-};
-
-function resetIssues(connId) {
-  Object.assign(iss, {
-    connId,
-    filters: { ...DEFAULT_FILTERS },
-    items: [],
-    next: null,
-    loaded: false,
-    error: null,
-    loadingMore: false,
-    loadedAt: 0,
-    gen: iss.gen + 1,
-    lookups: { projects: [], environments: [] },
-  });
-  state.selectedId = null;
-  Object.assign(notif, { checkedAt: 0, unseen: 0 });
-}
 
 const listInput = (cursor) => ({
   connectionId: iss.connId,
@@ -2324,7 +2842,9 @@ async function loadIssues() {
 
 // Дедупликация: параллельный вызов не шлёт второй запрос, а ставит один отложенный повтор.
 let refreshing = null;
+
 let pendingRefresh = false;
+
 function refreshAll() {
   if (refreshing) {
     pendingRefresh = true;
@@ -2344,10 +2864,11 @@ function refreshAll() {
   })();
   return refreshing;
 }
+
 function setLoading(on) {
   iss.loading = on;
   // Кнопка в шапке карточки — своя (reloadCard): фоновый рефреш списка её не трогает.
-  if (state.view === 'issues') {
+  if (router.current.name === 'issues') {
     $('#refresh-btn')?.classList.toggle('spin', on);
   }
 }
@@ -2401,11 +2922,13 @@ async function loadLookups() {
 
 // Выбранное значение, которого (ещё) нет в справочнике, остаётся опцией — фильтр не сбрасывается молча.
 const withCurrent = (opts, value) => (value && !opts.some(([v]) => v === value) ? [...opts, [value, value]] : opts);
+
 const projectOptions = () =>
   withCurrent(
     [['', t('issues.allProjects')], ...iss.lookups.projects.map((p) => [p.id, p.slug || p.name])],
     iss.filters.project,
   );
+
 const environmentOptions = () =>
   withCurrent(
     [['', t('issues.allEnvironments')], ...iss.lookups.environments.map((e) => [e.name, e.name])],
@@ -2419,63 +2942,6 @@ function fillSelect(el, options, error) {
   const value = el.value;
   clear(el).append(...options.map(([v, l]) => h('option', { value: v, selected: v === value }, l)));
   el.title = error ? t('issues.lookupFailed', { error: errText(error) }) : el.getAttribute('aria-label');
-}
-
-/* ---------- форматирование ---------- */
-// Время и числа — Intl.* из i18n.js (fmtRelative/fmtDate/fmtNumber) с языком Orca.
-const relTime = (iso) => fmtRelative(iso);
-const absTime = (iso) => fmtDate(iso);
-const fmtCount = (n) => {
-  const v = Number(n) || 0;
-  return v < 1000 ? fmtNumber(v) : fmtNumber(v, { notation: 'compact', maximumFractionDigits: 1 });
-};
-
-/** Sparkline из stats [[ts, n]…]: SVG через createElementNS, в атрибуты попадают только числа. */
-function sparkline(stats, w = 56, ht = 18) {
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  for (const [k, v] of Object.entries({ width: w, height: ht, viewBox: `0 0 ${w} ${ht}`, class: 'spark' })) {
-    svg.setAttribute(k, v);
-  }
-  const values = (Array.isArray(stats) ? stats : []).map((p) => Math.max(0, Number(p?.[1]) || 0));
-  const base = document.createElementNS(SVG_NS, 'path');
-  base.setAttribute('class', 'spark-base');
-  base.setAttribute('d', `M0 ${ht - 0.5}H${w}`);
-  svg.append(base);
-  if (values.length > 0) {
-    const max = Math.max(1, ...values);
-    const bw = w / values.length;
-    let d = '';
-    values.forEach((v, i) => {
-      if (v > 0) {
-        const bh = Math.max(1.5, (v / max) * ht);
-        d += `M${(i * bw).toFixed(2)} ${ht}V${(ht - bh).toFixed(2)}h${Math.max(bw - 1, 0.8).toFixed(2)}V${ht}z`;
-      }
-    });
-    const bars = document.createElementNS(SVG_NS, 'path');
-    bars.setAttribute('d', d);
-    bars.setAttribute('fill', 'currentColor');
-    svg.append(bars);
-  }
-  const title = document.createElementNS(SVG_NS, 'title');
-  title.textContent = t('issues.eventsIn24h', { count: values.reduce((a, b) => a + b, 0) });
-  svg.append(title);
-  return svg;
-}
-
-async function openInSentry(url) {
-  // permalink приходит из Sentry — открываем только http(s).
-  if (!hasOrca || typeof url !== 'string' || !/^https?:\/\//i.test(url)) {
-    toast(t('issues.noLink'), 'error');
-    return;
-  }
-  try {
-    const r = await window.orca.host.call('shell.openExternal', { url });
-    if (r?.opened === false) {
-      toast(t('issues.openCancelled'), 'warn');
-    }
-  } catch (e) {
-    toast(errText(e), 'error');
-  }
 }
 
 function selectIssue(id) {
@@ -2636,55 +3102,6 @@ function renderIssueList(el = $('.issue-list')) {
   ]);
 }
 
-function fillNotifyBar(bar) {
-  // append() из h(), не bar.append: нативный append печатает `false` текстом.
-  append(bar, [
-    h(
-      'button',
-      { class: 'btn sm', disabled: notif.checking, onClick: checkNow },
-      icon('bell', 13),
-      t(notif.checking ? 'notify.checking' : 'notify.checkNow'),
-    ),
-    notif.unseen > 0 &&
-      h(
-        'button',
-        { class: 'badge new', title: t('notify.newIssuesHint'), onClick: () => refreshAll() },
-        t('notify.newIssues', { count: notif.unseen }),
-      ),
-    h(
-      'span',
-      { class: 'grow ellipsis notify-time' },
-      notif.checkedAt ? t('notify.checkedAt', { time: fmtRelative(notif.checkedAt) }) : '',
-    ),
-  ]);
-  return bar;
-}
-const notifyBar = () => fillNotifyBar(h('div', { class: 'notify-bar', id: 'notify-bar' }));
-function renderNotifyBar() {
-  const bar = $('#notify-bar');
-  if (bar) {
-    fillNotifyBar(clear(bar));
-  }
-}
-
-async function checkNow() {
-  if (notif.checking) {
-    return;
-  }
-  notif.checking = true;
-  renderNotifyBar();
-  try {
-    const r = await request(REQ.notifyCheck, {}, CHECK_TIMEOUT_MS);
-    notif.checkedAt = r?.checkedAt || notif.checkedAt;
-    toast(r?.fresh ? t('notify.checkDone', { count: r.fresh }) : t('notify.checkNone'));
-  } catch (e) {
-    toast(t('notify.checkFailed', { error: errText(e) }), 'error');
-  } finally {
-    notif.checking = false;
-    renderNotifyBar();
-  }
-}
-
 function issuesToolbar() {
   const f = iss.filters;
   const connId = iss.connId;
@@ -2761,13 +3178,13 @@ async function viewIssues() {
         'alert',
         t('connections.loadFailed'),
         errText(e),
-        h('button', { class: 'btn', onClick: () => render() }, icon('refresh'), t('common.retry')),
+        h('button', { class: 'btn', onClick: () => router.render() }, icon('refresh'), t('common.retry')),
       ),
     );
   }
   const conn = data.connections.find((c) => c.id === data.activeId);
   if (!conn) {
-    state.view = 'connections';
+    router.replace('connections');
     return viewConnections(data);
   }
   state.conn = conn;
@@ -2775,8 +3192,8 @@ async function viewIssues() {
     resetIssues(conn.id);
   }
   // Возврат из карточки: список, «Ещё»-страницы и позиция — как были; перезагрузка урезала бы их до первой страницы.
-  const scroll = backScroll;
-  backScroll = null;
+  const scroll = state.backScroll;
+  state.backScroll = null;
   const restore = scroll !== null && iss.loaded && !iss.error;
   const list = h('div', { class: 'issue-list' });
   renderIssueList(list);
@@ -2793,27 +3210,8 @@ async function viewIssues() {
   return node;
 }
 
-/* ---------- карточка issue ---------- */
 // Событие приходит урезанным воркером (worker/trim-event.mjs) — до 900 KiB, разбор может занять время.
 const CARD_TIMEOUT_MS = 40000;
-const CRUMB_LEVELS = ['fatal', 'error', 'warning', 'info', 'debug'];
-// Позиция прокрутки списка при уходе в карточку; viewIssues восстанавливает её один раз.
-let backScroll = null;
-// issueSeq/eventSeq: ответ на устаревший запрос (другая issue, другое событие) не ложится поверх нового.
-const card = {
-  connId: null,
-  issueId: null,
-  issue: null,
-  issueError: null,
-  issueLoading: false,
-  event: null,
-  eventError: null,
-  eventLoading: false,
-  issueSeq: 0,
-  eventSeq: 0,
-  closed: new Set(), // свёрнутые секции — переживают переход между событиями и issues
-  listScroll: 0,
-};
 
 function openIssue(id) {
   card.listScroll = $('#main').scrollTop;
@@ -2827,17 +3225,15 @@ function openIssue(id) {
     issueSeq: card.issueSeq + 1,
     eventSeq: card.eventSeq + 1,
   });
-  state.issueId = id;
-  state.eventId = 'latest';
-  go('issue');
+  router.go(route('issue', { id, event: 'latest' }));
 }
 
 function backToList() {
-  backScroll = card.listScroll;
+  state.backScroll = card.listScroll;
   card.issueSeq++;
   card.eventSeq++;
   Object.assign(card, { issueLoading: false, eventLoading: false });
-  go('issues');
+  router.back();
 }
 
 function setCardBusy() {
@@ -2867,7 +3263,7 @@ async function loadCardIssue() {
 
 async function loadCardEvent(eventId) {
   const seq = ++card.eventSeq;
-  state.eventId = eventId;
+  router.update({ event: eventId });
   card.eventLoading = true;
   setCardBusy();
   renderCardEvent();
@@ -2891,48 +3287,7 @@ async function loadCardEvent(eventId) {
 
 function reloadCard() {
   loadCardIssue();
-  loadCardEvent(state.eventId || 'latest');
-}
-
-/* --- части карточки: весь текст Sentry — text node через h() (guardrail 5) --- */
-// null-дату Intl отформатировал бы как 1970 год.
-const when = (iso, fmt = relTime) => (iso ? fmt(iso) : '—');
-// 404 в карточке — не «проверьте URL/org» (подключение рабочее): issue удалена, событие вне срока хранения.
-const cardErrText = (e, notFoundKey) => (errCode(e) === 'sentry_not_found' ? t(notFoundKey) : errText(e));
-// Известное значение — перевод, неизвестное (новый статус Sentry) — как есть.
-const enumLabel = (group, v) => (v && tExists(`card.${group}.${v}`) ? t(`card.${group}.${v}`) : v || '');
-
-function section(key, title, body, count) {
-  const el = h(
-    'details',
-    { class: 'sec', open: !card.closed.has(key) },
-    h(
-      'summary',
-      null,
-      icon('chevron', 12),
-      h('span', { class: 'grow' }, title),
-      count != null && h('span', { class: 'sec-count' }, fmtNumber(count)),
-    ),
-    h('div', { class: 'sec-body' }, body),
-  );
-  el.addEventListener('toggle', () => (el.open ? card.closed.delete(key) : card.closed.add(key)));
-  return el;
-}
-
-function kvRows(rows) {
-  const list = rows.filter(([, v]) => v != null && v !== '');
-  return (
-    list.length > 0 &&
-    h(
-      'table',
-      { class: 'kv' },
-      h(
-        'tbody',
-        null,
-        list.map(([k, v]) => h('tr', null, h('th', null, k), h('td', null, v))),
-      ),
-    )
-  );
+  loadCardEvent(router.current.params.event || 'latest');
 }
 
 function cardHead() {
@@ -3029,239 +3384,6 @@ function eventNav() {
   );
 }
 
-function frameRow(f, open) {
-  const file = f.filename || f.absPath || f.module || '';
-  const loc = f.lineNo == null ? '' : f.colNo == null ? String(f.lineNo) : `${f.lineNo}:${f.colNo}`;
-  const head = [
-    h('span', { class: 'frame-file ellipsis' }, file),
-    f.function && h('span', { class: 'frame-fn ellipsis' }, f.function),
-    loc && h('span', { class: 'frame-loc' }, loc),
-  ];
-  const cls = `frame${f.inApp ? ' in-app' : ''}`;
-  if (f.context.length === 0) {
-    return h('div', { class: `${cls} no-ctx`, title: f.absPath || file }, h('div', { class: 'frame-head' }, head));
-  }
-  return h(
-    'details',
-    { class: cls, open },
-    h('summary', { class: 'frame-head', title: f.absPath || file }, head),
-    h(
-      'div',
-      { class: 'ctx' },
-      f.context.map(([n, line]) =>
-        h(
-          'div',
-          { class: `ctx-line${n === f.lineNo ? ' hl' : ''}` },
-          h('span', { class: 'ln' }, String(n)),
-          h('span', { class: 'code' }, line),
-        ),
-      ),
-    ),
-  );
-}
-
-// Цепочка системных кадров — одна свёрнутая строка «N system frames»; кадры строятся при первом раскрытии.
-function systemGroup(frames) {
-  const list = h('div', { class: 'frame-group-list', hidden: true });
-  const btn = h(
-    'button',
-    {
-      class: 'frame-group',
-      'aria-expanded': 'false',
-      onClick: () => {
-        if (list.hidden && !list.firstChild) {
-          append(
-            list,
-            frames.map((f) => frameRow(f, false)),
-          );
-        }
-        list.hidden = !list.hidden;
-        btn.setAttribute('aria-expanded', String(!list.hidden));
-      },
-    },
-    icon('chevron', 12),
-    t('card.systemFrames', { count: frames.length }),
-  );
-  return h('div', null, btn, list);
-}
-
-function framesList(frames) {
-  // Нет ни одного in-app кадра — группировать нечего, показываем все (как Sentry).
-  const grouped = frames.some((f) => f.inApp);
-  const out = [];
-  let run = [];
-  const flush = () => {
-    if (run.length > 0) {
-      out.push(systemGroup(run));
-      run = [];
-    }
-  };
-  for (const f of frames) {
-    if (grouped && !f.inApp) {
-      run.push(f);
-      continue;
-    }
-    flush();
-    out.push(frameRow(f, f.inApp));
-  }
-  flush();
-  return h('div', { class: 'frames' }, out);
-}
-
-function stackBlock(title, value, unhandled, frames) {
-  return h(
-    'div',
-    { class: 'exc' },
-    h(
-      'div',
-      { class: 'exc-head' },
-      h('span', { class: 'exc-type' }, title),
-      unhandled && h('span', { class: 'badge warn' }, t('card.unhandled')),
-    ),
-    value && h('div', { class: 'exc-value' }, value),
-    frames.length > 0 ? framesList(frames) : h('p', { class: 'dim' }, t('card.noFrames')),
-  );
-}
-
-function stackSection(ev) {
-  const values = ev.exception?.values ?? [];
-  const blocks = values.map((v) =>
-    stackBlock(v.type || t('card.stacktrace'), v.value, v.mechanism?.handled === false, v.frames),
-  );
-  // Без стека в исключении — стек упавшего/текущего потока (native, JVM).
-  if (!values.some((v) => v.frames.length > 0)) {
-    const th = (ev.threads?.values ?? []).find((x) => (x.crashed || x.current) && x.frames.length > 0);
-    if (th) {
-      const title = th.name || (th.id ? t('card.thread', { id: th.id }) : t('card.stacktrace'));
-      blocks.push(stackBlock(title, null, false, th.frames));
-    }
-  }
-  if (blocks.length === 0) {
-    return null;
-  }
-  const order = ev.platform === 'python' ? t('card.oldestFirst') : t('card.newestFirst');
-  return section('stack', t('card.stacktrace'), [h('p', { class: 'hint' }, order), blocks]);
-}
-
-function tagsSection(ev) {
-  if (!ev.tags?.length) {
-    return null;
-  }
-  return section(
-    'tags',
-    t('card.tags'),
-    h(
-      'div',
-      { class: 'chips' },
-      ev.tags.map((tg) =>
-        h(
-          'span',
-          { class: 'chip', title: `${tg.key}: ${tg.value}` },
-          h('span', { class: 'chip-k' }, tg.key),
-          h('span', { class: 'chip-v' }, tg.value),
-        ),
-      ),
-    ),
-    ev.tags.length,
-  );
-}
-
-const crumbTimeFormat = new Intl.DateTimeFormat(LOCALE, {
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hour12: false,
-});
-// timestamp — ISO-строка, у старых SDK — секунды числом.
-const crumbDate = (ts) => new Date(typeof ts === 'number' ? ts * 1000 : ts);
-
-function crumbsSection(ev) {
-  const list = ev.breadcrumbs ?? [];
-  if (list.length === 0) {
-    return null;
-  }
-  const cut = ev.truncated?.breadcrumbs;
-  const rows = list
-    .slice()
-    .reverse()
-    .map((b) => {
-      const d = crumbDate(b.timestamp);
-      const valid = !Number.isNaN(d.getTime());
-      const data = b.data ? JSON.stringify(b.data) : '';
-      const level = CRUMB_LEVELS.includes(b.level) ? b.level : 'other';
-      return h(
-        'tr',
-        { class: `crumb lvl-${level}` },
-        h('td', { class: 'c-time', title: valid ? fmtDate(d) : null }, valid ? crumbTimeFormat.format(d) : ''),
-        h('td', { class: 'c-cat ellipsis', title: b.category || b.type }, b.category || b.type || ''),
-        h('td', { class: 'c-msg', title: data || null }, b.message || data),
-      );
-    });
-  return section(
-    'crumbs',
-    t('card.breadcrumbs'),
-    [
-      cut && h('p', { class: 'hint' }, t('card.crumbsTrimmed', { kept: cut.kept, total: cut.total })),
-      h(
-        'table',
-        { class: 'crumbs' },
-        h(
-          'thead',
-          null,
-          h(
-            'tr',
-            null,
-            h('th', null, t('card.crumbTime')),
-            h('th', null, t('card.crumbCategory')),
-            h('th', null, t('card.crumbMessage')),
-          ),
-        ),
-        h('tbody', null, rows),
-      ),
-    ],
-    list.length,
-  );
-}
-
-const pairsText = (v) => (Array.isArray(v) ? v.map(([k, x]) => `${k}=${x ?? ''}`).join('&') : v);
-
-function requestSection(ev) {
-  const r = ev.request;
-  if (!r || !(r.url || r.method)) {
-    return null;
-  }
-  const data = r.data == null ? null : typeof r.data === 'string' ? r.data : JSON.stringify(r.data, null, 2);
-  return section('request', t('card.request'), [
-    h('div', { class: 'req-line mono' }, r.method && h('b', null, r.method), ' ', r.url),
-    kvRows([
-      [t('card.query'), pairsText(r.query)],
-      [t('card.fragment'), r.fragment],
-      [t('card.contentType'), r.inferredContentType],
-    ]),
-    r.headers?.length > 0 && h('div', { class: 'sub-title' }, t('card.headers')),
-    kvRows(r.headers ?? []),
-    data && h('div', { class: 'sub-title' }, t('card.body')),
-    data && h('pre', { class: 'code-block' }, data),
-  ]);
-}
-
-function contextSection(ev) {
-  const c = ev.contexts ?? {};
-  const nv = (x) => (x?.name ? [x.name, x.version].filter(Boolean).join(' ') : null);
-  const u = ev.user;
-  const user = u && [u.email || u.username || u.name || u.id, u.ipAddress].filter(Boolean).join(' · ');
-  const rows = kvRows([
-    [t('card.user'), user],
-    [t('card.release'), ev.release && h('span', { class: 'mono', title: ev.release.version }, ev.release.version)],
-    [t('card.os'), nv(c.os)],
-    [t('card.browser'), nv(c.browser)],
-    [t('card.runtime'), nv(c.runtime)],
-    [t('card.device'), nv(c.device)],
-    [t('card.platform'), ev.platform],
-  ]);
-  return rows ? section('context', t('card.context'), rows) : null;
-}
-
 function cardEvent() {
   const parts = [eventNav()];
   if (card.eventError) {
@@ -3272,7 +3394,7 @@ function cardEvent() {
         cardErrText(card.eventError, 'card.eventNotFound'),
         h(
           'button',
-          { class: 'btn', onClick: () => loadCardEvent(state.eventId || 'latest') },
+          { class: 'btn', onClick: () => loadCardEvent(router.current.params.event || 'latest') },
           icon('refresh'),
           t('common.retry'),
         ),
@@ -3302,6 +3424,7 @@ function renderCardHead() {
     renderCardBar();
   }
 }
+
 function renderCardEvent() {
   const el = $('.card-event-slot');
   if (el) {
@@ -3326,6 +3449,7 @@ function cardBar() {
       ),
   );
 }
+
 function renderCardBar() {
   $('.card-bar')?.replaceWith(cardBar());
 }
@@ -3339,12 +3463,12 @@ async function viewIssue() {
   }
   const conn = data.connections.find((c) => c.id === data.activeId);
   // Подключение сменили или удалили, пока открыта карточка, — её issue из другой org: назад к списку.
-  if (!conn || conn.id !== card.connId || !state.issueId) {
-    state.view = 'issues';
+  if (!conn || conn.id !== card.connId || !router.current.params.id) {
+    router.replace('issues');
     return viewIssues();
   }
   state.conn = conn;
-  const fresh = card.issueId === state.issueId && (card.issue || card.issueError);
+  const fresh = card.issueId === router.current.params.id && (card.issue || card.issueError);
   const node = h(
     'div',
     { class: 'view card-view' },
@@ -3361,18 +3485,23 @@ async function viewIssue() {
   return node;
 }
 
-/* ---------- действия над issue (ORC-7): patch строят только actions.*, мутация — только issues.update ---------- */
 // EV_ISSUES_CHANGED: `{ ids, connectionId }` — после PUT (здесь); `{ fresh, checkedAt }` — поллер ORC-8 (notify-bar).
 const UPDATE_TIMEOUT_MS = 40000; // PUT + перечитывание issues — запросы к Sentry по 15 с
+
 // Строке списка из ответа берём только поля, которые меняют действия: в issues.get нет level/stats строки.
 const ACTION_FIELDS = ['status', 'substatus', 'assignedTo', 'isBookmarked', 'hasSeen'];
+
 // issues.changed от собственного PUT не перечитывает строки: иначе Resolve сразу убрал бы строку из is:unresolved.
 const OWN_UPDATE_TTL_MS = 60000;
+
 const MAX_CHANGED_READBACK = 10;
+
 const ownUpdates = new Map(); // id → до какого момента событие считать своим
+
 // Пока по id идёт действие, новые над ним не принимаются: двойной клик по Resolve иначе послал бы и Unresolve
 // (кнопка на том же месте синхронно перерисовывается).
 const pendingAct = new Set();
+
 const isBusy = (id) => pendingAct.has(id);
 
 /** Копии issue в панели для подключения: строка списка и открытая карточка (каждая — своего подключения). */
@@ -3381,8 +3510,10 @@ const issueCopies = (id, connectionId) =>
     iss.connId === connectionId && iss.items.find((i) => i.id === id),
     card.connId === connectionId && card.issue?.id === id && card.issue,
   ].filter(Boolean);
+
 // Bookmark, Mark as seen и «Мне» — per-user: у integration/org-токена Sentry их не хранит (research §2, ADR 0006).
 const perUserToken = (conn) => conn?.tokenKind !== 'integration' && conn?.tokenKind !== 'org';
+
 const isTimeout = (e) => errCode(e) === 'timeout' || e?.code === 'timeout' || /timed? ?out/i.test(e?.message || '');
 
 function rerenderIssues(ids) {
@@ -3392,7 +3523,7 @@ function rerenderIssues(ids) {
       row.replaceWith(issueRow(it));
     }
   }
-  if (state.view === 'issue' && ids.includes(card.issue?.id)) {
+  if (router.current.name === 'issue' && ids.includes(card.issue?.id)) {
     renderCardHead();
   }
 }
@@ -3748,15 +3879,12 @@ async function refreshChanged(ids, connectionId) {
   rerenderIssues(foreign);
 }
 
+// Экран маршрута → вьюха (async: запросы к воркеру). Новый экран — модуль в views/, маршрут в core/router.js и строка тут.
 const views = { connections: viewConnections, issues: viewIssues, issue: viewIssue };
-const go = (view) => {
-  state.view = view;
-  render();
-};
 
 function renderHeader() {
-  const onIssues = state.view === 'issues' && state.conn;
-  const onCard = state.view === 'issue' && state.conn;
+  const onIssues = router.current.name === 'issues' && state.conn;
+  const onCard = router.current.name === 'issue' && state.conn;
   clear($('#header')).append(
     icon('bug', 16),
     h('span', { class: 'title' }, 'Sentry'),
@@ -3783,11 +3911,11 @@ function renderHeader() {
             class: 'icon-btn',
             title: t('connections.title'),
             'aria-label': t('connections.title'),
-            onClick: () => go('connections'),
+            onClick: () => router.go('connections'),
           },
           icon('plug'),
         )
-      : state.view === 'connections' &&
+      : router.current.name === 'connections' &&
           state.conn &&
           h(
             'button',
@@ -3795,7 +3923,7 @@ function renderHeader() {
               class: 'icon-btn',
               title: t('issues.backToList'),
               'aria-label': t('issues.backToList'),
-              onClick: () => go('issues'),
+              onClick: () => router.go('issues'),
             },
             icon('list'),
           ),
@@ -3806,7 +3934,7 @@ function renderHeader() {
 let renderSeq = 0;
 async function render() {
   const seq = ++renderSeq;
-  const node = await views[state.view]();
+  const node = await views[router.current.name]();
   if (seq === renderSeq) {
     clear($('#main')).append(node);
     renderHeader();
@@ -3814,7 +3942,16 @@ async function render() {
   }
 }
 
-/* ---------- старт ---------- */
+// Панель Orca Sentry: plain JS без зависимостей, общий для сайдбара и (позже) таба. Точка входа — тема, роутер,
+// подписки на события воркера; экраны — views/*.js, общее — core/*.js (ADR 0011). tools/build.mjs склеивает модули
+// в один <script type="module">: порядок — MODULES в tools/build.mjs.
+
+// Имя события воркера (worker/protocol.mjs EVENTS) — build инлайнит только REQUESTS.
+const EV_CONNECTIONS_CHANGED = 'connections.changed';
+const EV_ISSUES_CHANGED = 'issues.changed';
+
+router.mount(render);
+
 document.documentElement.lang = LOCALE;
 syncTheme();
 new MutationObserver(syncTheme).observe(document.documentElement, {
@@ -3830,7 +3967,7 @@ if (hasOrca) {
 renderHeader();
 render();
 // При whenHidden: keep событий показа может не быть (pitfalls) — это страховка, основной рефреш по кнопке.
-const issuesShown = () => state.view === 'issues' && iss.loaded && !document.hidden;
+const issuesShown = () => router.current.name === 'issues' && iss.loaded && !document.hidden;
 document.addEventListener('visibilitychange', () => issuesShown() && refreshAll());
 window.addEventListener('focus', () => issuesShown() && Date.now() - iss.loadedAt > FOCUS_REFRESH_MS && refreshAll());
 if (hasOrca) {

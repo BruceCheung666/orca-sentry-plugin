@@ -6,7 +6,7 @@ import { orgPath, request } from './sentry-api.mjs';
 
 export const STORAGE_KEY = 'connections.v1';
 export const tokenKey = (id) => `token:${id}`;
-// Карта scopes (ORC-10) — синхронно с SCOPE_MAP в panel/app.js; порядок = порядок warnings.
+// Карта scopes (ORC-10) — синхронно с SCOPE_MAP в panel/core/scopes.js; порядок = порядок warnings.
 export const REQUIRED_SCOPES = ['event:read', 'org:read', 'project:read'];
 export const OPTIONAL_SCOPES = ['event:write', 'member:read', 'team:read'];
 export const SCOPES = ['event:read', 'event:write', 'org:read', 'project:read', 'member:read', 'team:read'];

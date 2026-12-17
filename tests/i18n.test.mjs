@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createI18n, pickLocale } from '../panel/i18n.js';
+import { MODULES } from '../tools/build.mjs';
 import { ERROR_CODES } from '../worker/protocol.mjs';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
@@ -128,10 +129,14 @@ test('каталоги: у каждого кода ошибок воркера �
 // Комментарии вырезаются: в проекте они на русском, а строки интерфейса — только через t().
 const stripComments = (code) => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[\s;{}(),])\/\/.*$/gm, '$1');
 
-test('panel/app.js: нет кириллицы вне комментариев; все литеральные ключи t() есть в en', () => {
-  const code = stripComments(read('panel/app.js'));
-  assert.deepEqual(code.match(/^.*[А-Яа-яЁё].*$/gm) ?? [], [], 'кириллица в строках app.js');
-  const keys = [...code.matchAll(/\bt\('([A-Za-z][\w.]*)'/g)].map((m) => m[1]);
+// Все модули панели из MODULES (tools/build.mjs); i18n.js — отдельный модуль со своими тестами.
+test('модули панели: нет кириллицы вне комментариев; все литеральные ключи t() есть в en', () => {
+  const keys = [];
+  for (const file of MODULES) {
+    const code = stripComments(read(`panel/${file}`));
+    assert.deepEqual(code.match(/^.*[А-Яа-яЁё].*$/gm) ?? [], [], `кириллица в строках panel/${file}`);
+    keys.push(...[...code.matchAll(/\bt\('([A-Za-z][\w.]*)'/g)].map((m) => m[1]));
+  }
   assert.ok(keys.length > 50, 'ключи найдены');
   for (const key of keys) {
     assert.ok(en.has(key) || [...en.keys()].some((k) => base(k) === key), `t('${key}') — нет в en.json`);

@@ -44,9 +44,11 @@ git config core.hooksPath .githooks  # один раз: хуки pre-commit (bio
 ## Структура
 
 `orca-plugin.json` (манифест: panels, customEditors, commands, statusBarItems, settings,
-capabilities), `worker/main.mjs` (активация, `orca.panels.handle` хендлеры, Sentry API
-клиент, опрос новых issues), `panel/` (`index.html` сайдбар, `tab.html` таб, `style.css`,
-`app.js` — исходники; `sidebar.html`, `tab-built.html` — сборка, не править руками),
+capabilities), `worker/` (`main.mjs` — активация; хендлеры по областям: `connections`,
+`issues`, `actions`, `notify`; Sentry API клиент), `panel/` (`index.html` сайдбар, `tab.html` таб,
+`style.css`, `i18n.js`, модули `core/*` и `views/*`, вход `app.js` — исходники, порядок склейки —
+`MODULES` в `tools/build.mjs`, [ADR 0011](.claude/docs/decisions/0011-panel-modules-router.md);
+`sidebar.html`, `tab-built.html` — сборка, не править руками),
 `tools/` (build, check-commit-msg, release), `tests/` (node:test), `assets/` (icon.png),
 `biome.jsonc` + `package.json` (только dev-скрипты и Biome), `.githooks/` (pre-commit, commit-msg),
 `.changeset/` (описания изменений по тикетам — [ADR 0002](.claude/docs/decisions/0002-release-model.md);
