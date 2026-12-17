@@ -14,6 +14,10 @@ export const REQUESTS = Object.freeze({
   environmentsList: 'environments.list',
   notifyCheck: 'notify.check',
   notifyLocale: 'notify.locale',
+  issuesUpdate: 'issues.update',
+  membersList: 'members.list',
+  teamsList: 'teams.list',
+  usersMe: 'users.me',
 });
 
 // События воркер → панель (panels.post). Build их не инлайнит — панель держит имена у подписки.
@@ -40,4 +44,5 @@ export const ERROR_CODES = Object.freeze([
   'bad_response',
   'answer_too_large',
   'answer_expired',
+  'invalid_params',
 ]);

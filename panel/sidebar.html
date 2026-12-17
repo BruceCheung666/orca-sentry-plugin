@@ -541,6 +541,27 @@ label.check {
   font-weight: 600;
   color: var(--t3);
 }
+.menu.searchable {
+  width: 260px;
+  padding-top: 0;
+}
+.menu-search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  width: 100%;
+  margin: 0 0 4px;
+  padding: 6px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--card);
+  color: var(--t1);
+  outline: none;
+}
+.menu button[hidden] {
+  display: none;
+}
 .menu-badge {
   font-size: 11px;
   padding: 0 6px;
@@ -751,8 +772,31 @@ header .conn-label {
   background: var(--card-hi);
 }
 .issue:hover .issue-open,
-.issue-open:focus-visible {
+.issue-open:focus-visible,
+.issue:hover .issue-more,
+.issue-more:focus-visible {
   opacity: 1;
+}
+/* действия (ORC-7): «⋯» рядом с «Открыть в Sentry»; решённая/архивная строка — зачёркнута до рефреша списка */
+.issue-more {
+  position: absolute;
+  top: 5px;
+  right: 31px;
+  opacity: 0;
+  background: var(--card-hi);
+}
+.issue.closed .issue-title,
+.issue.closed .issue-culprit {
+  text-decoration: line-through;
+  color: var(--t3);
+}
+.issue-meta .badge {
+  font-size: 10px;
+  padding: 0 5px;
+}
+.issue-flag {
+  display: inline-flex;
+  color: var(--accent);
 }
 .issue-skel {
   height: 52px;
@@ -823,6 +867,16 @@ header .conn-label {
 .badge.st-resolved {
   background: color-mix(in srgb, var(--ok) 16%, var(--bg));
   color: var(--ok);
+}
+.badge.st-ignored {
+  background: color-mix(in srgb, var(--t3) 18%, var(--bg));
+  color: var(--t2);
+}
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
 .card-stats {
   display: grid;
@@ -1218,7 +1272,7 @@ const FALLBACK = 'en';
 const SUPPORTED = ['en', 'ru'];
 
 // Подставляется tools/build.mjs из locales/*.json — не редактировать руками.
-const I18N_CATALOGS = /*@catalogs*/ {"en":{"common":{"cancel":"Cancel","confirm":"Confirm","ok":"OK","save":"Save","add":"Add","check":"Test","edit":"Edit","delete":"Delete","retry":"Retry","reload":"Reload","refresh":"Refresh","actions":"Actions","openInSentry":"Open in Sentry"},"app":{"openInOrca":"Open the panel inside Orca"},"update":{"message":"The Sentry plugin was updated. Reload the panel (if Orca asks, approve it first)."},"time":{"justNow":"just now"},"toast":{"connectionAdded":"Connection added","connectionSaved":"Connection saved","connectionDeleted":"Connection deleted","workerNoReply":"The worker is not responding: {{error}}"},"scopes":{"eventRead":{"gives":"issue list, events, stack traces, tags, breadcrumbs"},"eventWrite":{"gives":"Resolve, Archive, Unresolve, Assign, Bookmark, Mark as seen"},"orgRead":{"gives":"connection check, organization data"},"projectRead":{"gives":"project filter and names"},"memberRead":{"gives":"member list for Assign"},"teamRead":{"gives":"Assign to a team"},"hint":"Permission needed: {{section}}: {{level}} ({{scope}}) — {{gives}}","hintUnknown":"Scope {{scope}} is required","notChecked":"not checked","notCheckedHint":"Token permissions are not checked — use “Test” in the connection menu","missing":"missing: {{list}}","required":" (required)","sectionNeeds":"{{section}}: {{level}} needed{{required}} — {{gives}}","warning":{"orgToken":"An Organization Token (sntrys_) only has the org:ci scope — issues need a Personal Token (sntryu_).","missingScope":"The token lacks the {{scope}} scope"},"helpSummary":"Which permissions to pick when creating the token","colSection":"Form section","colChoose":"Choose","colGives":"What it gives the plugin","helpNote":"* required — without them issues will not load; the rest enable individual actions. “Assign to me” works with a Personal Token only."},"connections":{"title":"Connections","empty":"No connections","emptyText":"Connect a self-hosted Sentry or sentry.io to see issues.","loadFailed":"Could not load connections","newTitle":"New connection","editTitle":"Edit connection","fieldName":"Name","fieldUrl":"Sentry URL","urlHint":"sentry.io — https://sentry.io (region: https://de.sentry.io); self-hosted — your server address","fieldOrg":"Organization (slug)","fieldToken":"Token","fieldTokenNew":"New token","tokenKeep":"Leave empty to keep the current one","tokenHint":"Personal Token (sntryu_). Stored in the system keychain.","testing":"Testing the connection…","testOrg":"Organization: {{name}} ({{slug}})","testUser":"User: {{name}}","testNoUser":"Token without a user (internal integration)","testScopes":"Scopes: {{list}}","testWarn":"Connected, but there are warnings","testBad":"The token does not fit","testOk":"The connection works","working":"{{name}}: the connection works","workingOrg":"{{name}}: the connection works ({{org}})","deleteTitle":"Delete the connection?","deleteMessage":"“{{name}}” and its token will be deleted.","makeActive":"Make active","activeTitle":"Active connection","noToken":"no token","noTokenHint":"Token not found — edit the connection"},"periods":{"h1":"1 hour","h24":"24 hours","d7":"7 days","d14":"14 days","d30":"30 days","d90":"90 days"},"sorts":{"date":"Latest","new":"Newest","freq":"Most frequent","user":"Most users"},"issues":{"allProjects":"All projects","allEnvironments":"All environments","project":"Project","environment":"Environment","period":"Period","sort":"Sort","lookupFailed":"Lookup not loaded: {{error}}","untitled":"(untitled)","lastEvent":"Last event: {{date}}","assignedTo":"Assigned to: {{name}}","eventsTitle":"Events: {{count, number}}","usersTitle":"Users: {{count, number}}","eventsIn24h_one":"{{count, number}} event in 24 h","eventsIn24h_other":"{{count, number}} events in 24 h","noLink":"No link to the issue","openCancelled":"Opening cancelled","loadFailed":"Could not load issues","scopesHint":"Check the token scopes: the issue list needs event:read.","empty":"No issues found","emptyHint":"Change the query, filters or period.","loadMore":"More","loadingMore":"Loading…","search":"Search issues","searchHint":"Sentry search syntax: is:unresolved, level:error, assigned:me, release:latest, free text","backToList":"Back to issues"},"card":{"back":"Back","issueFailed":"Could not load the issue","eventFailed":"Could not load the event","issueNotFound":"Issue not found — it may have been deleted or merged","eventNotFound":"Event not found — it was deleted or is past the data retention period","eventTrimmed":"The event is too large — part of it was trimmed to fit the panel. Open it in Sentry for full details.","loadingEvent":"Loading event…","unassigned":"Unassigned","bookmarked":"Bookmarked","priority":"Priority","events":"Events","users":"Users","firstSeen":"First seen","lastSeen":"Last seen","firstRelease":"First release","lastRelease":"Last release","oldest":"Oldest event","prev":"Older event","next":"Newer event","latest":"Latest event","stacktrace":"Stack trace","newestFirst":"Most recent call first","oldestFirst":"Most recent call last","unhandled":"unhandled","noFrames":"No stack frames","thread":"Thread {{id}}","systemFrames_one":"{{count, number}} system frame","systemFrames_other":"{{count, number}} system frames","tags":"Tags","breadcrumbs":"Breadcrumbs","crumbsTrimmed":"Showing the last {{kept}} of {{total}}","crumbTime":"Time","crumbCategory":"Category","crumbMessage":"Message","request":"Request","query":"Query","fragment":"Fragment","contentType":"Content type","headers":"Headers","body":"Body","context":"Context","user":"User","release":"Release","os":"OS","browser":"Browser","runtime":"Runtime","device":"Device","platform":"Platform","statuses":{"unresolved":"Unresolved","resolved":"Resolved","ignored":"Archived","reprocessing":"Reprocessing"},"substatuses":{"ongoing":"Ongoing","new":"New","regressed":"Regressed","escalating":"Escalating","archived_until_escalating":"Until escalating","archived_until_condition_met":"Until condition met","archived_forever":"Forever"},"priorities":{"high":"High","medium":"Medium","low":"Low"}},"notify":{"status":"Sentry","statusNew_one":"Sentry · {{count}} new","statusNew_other":"Sentry · {{count}} new","title":"New Sentry issue · {{project}}","titleNoProject":"New Sentry issue","tooltipIdle":"Sentry: open tab","tooltipChecked":"{{connection}} — checked {{time}}","tooltipError":"{{connection}} — check failed {{time}}: {{error}}","tooltipPaused":"{{connection}} — Sentry rate limit, next check after {{time}}","checkNow":"Check now","checking":"Checking…","checkedAt":"Checked {{time}}","newIssues_one":"{{count}} new","newIssues_other":"{{count}} new","newIssuesHint":"Show new issues","checkNone":"No new issues","checkDone_one":"{{count}} new issue","checkDone_other":"{{count}} new issues","checkFailed":"Check failed: {{error}}"},"error":{"connection_not_found":"Connection not found — refresh the list","no_active_connection":"No active Sentry connection","invalid_url":"Invalid Sentry URL: it must start with https:// or http:// and contain no username or password","invalid_org":"Enter the organization slug (as in the Sentry URL: …/organizations/<slug>/)","invalid_token":"The token is missing or invalid — enter it in the connection settings","secrets_unavailable":"Secret storage is unavailable (no OS keyring) — the token cannot be saved","sentry_unauthorized":"Sentry rejected the token — it is invalid or expired","sentry_forbidden":"Access denied — the token lacks permissions. Check its scopes (the permissions table is in the connection form)","sentry_not_found":"Not found — check the URL and the organization slug","sentry_rate_limited":"Too many requests to Sentry — try again in a minute","sentry_unavailable":"Sentry server error — try again later","network_error":"Sentry is unreachable — check the URL and your network","timeout":"Sentry did not respond in time","bad_response":"The response does not look like the Sentry API — check the URL","answer_too_large":"The response is too large to show","answer_expired":"The response is no longer available — refresh"}},"ru":{"common":{"cancel":"Отмена","confirm":"Подтвердить","ok":"OK","save":"Сохранить","add":"Добавить","check":"Проверить","edit":"Изменить","delete":"Удалить","retry":"Повторить","reload":"Перезагрузить","refresh":"Обновить","actions":"Действия","openInSentry":"Открыть в Sentry"},"app":{"openInOrca":"Откройте панель внутри Orca"},"update":{"message":"Плагин Sentry обновлён. Перезагрузите панель (если Orca попросит — сначала одобрите)."},"time":{"justNow":"только что"},"toast":{"connectionAdded":"Подключение добавлено","connectionSaved":"Подключение сохранено","connectionDeleted":"Подключение удалено","workerNoReply":"Воркер не отвечает: {{error}}"},"scopes":{"eventRead":{"gives":"список issues, события, стектрейсы, теги, breadcrumbs"},"eventWrite":{"gives":"Resolve, Archive, Unresolve, Assign, Bookmark, Mark as seen"},"orgRead":{"gives":"проверка подключения, данные организации"},"projectRead":{"gives":"фильтр и имена проектов"},"memberRead":{"gives":"список участников для Assign"},"teamRead":{"gives":"Assign на команду"},"hint":"Нужно право {{section}}: {{level}} ({{scope}}) — {{gives}}","hintUnknown":"Нужен scope {{scope}}","notChecked":"не проверено","notCheckedHint":"Права токена не проверены — «Проверить» в меню подключения","missing":"нет прав: {{list}}","required":" (обязательно)","sectionNeeds":"{{section}}: нужен {{level}}{{required}} — {{gives}}","warning":{"orgToken":"Organization Token (sntrys_) имеет только scope org:ci — для issues нужен Personal Token (sntryu_).","missingScope":"У токена нет scope {{scope}}"},"helpSummary":"Какие права выбрать при создании токена","colSection":"Раздел формы","colChoose":"Выбрать","colGives":"Что даёт в плагине","helpNote":"* обязательно — без них issues не загрузятся; остальное включает отдельные действия. «Assign to me» — только Personal Token."},"connections":{"title":"Подключения","empty":"Нет подключений","emptyText":"Подключите self-hosted Sentry или sentry.io, чтобы видеть issues.","loadFailed":"Не удалось загрузить подключения","newTitle":"Новое подключение","editTitle":"Изменить подключение","fieldName":"Название","fieldUrl":"URL Sentry","urlHint":"sentry.io — https://sentry.io (регион: https://de.sentry.io); self-hosted — адрес вашего сервера","fieldOrg":"Организация (slug)","fieldToken":"Токен","fieldTokenNew":"Новый токен","tokenKeep":"Пусто — оставить текущий","tokenHint":"Personal Token (sntryu_). Хранится в системной связке ключей.","testing":"Проверяю подключение…","testOrg":"Организация: {{name}} ({{slug}})","testUser":"Пользователь: {{name}}","testNoUser":"Токен без пользователя (internal integration)","testScopes":"Scopes: {{list}}","testWarn":"Подключено, но есть предупреждения","testBad":"Токен не подходит","testOk":"Подключение работает","working":"{{name}}: подключение работает","workingOrg":"{{name}}: подключение работает ({{org}})","deleteTitle":"Удалить подключение?","deleteMessage":"«{{name}}» и его токен будут удалены.","makeActive":"Сделать активным","activeTitle":"Активное подключение","noToken":"нет токена","noTokenHint":"Токен не найден — измените подключение"},"periods":{"h1":"1 час","h24":"24 часа","d7":"7 дней","d14":"14 дней","d30":"30 дней","d90":"90 дней"},"sorts":{"date":"Последние","new":"Новые","freq":"Частые","user":"По пользователям"},"issues":{"allProjects":"Все проекты","allEnvironments":"Все окружения","project":"Проект","environment":"Окружение","period":"Период","sort":"Сортировка","lookupFailed":"Справочник не загружен: {{error}}","untitled":"(без заголовка)","lastEvent":"Последнее событие: {{date}}","assignedTo":"Назначено: {{name}}","eventsTitle":"Событий: {{count, number}}","usersTitle":"Пользователей: {{count, number}}","eventsIn24h_one":"{{count, number}} событие за 24 ч","eventsIn24h_few":"{{count, number}} события за 24 ч","eventsIn24h_many":"{{count, number}} событий за 24 ч","eventsIn24h_other":"{{count, number}} события за 24 ч","noLink":"Нет ссылки на issue","openCancelled":"Открытие отменено","loadFailed":"Не удалось загрузить issues","scopesHint":"Проверьте scopes токена: для списка issues нужен event:read.","empty":"Issues не найдены","emptyHint":"Измените запрос, фильтры или период.","loadMore":"Ещё","loadingMore":"Загрузка…","search":"Поиск issues","searchHint":"Синтаксис поиска Sentry: is:unresolved, level:error, assigned:me, release:latest, свободный текст","backToList":"К списку issues"},"card":{"back":"Назад","issueFailed":"Не удалось загрузить issue","eventFailed":"Не удалось загрузить событие","issueNotFound":"Issue не найден — возможно, удалён или объединён с другим","eventNotFound":"Событие не найдено — удалено или вышло за срок хранения","eventTrimmed":"Событие слишком большое — часть данных урезана, чтобы уместиться в панели. Полностью — в Sentry.","loadingEvent":"Загрузка события…","unassigned":"Не назначено","bookmarked":"В закладках","priority":"Приоритет","events":"События","users":"Пользователи","firstSeen":"Впервые","lastSeen":"Последнее","firstRelease":"Первый релиз","lastRelease":"Последний релиз","oldest":"Самое раннее событие","prev":"Предыдущее событие","next":"Следующее событие","latest":"Последнее событие","stacktrace":"Стектрейс","newestFirst":"Последний вызов сверху","oldestFirst":"Последний вызов снизу","unhandled":"не обработано","noFrames":"Нет кадров стека","thread":"Поток {{id}}","systemFrames_one":"{{count, number}} системный кадр","systemFrames_few":"{{count, number}} системных кадра","systemFrames_many":"{{count, number}} системных кадров","systemFrames_other":"{{count, number}} системного кадра","tags":"Теги","breadcrumbs":"Breadcrumbs","crumbsTrimmed":"Показаны последние {{kept}} из {{total}}","crumbTime":"Время","crumbCategory":"Категория","crumbMessage":"Сообщение","request":"Запрос","query":"Query","fragment":"Fragment","contentType":"Тип содержимого","headers":"Заголовки","body":"Тело","context":"Контекст","user":"Пользователь","release":"Релиз","os":"ОС","browser":"Браузер","runtime":"Среда выполнения","device":"Устройство","platform":"Платформа","statuses":{"unresolved":"Не решено","resolved":"Решено","ignored":"В архиве","reprocessing":"Переобработка"},"substatuses":{"ongoing":"Продолжается","new":"Новое","regressed":"Регрессия","escalating":"Нарастает","archived_until_escalating":"До нарастания","archived_until_condition_met":"До условия","archived_forever":"Навсегда"},"priorities":{"high":"Высокий","medium":"Средний","low":"Низкий"}},"notify":{"status":"Sentry","statusNew_one":"Sentry · {{count}} новый","statusNew_few":"Sentry · {{count}} новых","statusNew_many":"Sentry · {{count}} новых","statusNew_other":"Sentry · {{count}} новых","title":"Новый issue Sentry · {{project}}","titleNoProject":"Новый issue Sentry","tooltipIdle":"Sentry: открыть таб","tooltipChecked":"{{connection}} — проверено {{time}}","tooltipError":"{{connection}} — проверка не удалась {{time}}: {{error}}","tooltipPaused":"{{connection}} — лимит запросов Sentry, следующая проверка после {{time}}","checkNow":"Проверить сейчас","checking":"Проверка…","checkedAt":"Проверено {{time}}","newIssues_one":"{{count}} новый","newIssues_few":"{{count}} новых","newIssues_many":"{{count}} новых","newIssues_other":"{{count}} новых","newIssuesHint":"Показать новые issues","checkNone":"Новых issues нет","checkDone_one":"{{count}} новый issue","checkDone_few":"{{count}} новых issues","checkDone_many":"{{count}} новых issues","checkDone_other":"{{count}} новых issues","checkFailed":"Проверка не удалась: {{error}}"},"error":{"connection_not_found":"Подключение не найдено — обновите список","no_active_connection":"Нет активного подключения к Sentry","invalid_url":"Неверный URL Sentry: он должен начинаться с https:// или http:// и не содержать логин и пароль","invalid_org":"Укажите slug организации (как в URL Sentry: …/organizations/<slug>/)","invalid_token":"Токен не указан или не подходит — введите его в настройках подключения","secrets_unavailable":"Хранилище секретов недоступно (нет OS keyring) — токен сохранить нельзя","sentry_unauthorized":"Sentry отклонил токен — он неверный или истёк","sentry_forbidden":"Нет доступа — у токена не хватает прав. Проверьте scopes (таблица прав — в форме подключения)","sentry_not_found":"Не найдено — проверьте URL и slug организации","sentry_rate_limited":"Слишком много запросов к Sentry — повторите через минуту","sentry_unavailable":"Ошибка сервера Sentry — повторите позже","network_error":"Sentry недоступен — проверьте URL и сеть","timeout":"Sentry не ответил вовремя","bad_response":"Ответ не похож на Sentry API — проверьте URL","answer_too_large":"Ответ слишком большой, чтобы его показать","answer_expired":"Ответ больше недоступен — обновите"}}} /*@end*/;
+const I18N_CATALOGS = /*@catalogs*/ {"en":{"common":{"cancel":"Cancel","confirm":"Confirm","ok":"OK","save":"Save","add":"Add","check":"Test","edit":"Edit","delete":"Delete","retry":"Retry","reload":"Reload","refresh":"Refresh","actions":"Actions","openInSentry":"Open in Sentry"},"app":{"openInOrca":"Open the panel inside Orca"},"update":{"message":"The Sentry plugin was updated. Reload the panel (if Orca asks, approve it first)."},"time":{"justNow":"just now"},"toast":{"connectionAdded":"Connection added","connectionSaved":"Connection saved","connectionDeleted":"Connection deleted","workerNoReply":"The worker is not responding: {{error}}"},"scopes":{"eventRead":{"gives":"issue list, events, stack traces, tags, breadcrumbs"},"eventWrite":{"gives":"Resolve, Archive, Unresolve, Assign, Bookmark, Mark as seen"},"orgRead":{"gives":"connection check, organization data"},"projectRead":{"gives":"project filter and names"},"memberRead":{"gives":"member list for Assign"},"teamRead":{"gives":"Assign to a team"},"hint":"Permission needed: {{section}}: {{level}} ({{scope}}) — {{gives}}","hintUnknown":"Scope {{scope}} is required","notChecked":"not checked","notCheckedHint":"Token permissions are not checked — use “Test” in the connection menu","missing":"missing: {{list}}","required":" (required)","sectionNeeds":"{{section}}: {{level}} needed{{required}} — {{gives}}","warning":{"orgToken":"An Organization Token (sntrys_) only has the org:ci scope — issues need a Personal Token (sntryu_).","missingScope":"The token lacks the {{scope}} scope"},"helpSummary":"Which permissions to pick when creating the token","colSection":"Form section","colChoose":"Choose","colGives":"What it gives the plugin","helpNote":"* required — without them issues will not load; the rest enable individual actions. “Assign to me” works with a Personal Token only."},"connections":{"title":"Connections","empty":"No connections","emptyText":"Connect a self-hosted Sentry or sentry.io to see issues.","loadFailed":"Could not load connections","newTitle":"New connection","editTitle":"Edit connection","fieldName":"Name","fieldUrl":"Sentry URL","urlHint":"sentry.io — https://sentry.io (region: https://de.sentry.io); self-hosted — your server address","fieldOrg":"Organization (slug)","fieldToken":"Token","fieldTokenNew":"New token","tokenKeep":"Leave empty to keep the current one","tokenHint":"Personal Token (sntryu_). Stored in the system keychain.","testing":"Testing the connection…","testOrg":"Organization: {{name}} ({{slug}})","testUser":"User: {{name}}","testNoUser":"Token without a user (internal integration)","testScopes":"Scopes: {{list}}","testWarn":"Connected, but there are warnings","testBad":"The token does not fit","testOk":"The connection works","working":"{{name}}: the connection works","workingOrg":"{{name}}: the connection works ({{org}})","deleteTitle":"Delete the connection?","deleteMessage":"“{{name}}” and its token will be deleted.","makeActive":"Make active","activeTitle":"Active connection","noToken":"no token","noTokenHint":"Token not found — edit the connection"},"periods":{"h1":"1 hour","h24":"24 hours","d7":"7 days","d14":"14 days","d30":"30 days","d90":"90 days"},"sorts":{"date":"Latest","new":"Newest","freq":"Most frequent","user":"Most users"},"issues":{"allProjects":"All projects","allEnvironments":"All environments","project":"Project","environment":"Environment","period":"Period","sort":"Sort","lookupFailed":"Lookup not loaded: {{error}}","untitled":"(untitled)","lastEvent":"Last event: {{date}}","assignedTo":"Assigned to: {{name}}","eventsTitle":"Events: {{count, number}}","usersTitle":"Users: {{count, number}}","eventsIn24h_one":"{{count, number}} event in 24 h","eventsIn24h_other":"{{count, number}} events in 24 h","noLink":"No link to the issue","openCancelled":"Opening cancelled","loadFailed":"Could not load issues","scopesHint":"Check the token scopes: the issue list needs event:read.","empty":"No issues found","emptyHint":"Change the query, filters or period.","loadMore":"More","loadingMore":"Loading…","search":"Search issues","searchHint":"Sentry search syntax: is:unresolved, level:error, assigned:me, release:latest, free text","backToList":"Back to issues"},"card":{"back":"Back","issueFailed":"Could not load the issue","eventFailed":"Could not load the event","issueNotFound":"Issue not found — it may have been deleted or merged","eventNotFound":"Event not found — it was deleted or is past the data retention period","eventTrimmed":"The event is too large — part of it was trimmed to fit the panel. Open it in Sentry for full details.","loadingEvent":"Loading event…","unassigned":"Unassigned","bookmarked":"Bookmarked","priority":"Priority","events":"Events","users":"Users","firstSeen":"First seen","lastSeen":"Last seen","firstRelease":"First release","lastRelease":"Last release","oldest":"Oldest event","prev":"Older event","next":"Newer event","latest":"Latest event","stacktrace":"Stack trace","newestFirst":"Most recent call first","oldestFirst":"Most recent call last","unhandled":"unhandled","noFrames":"No stack frames","thread":"Thread {{id}}","systemFrames_one":"{{count, number}} system frame","systemFrames_other":"{{count, number}} system frames","tags":"Tags","breadcrumbs":"Breadcrumbs","crumbsTrimmed":"Showing the last {{kept}} of {{total}}","crumbTime":"Time","crumbCategory":"Category","crumbMessage":"Message","request":"Request","query":"Query","fragment":"Fragment","contentType":"Content type","headers":"Headers","body":"Body","context":"Context","user":"User","release":"Release","os":"OS","browser":"Browser","runtime":"Runtime","device":"Device","platform":"Platform","statuses":{"unresolved":"Unresolved","resolved":"Resolved","ignored":"Archived","reprocessing":"Reprocessing"},"substatuses":{"ongoing":"Ongoing","new":"New","regressed":"Regressed","escalating":"Escalating","archived_until_escalating":"Until escalating","archived_until_condition_met":"Until condition met","archived_forever":"Forever"},"priorities":{"high":"High","medium":"Medium","low":"Low"}},"notify":{"status":"Sentry","statusNew_one":"Sentry · {{count}} new","statusNew_other":"Sentry · {{count}} new","title":"New Sentry issue · {{project}}","titleNoProject":"New Sentry issue","tooltipIdle":"Sentry: open tab","tooltipChecked":"{{connection}} — checked {{time}}","tooltipError":"{{connection}} — check failed {{time}}: {{error}}","tooltipPaused":"{{connection}} — Sentry rate limit, next check after {{time}}","checkNow":"Check now","checking":"Checking…","checkedAt":"Checked {{time}}","newIssues_one":"{{count}} new","newIssues_other":"{{count}} new","newIssuesHint":"Show new issues","checkNone":"No new issues","checkDone_one":"{{count}} new issue","checkDone_other":"{{count}} new issues","checkFailed":"Check failed: {{error}}"},"actions":{"resolve":"Resolve","resolveNextRelease":"Resolve in next release","unresolve":"Unresolve","archive":"Archive","archiveUntilEscalating":"Until escalating","archiveForHours_one":"For {{count, number}} hour","archiveForHours_other":"For {{count, number}} hours","archiveForDays_one":"For {{count, number}} day","archiveForDays_other":"For {{count, number}} days","archiveForever":"Forever","archiveForeverTitle":"Archive forever?","archiveForeverText":"The issue will stay archived even if it escalates — new events will not bring it back to the unresolved list.","archiveForeverOk":"Archive forever","assign":"Assign","assignMe":"Assign to me","unassign":"Unassign","members":"Members","teams":"Teams","searchPeople":"Find a member or team…","noAccess":"No access","nobody":"Nobody here","loading":"Loading…","bookmark":"Bookmark","unbookmark":"Remove bookmark","markSeen":"Mark as seen","timeoutRechecked":"Sentry did not respond in time — the action may have been applied; re-reading the issue","done":{"resolved":"Resolved","resolvedNextRelease":"Resolved in next release","archived":"Archived","unresolved":"Unresolved","assigned":"Assigned to {{name}}","unassigned":"Unassigned","bookmarked":"Bookmarked","unbookmarked":"Bookmark removed","seen":"Marked as seen"}},"error":{"connection_not_found":"Connection not found — refresh the list","no_active_connection":"No active Sentry connection","invalid_url":"Invalid Sentry URL: it must start with https:// or http:// and contain no username or password","invalid_org":"Enter the organization slug (as in the Sentry URL: …/organizations/<slug>/)","invalid_token":"The token is missing or invalid — enter it in the connection settings","secrets_unavailable":"Secret storage is unavailable (no OS keyring) — the token cannot be saved","sentry_unauthorized":"Sentry rejected the token — it is invalid or expired","sentry_forbidden":"Access denied — the token lacks permissions. Check its scopes (the permissions table is in the connection form)","sentry_not_found":"Not found — check the URL and the organization slug","sentry_rate_limited":"Too many requests to Sentry — try again in a minute","sentry_unavailable":"Sentry server error — try again later","network_error":"Sentry is unreachable — check the URL and your network","timeout":"Sentry did not respond in time","bad_response":"The response does not look like the Sentry API — check the URL","answer_too_large":"The response is too large to show","answer_expired":"The response is no longer available — refresh","invalid_params":"Invalid request parameters"}},"ru":{"common":{"cancel":"Отмена","confirm":"Подтвердить","ok":"OK","save":"Сохранить","add":"Добавить","check":"Проверить","edit":"Изменить","delete":"Удалить","retry":"Повторить","reload":"Перезагрузить","refresh":"Обновить","actions":"Действия","openInSentry":"Открыть в Sentry"},"app":{"openInOrca":"Откройте панель внутри Orca"},"update":{"message":"Плагин Sentry обновлён. Перезагрузите панель (если Orca попросит — сначала одобрите)."},"time":{"justNow":"только что"},"toast":{"connectionAdded":"Подключение добавлено","connectionSaved":"Подключение сохранено","connectionDeleted":"Подключение удалено","workerNoReply":"Воркер не отвечает: {{error}}"},"scopes":{"eventRead":{"gives":"список issues, события, стектрейсы, теги, breadcrumbs"},"eventWrite":{"gives":"Resolve, Archive, Unresolve, Assign, Bookmark, Mark as seen"},"orgRead":{"gives":"проверка подключения, данные организации"},"projectRead":{"gives":"фильтр и имена проектов"},"memberRead":{"gives":"список участников для Assign"},"teamRead":{"gives":"Assign на команду"},"hint":"Нужно право {{section}}: {{level}} ({{scope}}) — {{gives}}","hintUnknown":"Нужен scope {{scope}}","notChecked":"не проверено","notCheckedHint":"Права токена не проверены — «Проверить» в меню подключения","missing":"нет прав: {{list}}","required":" (обязательно)","sectionNeeds":"{{section}}: нужен {{level}}{{required}} — {{gives}}","warning":{"orgToken":"Organization Token (sntrys_) имеет только scope org:ci — для issues нужен Personal Token (sntryu_).","missingScope":"У токена нет scope {{scope}}"},"helpSummary":"Какие права выбрать при создании токена","colSection":"Раздел формы","colChoose":"Выбрать","colGives":"Что даёт в плагине","helpNote":"* обязательно — без них issues не загрузятся; остальное включает отдельные действия. «Assign to me» — только Personal Token."},"connections":{"title":"Подключения","empty":"Нет подключений","emptyText":"Подключите self-hosted Sentry или sentry.io, чтобы видеть issues.","loadFailed":"Не удалось загрузить подключения","newTitle":"Новое подключение","editTitle":"Изменить подключение","fieldName":"Название","fieldUrl":"URL Sentry","urlHint":"sentry.io — https://sentry.io (регион: https://de.sentry.io); self-hosted — адрес вашего сервера","fieldOrg":"Организация (slug)","fieldToken":"Токен","fieldTokenNew":"Новый токен","tokenKeep":"Пусто — оставить текущий","tokenHint":"Personal Token (sntryu_). Хранится в системной связке ключей.","testing":"Проверяю подключение…","testOrg":"Организация: {{name}} ({{slug}})","testUser":"Пользователь: {{name}}","testNoUser":"Токен без пользователя (internal integration)","testScopes":"Scopes: {{list}}","testWarn":"Подключено, но есть предупреждения","testBad":"Токен не подходит","testOk":"Подключение работает","working":"{{name}}: подключение работает","workingOrg":"{{name}}: подключение работает ({{org}})","deleteTitle":"Удалить подключение?","deleteMessage":"«{{name}}» и его токен будут удалены.","makeActive":"Сделать активным","activeTitle":"Активное подключение","noToken":"нет токена","noTokenHint":"Токен не найден — измените подключение"},"periods":{"h1":"1 час","h24":"24 часа","d7":"7 дней","d14":"14 дней","d30":"30 дней","d90":"90 дней"},"sorts":{"date":"Последние","new":"Новые","freq":"Частые","user":"По пользователям"},"issues":{"allProjects":"Все проекты","allEnvironments":"Все окружения","project":"Проект","environment":"Окружение","period":"Период","sort":"Сортировка","lookupFailed":"Справочник не загружен: {{error}}","untitled":"(без заголовка)","lastEvent":"Последнее событие: {{date}}","assignedTo":"Назначено: {{name}}","eventsTitle":"Событий: {{count, number}}","usersTitle":"Пользователей: {{count, number}}","eventsIn24h_one":"{{count, number}} событие за 24 ч","eventsIn24h_few":"{{count, number}} события за 24 ч","eventsIn24h_many":"{{count, number}} событий за 24 ч","eventsIn24h_other":"{{count, number}} события за 24 ч","noLink":"Нет ссылки на issue","openCancelled":"Открытие отменено","loadFailed":"Не удалось загрузить issues","scopesHint":"Проверьте scopes токена: для списка issues нужен event:read.","empty":"Issues не найдены","emptyHint":"Измените запрос, фильтры или период.","loadMore":"Ещё","loadingMore":"Загрузка…","search":"Поиск issues","searchHint":"Синтаксис поиска Sentry: is:unresolved, level:error, assigned:me, release:latest, свободный текст","backToList":"К списку issues"},"card":{"back":"Назад","issueFailed":"Не удалось загрузить issue","eventFailed":"Не удалось загрузить событие","issueNotFound":"Issue не найден — возможно, удалён или объединён с другим","eventNotFound":"Событие не найдено — удалено или вышло за срок хранения","eventTrimmed":"Событие слишком большое — часть данных урезана, чтобы уместиться в панели. Полностью — в Sentry.","loadingEvent":"Загрузка события…","unassigned":"Не назначено","bookmarked":"В закладках","priority":"Приоритет","events":"События","users":"Пользователи","firstSeen":"Впервые","lastSeen":"Последнее","firstRelease":"Первый релиз","lastRelease":"Последний релиз","oldest":"Самое раннее событие","prev":"Предыдущее событие","next":"Следующее событие","latest":"Последнее событие","stacktrace":"Стектрейс","newestFirst":"Последний вызов сверху","oldestFirst":"Последний вызов снизу","unhandled":"не обработано","noFrames":"Нет кадров стека","thread":"Поток {{id}}","systemFrames_one":"{{count, number}} системный кадр","systemFrames_few":"{{count, number}} системных кадра","systemFrames_many":"{{count, number}} системных кадров","systemFrames_other":"{{count, number}} системного кадра","tags":"Теги","breadcrumbs":"Breadcrumbs","crumbsTrimmed":"Показаны последние {{kept}} из {{total}}","crumbTime":"Время","crumbCategory":"Категория","crumbMessage":"Сообщение","request":"Запрос","query":"Query","fragment":"Fragment","contentType":"Тип содержимого","headers":"Заголовки","body":"Тело","context":"Контекст","user":"Пользователь","release":"Релиз","os":"ОС","browser":"Браузер","runtime":"Среда выполнения","device":"Устройство","platform":"Платформа","statuses":{"unresolved":"Не решено","resolved":"Решено","ignored":"В архиве","reprocessing":"Переобработка"},"substatuses":{"ongoing":"Продолжается","new":"Новое","regressed":"Регрессия","escalating":"Нарастает","archived_until_escalating":"До нарастания","archived_until_condition_met":"До условия","archived_forever":"Навсегда"},"priorities":{"high":"Высокий","medium":"Средний","low":"Низкий"}},"notify":{"status":"Sentry","statusNew_one":"Sentry · {{count}} новый","statusNew_few":"Sentry · {{count}} новых","statusNew_many":"Sentry · {{count}} новых","statusNew_other":"Sentry · {{count}} новых","title":"Новый issue Sentry · {{project}}","titleNoProject":"Новый issue Sentry","tooltipIdle":"Sentry: открыть таб","tooltipChecked":"{{connection}} — проверено {{time}}","tooltipError":"{{connection}} — проверка не удалась {{time}}: {{error}}","tooltipPaused":"{{connection}} — лимит запросов Sentry, следующая проверка после {{time}}","checkNow":"Проверить сейчас","checking":"Проверка…","checkedAt":"Проверено {{time}}","newIssues_one":"{{count}} новый","newIssues_few":"{{count}} новых","newIssues_many":"{{count}} новых","newIssues_other":"{{count}} новых","newIssuesHint":"Показать новые issues","checkNone":"Новых issues нет","checkDone_one":"{{count}} новый issue","checkDone_few":"{{count}} новых issues","checkDone_many":"{{count}} новых issues","checkDone_other":"{{count}} новых issues","checkFailed":"Проверка не удалась: {{error}}"},"actions":{"resolve":"Решить","resolveNextRelease":"Решить в следующем релизе","unresolve":"Вернуть в нерешённые","archive":"В архив","archiveUntilEscalating":"До нарастания","archiveForHours_one":"На {{count, number}} час","archiveForHours_few":"На {{count, number}} часа","archiveForHours_many":"На {{count, number}} часов","archiveForHours_other":"На {{count, number}} часа","archiveForDays_one":"На {{count, number}} день","archiveForDays_few":"На {{count, number}} дня","archiveForDays_many":"На {{count, number}} дней","archiveForDays_other":"На {{count, number}} дня","archiveForever":"Навсегда","archiveForeverTitle":"Архивировать навсегда?","archiveForeverText":"Issue останется в архиве, даже если начнёт нарастать, — новые события не вернут её в список нерешённых.","archiveForeverOk":"В архив навсегда","assign":"Назначить","assignMe":"Назначить на меня","unassign":"Снять назначение","members":"Участники","teams":"Команды","searchPeople":"Найти участника или команду…","noAccess":"Нет доступа","nobody":"Никого нет","loading":"Загрузка…","bookmark":"В закладки","unbookmark":"Убрать из закладок","markSeen":"Отметить просмотренной","timeoutRechecked":"Sentry не ответил вовремя — действие могло примениться; перечитываю issue","done":{"resolved":"Решено","resolvedNextRelease":"Решено в следующем релизе","archived":"В архиве","unresolved":"Возвращено в нерешённые","assigned":"Назначено: {{name}}","unassigned":"Назначение снято","bookmarked":"Добавлено в закладки","unbookmarked":"Убрано из закладок","seen":"Отмечено просмотренной"}},"error":{"connection_not_found":"Подключение не найдено — обновите список","no_active_connection":"Нет активного подключения к Sentry","invalid_url":"Неверный URL Sentry: он должен начинаться с https:// или http:// и не содержать логин и пароль","invalid_org":"Укажите slug организации (как в URL Sentry: …/organizations/<slug>/)","invalid_token":"Токен не указан или не подходит — введите его в настройках подключения","secrets_unavailable":"Хранилище секретов недоступно (нет OS keyring) — токен сохранить нельзя","sentry_unauthorized":"Sentry отклонил токен — он неверный или истёк","sentry_forbidden":"Нет доступа — у токена не хватает прав. Проверьте scopes (таблица прав — в форме подключения)","sentry_not_found":"Не найдено — проверьте URL и slug организации","sentry_rate_limited":"Слишком много запросов к Sentry — повторите через минуту","sentry_unavailable":"Ошибка сервера Sentry — повторите позже","network_error":"Sentry недоступен — проверьте URL и сеть","timeout":"Sentry не ответил вовремя","bad_response":"Ответ не похож на Sentry API — проверьте URL","answer_too_large":"Ответ слишком большой, чтобы его показать","answer_expired":"Ответ больше недоступен — обновите","invalid_params":"Неверные параметры запроса"}}} /*@end*/;
 
 /** BCP-47 из настройки Orca → поддерживаемый язык ('ru' | 'en'); неизвестный/пустой → 'en'. */
 function pickLocale(tag) {
@@ -1338,7 +1392,7 @@ const { t, exists: tExists, fmtDate, fmtRelative, fmtNumber } = createI18n(LOCAL
 // С воркером (worker/main.mjs) говорит через orca.plugin.request; имена хендлеров инлайнит build.
 
 // Подставляется tools/build.mjs из worker/protocol.mjs — не редактировать руками.
-const REQ = /*@protocol*/ {"ping":"ping","answerPart":"answer.part","connectionsList":"connections.list","connectionsSave":"connections.save","connectionsDelete":"connections.delete","connectionsSetActive":"connections.setActive","connectionsTest":"connections.test","issuesList":"issues.list","issuesGet":"issues.get","issuesEvent":"issues.event","projectsList":"projects.list","environmentsList":"environments.list","notifyCheck":"notify.check","notifyLocale":"notify.locale"} /*@end*/
+const REQ = /*@protocol*/ {"ping":"ping","answerPart":"answer.part","connectionsList":"connections.list","connectionsSave":"connections.save","connectionsDelete":"connections.delete","connectionsSetActive":"connections.setActive","connectionsTest":"connections.test","issuesList":"issues.list","issuesGet":"issues.get","issuesEvent":"issues.event","projectsList":"projects.list","environmentsList":"environments.list","notifyCheck":"notify.check","notifyLocale":"notify.locale","issuesUpdate":"issues.update","membersList":"members.list","teamsList":"teams.list","usersMe":"users.me"} /*@end*/
 
 /* ---------- DOM-примитивы: текст только через text node (guardrail 5) ---------- */
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -1400,6 +1454,11 @@ const ICONS = {
   first: '<path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/>',
   last: '<path d="m13 17 5-5-5-5M6 17l5-5-5-5"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  archive: '<path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  bookmark: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  close: '<path d="M18 6 6 18M6 6l12 12"/>',
 };
 function icon(name, size = 14) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -1701,10 +1760,29 @@ function dialog({
 const confirmBox = (title, message, ok = t('common.confirm'), danger = false) =>
   dialog({ title, message, ok, danger, stack: !!document.querySelector('.overlay') }).then((r) => r !== null);
 
-/** items: { label, icon, onClick, danger, disabled, hint, badge } | '-' | { header }; anchor — элемент или { x, y }. */
-function menu(anchor, items) {
+/**
+ * items: { label, icon, onClick, danger, disabled, hint, badge, title, search } | '-' | { header }; anchor — элемент
+ * или { x, y }. opts.search — поле фильтра сверху: пункты сравниваются по `search ?? label`.
+ */
+function menu(anchor, items, opts = {}) {
   closeOverlays('.menu'); // меню может открыться из диалога — диалоги не трогаем
-  const el = h('div', { class: 'menu', role: 'menu' });
+  const el = h('div', { class: `menu${opts.search ? ' searchable' : ''}`, role: 'menu' });
+  const filter = opts.search && h('input', { type: 'search', class: 'menu-search', placeholder: opts.search });
+  if (filter) {
+    el.append(filter);
+    filter.addEventListener('input', () => {
+      const q = filter.value.trim().toLowerCase();
+      for (const b of el.querySelectorAll(':scope > button[data-search]')) {
+        b.hidden = !!q && !b.dataset.search.includes(q);
+      }
+    });
+    filter.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        el.querySelector(':scope > button:not(:disabled):not([hidden])')?.click();
+      }
+    });
+  }
   for (const it of items) {
     if (!it) {
       continue;
@@ -1720,6 +1798,8 @@ function menu(anchor, items) {
           {
             class: it.danger ? 'danger' : null,
             disabled: !!it.disabled,
+            title: it.title,
+            'data-search': filter ? String(it.search ?? it.label).toLowerCase() : null,
             role: 'menuitem',
             onClick: () => {
               close();
@@ -1758,7 +1838,7 @@ function menu(anchor, items) {
         anchor.focus?.();
       }
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      const btns = [...el.querySelectorAll(':scope > button:not(:disabled)')];
+      const btns = [...el.querySelectorAll(':scope > button:not(:disabled):not([hidden])')];
       if (!btns.length) {
         return;
       }
@@ -1778,6 +1858,7 @@ function menu(anchor, items) {
     el.remove();
   }
   el.dispose = close;
+  filter?.focus();
   return el;
 }
 
@@ -2412,14 +2493,20 @@ function issueRow(it) {
     openInSentry(it.permalink);
   };
   const assignee = it.assignedTo?.name;
+  // Решённая/архивная строка остаётся до следующего рефреша списка — зачёркнутой, со статусом (ORC-7).
+  const closed = it.status && it.status !== 'unresolved';
   return h(
     'div',
     {
-      class: `issue lvl-${level}${it.id === state.selectedId ? ' selected' : ''}${it.hasSeen ? '' : ' unseen'}`,
+      class: `issue lvl-${level}${it.id === state.selectedId ? ' selected' : ''}${it.hasSeen ? '' : ' unseen'}${closed ? ' closed' : ''}`,
       role: 'button',
       tabindex: '0',
       'data-id': it.id,
       onClick: () => selectIssue(it.id),
+      onContextmenu: (e) => {
+        e.preventDefault();
+        issueMenu({ x: e.clientX, y: e.clientY }, it);
+      },
       onKeydown: (e) => {
         if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
           e.preventDefault();
@@ -2436,6 +2523,8 @@ function issueRow(it) {
         'div',
         { class: 'issue-meta' },
         h('button', { class: 'issue-short', title: t('common.openInSentry'), onClick: open }, it.shortId || it.id),
+        closed && h('span', { class: `badge st-${it.status}` }, enumLabel('statuses', it.status)),
+        it.isBookmarked && h('span', { class: 'issue-flag', title: t('card.bookmarked') }, icon('bookmark', 11)),
         it.project.slug && h('span', { class: 'ellipsis' }, it.project.slug),
         it.lastSeen &&
           h('span', { title: t('issues.lastEvent', { date: absTime(it.lastSeen) }) }, relTime(it.lastSeen)),
@@ -2473,6 +2562,20 @@ function issueRow(it) {
         onClick: open,
       },
       icon('external', 13),
+    ),
+    h(
+      'button',
+      {
+        class: 'icon-btn issue-more',
+        title: t('common.actions'),
+        'aria-label': t('common.actions'),
+        'aria-haspopup': 'menu',
+        onClick: (e) => {
+          e.stopPropagation();
+          issueMenu(e.currentTarget, it);
+        },
+      },
+      icon('more', 13),
     ),
   );
 }
@@ -2866,6 +2969,7 @@ function cardHead() {
       ),
       it.isBookmarked && h('span', { class: 'badge' }, t('card.bookmarked')),
     ),
+    cardActions(it),
     h(
       'div',
       { class: 'card-stats' },
@@ -3257,6 +3361,393 @@ async function viewIssue() {
   return node;
 }
 
+/* ---------- действия над issue (ORC-7): patch строят только actions.*, мутация — только issues.update ---------- */
+// EV_ISSUES_CHANGED: `{ ids, connectionId }` — после PUT (здесь); `{ fresh, checkedAt }` — поллер ORC-8 (notify-bar).
+const UPDATE_TIMEOUT_MS = 40000; // PUT + перечитывание issues — запросы к Sentry по 15 с
+// Строке списка из ответа берём только поля, которые меняют действия: в issues.get нет level/stats строки.
+const ACTION_FIELDS = ['status', 'substatus', 'assignedTo', 'isBookmarked', 'hasSeen'];
+// issues.changed от собственного PUT не перечитывает строки: иначе Resolve сразу убрал бы строку из is:unresolved.
+const OWN_UPDATE_TTL_MS = 60000;
+const MAX_CHANGED_READBACK = 10;
+const ownUpdates = new Map(); // id → до какого момента событие считать своим
+// Пока по id идёт действие, новые над ним не принимаются: двойной клик по Resolve иначе послал бы и Unresolve
+// (кнопка на том же месте синхронно перерисовывается).
+const pendingAct = new Set();
+const isBusy = (id) => pendingAct.has(id);
+
+/** Копии issue в панели для подключения: строка списка и открытая карточка (каждая — своего подключения). */
+const issueCopies = (id, connectionId) =>
+  [
+    iss.connId === connectionId && iss.items.find((i) => i.id === id),
+    card.connId === connectionId && card.issue?.id === id && card.issue,
+  ].filter(Boolean);
+// Bookmark, Mark as seen и «Мне» — per-user: у integration/org-токена Sentry их не хранит (research §2, ADR 0006).
+const perUserToken = (conn) => conn?.tokenKind !== 'integration' && conn?.tokenKind !== 'org';
+const isTimeout = (e) => errCode(e) === 'timeout' || e?.code === 'timeout' || /timed? ?out/i.test(e?.message || '');
+
+function rerenderIssues(ids) {
+  for (const row of document.querySelectorAll('.issue')) {
+    const it = ids.includes(row.dataset.id) && iss.items.find((i) => i.id === row.dataset.id);
+    if (it) {
+      row.replaceWith(issueRow(it));
+    }
+  }
+  if (state.view === 'issue' && ids.includes(card.issue?.id)) {
+    renderCardHead();
+  }
+}
+
+// Как Sentry выставляет substatus сам: unresolve → ongoing, архив на срок → until condition met.
+function optimisticFields(patch, assignee) {
+  const out = {};
+  if (patch.status) {
+    out.status = patch.status;
+    out.substatus =
+      patch.substatus ??
+      (patch.status === 'unresolved' ? 'ongoing' : patch.status === 'ignored' ? 'archived_until_condition_met' : null);
+  }
+  if ('assignedTo' in patch) {
+    out.assignedTo = assignee ?? null;
+  }
+  for (const k of ['isBookmarked', 'hasSeen']) {
+    if (k in patch) {
+      out[k] = patch[k];
+    }
+  }
+  return out;
+}
+
+function applyFresh(fresh, connectionId) {
+  const row = iss.connId === connectionId && iss.items.find((i) => i.id === fresh.id);
+  if (row) {
+    for (const k of ACTION_FIELDS) {
+      row[k] = fresh[k];
+    }
+  }
+  if (card.connId === connectionId && card.issue?.id === fresh.id) {
+    card.issue = fresh;
+  }
+}
+
+// Таймаут не значит «не применилось»: PUT мог дойти до Sentry — вместо отката перечитываем фактическое состояние.
+async function rereadIssues(ids, connectionId) {
+  const res = await Promise.allSettled(ids.map((id) => request(REQ.issuesGet, { connectionId, id }, CARD_TIMEOUT_MS)));
+  if (state.conn?.id !== connectionId) {
+    return;
+  }
+  for (const r of res) {
+    if (r.status === 'fulfilled' && r.value?.id) {
+      applyFresh(r.value, connectionId);
+    }
+  }
+}
+
+/**
+ * Оптимистично меняет строку и карточку, шлёт issues.update; ошибка — откат и тост. connectionId фиксируется при
+ * рисовании кнопки/меню: сменили подключение, пока открыт confirm или меню, — ничего не шлём.
+ */
+async function updateIssues(ids, patch, { connectionId, done, assignee } = {}) {
+  if (!connectionId || state.conn?.id !== connectionId || ids.some(isBusy)) {
+    return;
+  }
+  const snapshots = [];
+  for (const id of ids) {
+    pendingAct.add(id);
+    ownUpdates.set(id, Date.now() + OWN_UPDATE_TTL_MS);
+    for (const copy of issueCopies(id, connectionId)) {
+      snapshots.push([copy, Object.fromEntries(ACTION_FIELDS.map((k) => [k, copy[k]]))]);
+      Object.assign(copy, optimisticFields(patch, assignee));
+    }
+  }
+  rerenderIssues(ids);
+  const sameConn = () => state.conn?.id === connectionId;
+  try {
+    const r = await request(REQ.issuesUpdate, { connectionId, ids, patch }, UPDATE_TIMEOUT_MS);
+    if (sameConn()) {
+      for (const fresh of r?.updated || []) {
+        applyFresh(fresh, connectionId);
+      }
+    }
+    toast(done);
+  } catch (e) {
+    if (isTimeout(e)) {
+      toast(t('actions.timeoutRechecked'), 'error');
+      await rereadIssues(ids, connectionId);
+    } else {
+      if (sameConn()) {
+        for (const [copy, before] of snapshots) {
+          Object.assign(copy, before);
+        }
+      }
+      // 403 на PUT — почти всегда нет event:write (снимок scopes мог устареть, ADR 0006): подсказываем, что выдать.
+      const forbidden = e?.status === 403 || errCode(e) === 'sentry_forbidden';
+      toast(forbidden ? `${errText(e)}. ${scopeHint('event:write')}` : errText(e), 'error');
+    }
+  } finally {
+    for (const id of ids) {
+      pendingAct.delete(id);
+    }
+  }
+  rerenderIssues(ids);
+}
+
+const ARCHIVE_FOR = [
+  [60, 'actions.archiveForHours', 1],
+  [1440, 'actions.archiveForHours', 24],
+  [10080, 'actions.archiveForDays', 7],
+];
+
+/**
+ * Именованные действия (контракт ORC-7): единственное место, где собирается patch для issues.update.
+ * actions.<name>(ids, arg, connectionId) — connectionId подключения, на котором нарисованы кнопка или меню.
+ */
+const actions = {
+  resolve: (ids, _arg, connectionId) =>
+    updateIssues(ids, { status: 'resolved' }, { connectionId, done: t('actions.done.resolved') }),
+  resolveNextRelease: (ids, _arg, connectionId) =>
+    updateIssues(
+      ids,
+      { status: 'resolved', statusDetails: { inNextRelease: true } },
+      { connectionId, done: t('actions.done.resolvedNextRelease') },
+    ),
+  archiveUntilEscalating: (ids, _arg, connectionId) =>
+    updateIssues(
+      ids,
+      { status: 'ignored', substatus: 'archived_until_escalating' },
+      { connectionId, done: t('actions.done.archived') },
+    ),
+  archiveForever: async (ids, _arg, connectionId) => {
+    const ok = await confirmBox(
+      t('actions.archiveForeverTitle'),
+      t('actions.archiveForeverText'),
+      t('actions.archiveForeverOk'),
+      true,
+    );
+    if (ok) {
+      await updateIssues(
+        ids,
+        { status: 'ignored', substatus: 'archived_forever' },
+        { connectionId, done: t('actions.done.archived') },
+      );
+    }
+  },
+  archiveFor: (ids, minutes, connectionId) =>
+    updateIssues(
+      ids,
+      { status: 'ignored', statusDetails: { ignoreDuration: minutes } },
+      { connectionId, done: t('actions.done.archived') },
+    ),
+  unresolve: (ids, _arg, connectionId) =>
+    updateIssues(ids, { status: 'unresolved' }, { connectionId, done: t('actions.done.unresolved') }),
+  // actor: { type: 'user'|'team', id, name } | null — снять назначение.
+  assign: (ids, actor, connectionId) =>
+    updateIssues(
+      ids,
+      { assignedTo: actor ? `${actor.type}:${actor.id}` : '' },
+      {
+        connectionId,
+        assignee: actor,
+        done: actor ? t('actions.done.assigned', { name: actor.name }) : t('actions.done.unassigned'),
+      },
+    ),
+  bookmark: (ids, on, connectionId) =>
+    updateIssues(
+      ids,
+      { isBookmarked: on },
+      { connectionId, done: on ? t('actions.done.bookmarked') : t('actions.done.unbookmarked') },
+    ),
+  markSeen: (ids, _arg, connectionId) =>
+    updateIssues(ids, { hasSeen: true }, { connectionId, done: t('actions.done.seen') }),
+};
+
+/** Неактивность по scopes (can() из ORC-10): null — не проверено, действие разрешено; 403 всё равно ловим. */
+const deniedBy = (scope) => (can(state.conn, scope) === false ? { disabled: true, title: scopeHint(scope) } : {});
+
+function archiveItems(ids, connectionId) {
+  return [
+    {
+      label: t('actions.archiveUntilEscalating'),
+      onClick: () => actions.archiveUntilEscalating(ids, null, connectionId),
+    },
+    ...ARCHIVE_FOR.map(([minutes, key, count]) => ({
+      label: t(key, { count }),
+      onClick: () => actions.archiveFor(ids, minutes, connectionId),
+    })),
+    '-',
+    {
+      label: t('actions.archiveForever'),
+      danger: true,
+      onClick: () => actions.archiveForever(ids, null, connectionId),
+    },
+  ];
+}
+
+/** Контекстное меню строки (ПКМ и «⋯»); подменю Archive и Assign открываются на месте того же якоря. */
+function issueMenu(anchor, it) {
+  const ids = [it.id];
+  const conn = state.conn;
+  const connectionId = conn?.id;
+  const run = (name, arg) => () => actions[name](ids, arg, connectionId);
+  // Пока по issue идёт действие — пункты неактивны (без подсказки scopes: дело не в правах).
+  const w = isBusy(it.id) ? { disabled: true } : deniedBy('event:write');
+  const open = it.status === 'unresolved';
+  const perUser = perUserToken(conn);
+  menu(anchor, [
+    it.status !== 'resolved' && { label: t('actions.resolve'), icon: 'check', ...w, onClick: run('resolve') },
+    it.status !== 'resolved' && { label: t('actions.resolveNextRelease'), ...w, onClick: run('resolveNextRelease') },
+    open && {
+      label: t('actions.archive'),
+      icon: 'archive',
+      hint: '›',
+      ...w,
+      onClick: () => menu(anchor, archiveItems(ids, connectionId)),
+    },
+    !open && { label: t('actions.unresolve'), icon: 'undo', ...w, onClick: run('unresolve') },
+    '-',
+    { label: t('actions.assign'), icon: 'user', hint: '›', ...w, onClick: () => assignMenu(anchor, it) },
+    perUser && {
+      label: it.isBookmarked ? t('actions.unbookmark') : t('actions.bookmark'),
+      icon: 'bookmark',
+      ...w,
+      onClick: run('bookmark', !it.isBookmarked),
+    },
+    perUser && !it.hasSeen && { label: t('actions.markSeen'), icon: 'eye', ...w, onClick: run('markSeen') },
+    '-',
+    { label: t('common.openInSentry'), icon: 'external', onClick: () => openInSentry(it.permalink) },
+  ]);
+}
+
+/** Assign: «Мне» (если users.me не null), «Снять», участники с поиском, команды. Справочники кэширует воркер. */
+async function assignMenu(anchor, it) {
+  const conn = state.conn;
+  const connectionId = conn?.id;
+  const loading = menu(anchor, [{ label: t('actions.loading'), disabled: true }]);
+  const ask = (name, scope) =>
+    can(conn, scope) === false ? Promise.resolve(null) : request(name, { connectionId }, LIST_TIMEOUT_MS);
+  // users/me знает только personal token (ADR 0006): у integration/org-токена «Мне» не спрашиваем вовсе.
+  const [members, teams, me] = await Promise.allSettled([
+    ask(REQ.membersList, 'member:read'),
+    ask(REQ.teamsList, 'team:read'),
+    perUserToken(conn) ? request(REQ.usersMe, { connectionId }, LIST_TIMEOUT_MS) : Promise.resolve(null),
+  ]);
+  // Меню закрыли, пока грузились справочники, или сменилось подключение — не открывать заново.
+  if (!loading.isConnected || state.conn?.id !== connectionId) {
+    return;
+  }
+  const ids = [it.id];
+  const cur = it.assignedTo;
+  const isCur = (type, id) => cur?.type === type && cur.id === id;
+  const assignTo = (actor) => () => actions.assign(ids, actor, connectionId);
+  const group = (header, scope, res, toItem) => {
+    if (can(conn, scope) === false) {
+      return [{ header }, { label: t('actions.noAccess'), disabled: true, title: scopeHint(scope) }];
+    }
+    if (res.status === 'rejected') {
+      return [{ header }, { label: errText(res.reason), disabled: true, title: errText(res.reason) }];
+    }
+    const list = res.value || [];
+    return [{ header }, ...(list.length ? list.map(toItem) : [{ label: t('actions.nobody'), disabled: true }])];
+  };
+  const meUser = me.status === 'fulfilled' && me.value;
+  menu(
+    anchor,
+    [
+      meUser && {
+        label: t('actions.assignMe'),
+        icon: 'user',
+        disabled: isCur('user', meUser.id),
+        search: `${t('actions.assignMe')} ${meUser.name}`,
+        onClick: assignTo({ type: 'user', id: meUser.id, name: meUser.name }),
+      },
+      cur && { label: t('actions.unassign'), icon: 'close', onClick: assignTo(null) },
+      ...group(t('actions.members'), 'member:read', members, (m) => ({
+        label: m.name || m.email,
+        title: m.email,
+        search: `${m.name} ${m.email}`,
+        disabled: isCur('user', m.userId),
+        onClick: assignTo({ type: 'user', id: m.userId, name: m.name || m.email }),
+      })),
+      ...group(t('actions.teams'), 'team:read', teams, (tm) => ({
+        label: `#${tm.slug}`,
+        title: tm.name,
+        search: `${tm.slug} ${tm.name}`,
+        disabled: isCur('team', tm.id),
+        onClick: assignTo({ type: 'team', id: tm.id, name: tm.slug }),
+      })),
+    ],
+    { search: t('actions.searchPeople') },
+  );
+}
+
+/** Кнопки действий в карточке: Resolve/Unresolve, Archive, Assign, «⋯». */
+function cardActions(it) {
+  const ids = [it.id];
+  const connectionId = card.connId;
+  const busy = isBusy(it.id);
+  const w = busy ? { disabled: true } : deniedBy('event:write');
+  const btn = (label, iconName, onClick, extra = {}) =>
+    h(
+      'button',
+      { class: 'btn sm', type: 'button', ...w, ...extra, onClick: (e) => onClick(e.currentTarget) },
+      icon(iconName, 13),
+      label,
+    );
+  const open = it.status === 'unresolved';
+  return h(
+    'div',
+    { class: 'card-actions' },
+    open
+      ? [
+          btn(t('actions.resolve'), 'check', () => actions.resolve(ids, null, connectionId)),
+          btn(t('actions.archive'), 'archive', (el) => menu(el, archiveItems(ids, connectionId)), {
+            'aria-haspopup': 'menu',
+          }),
+        ]
+      : btn(t('actions.unresolve'), 'undo', () => actions.unresolve(ids, null, connectionId)),
+    btn(t('actions.assign'), 'user', (el) => assignMenu(el, it), { 'aria-haspopup': 'menu' }),
+    h(
+      'button',
+      {
+        class: 'icon-btn',
+        type: 'button',
+        disabled: busy,
+        title: t('common.actions'),
+        'aria-label': t('common.actions'),
+        'aria-haspopup': 'menu',
+        onClick: (e) => issueMenu(e.currentTarget, it),
+      },
+      icon('more', 14),
+    ),
+  );
+}
+
+/** issues.changed { ids, connectionId } из другой панели (сайдбар ↔ таб) — перечитать затронутые строки и карточку. */
+async function refreshChanged(ids, connectionId) {
+  if (!connectionId || state.conn?.id !== connectionId) {
+    return;
+  }
+  const now = Date.now();
+  const foreign = ids.filter((id) => {
+    const own = ownUpdates.get(id);
+    if (own) {
+      ownUpdates.delete(id);
+    }
+    return !(own > now) && issueCopies(id, connectionId).length > 0;
+  });
+  const res = await Promise.allSettled(
+    foreign.slice(0, MAX_CHANGED_READBACK).map((id) => request(REQ.issuesGet, { connectionId, id }, CARD_TIMEOUT_MS)),
+  );
+  if (state.conn?.id !== connectionId) {
+    return;
+  }
+  for (const r of res) {
+    if (r.status === 'fulfilled' && r.value?.id && !isBusy(r.value.id)) {
+      applyFresh(r.value, connectionId);
+    }
+  }
+  rerenderIssues(foreign);
+}
+
 const views = { connections: viewConnections, issues: viewIssues, issue: viewIssue };
 const go = (view) => {
   state.view = view;
@@ -3353,6 +3844,11 @@ if (hasOrca) {
   });
   // Воркер локали не знает: уведомления отдаём на языке панели (ADR 0009).
   request(REQ.notifyLocale, { locale: LOCALE }).catch(() => {});
+  // То же событие шлёт поллер ORC-8 с { fresh } — здесь только апдейты issues ({ ids }).
+  window.orca.plugin?.on?.(
+    EV_ISSUES_CHANGED,
+    (p) => Array.isArray(p?.ids) && refreshChanged(p.ids.map(String), p.connectionId),
+  );
   request(REQ.ping)
     .then((r) => {
       state.version = r?.version || null;

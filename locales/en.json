@@ -229,6 +229,45 @@
     "checkDone_other": "{{count}} new issues",
     "checkFailed": "Check failed: {{error}}"
   },
+  "actions": {
+    "resolve": "Resolve",
+    "resolveNextRelease": "Resolve in next release",
+    "unresolve": "Unresolve",
+    "archive": "Archive",
+    "archiveUntilEscalating": "Until escalating",
+    "archiveForHours_one": "For {{count, number}} hour",
+    "archiveForHours_other": "For {{count, number}} hours",
+    "archiveForDays_one": "For {{count, number}} day",
+    "archiveForDays_other": "For {{count, number}} days",
+    "archiveForever": "Forever",
+    "archiveForeverTitle": "Archive forever?",
+    "archiveForeverText": "The issue will stay archived even if it escalates — new events will not bring it back to the unresolved list.",
+    "archiveForeverOk": "Archive forever",
+    "assign": "Assign",
+    "assignMe": "Assign to me",
+    "unassign": "Unassign",
+    "members": "Members",
+    "teams": "Teams",
+    "searchPeople": "Find a member or team…",
+    "noAccess": "No access",
+    "nobody": "Nobody here",
+    "loading": "Loading…",
+    "bookmark": "Bookmark",
+    "unbookmark": "Remove bookmark",
+    "markSeen": "Mark as seen",
+    "timeoutRechecked": "Sentry did not respond in time — the action may have been applied; re-reading the issue",
+    "done": {
+      "resolved": "Resolved",
+      "resolvedNextRelease": "Resolved in next release",
+      "archived": "Archived",
+      "unresolved": "Unresolved",
+      "assigned": "Assigned to {{name}}",
+      "unassigned": "Unassigned",
+      "bookmarked": "Bookmarked",
+      "unbookmarked": "Bookmark removed",
+      "seen": "Marked as seen"
+    }
+  },
   "error": {
     "connection_not_found": "Connection not found — refresh the list",
     "no_active_connection": "No active Sentry connection",
@@ -245,6 +284,7 @@
     "timeout": "Sentry did not respond in time",
     "bad_response": "The response does not look like the Sentry API — check the URL",
     "answer_too_large": "The response is too large to show",
-    "answer_expired": "The response is no longer available — refresh"
+    "answer_expired": "The response is no longer available — refresh",
+    "invalid_params": "Invalid request parameters"
   }
 }

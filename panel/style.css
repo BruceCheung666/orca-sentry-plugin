@@ -533,6 +533,27 @@ label.check {
   font-weight: 600;
   color: var(--t3);
 }
+.menu.searchable {
+  width: 260px;
+  padding-top: 0;
+}
+.menu-search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  width: 100%;
+  margin: 0 0 4px;
+  padding: 6px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--card);
+  color: var(--t1);
+  outline: none;
+}
+.menu button[hidden] {
+  display: none;
+}
 .menu-badge {
   font-size: 11px;
   padding: 0 6px;
@@ -743,8 +764,31 @@ header .conn-label {
   background: var(--card-hi);
 }
 .issue:hover .issue-open,
-.issue-open:focus-visible {
+.issue-open:focus-visible,
+.issue:hover .issue-more,
+.issue-more:focus-visible {
   opacity: 1;
+}
+/* действия (ORC-7): «⋯» рядом с «Открыть в Sentry»; решённая/архивная строка — зачёркнута до рефреша списка */
+.issue-more {
+  position: absolute;
+  top: 5px;
+  right: 31px;
+  opacity: 0;
+  background: var(--card-hi);
+}
+.issue.closed .issue-title,
+.issue.closed .issue-culprit {
+  text-decoration: line-through;
+  color: var(--t3);
+}
+.issue-meta .badge {
+  font-size: 10px;
+  padding: 0 5px;
+}
+.issue-flag {
+  display: inline-flex;
+  color: var(--accent);
 }
 .issue-skel {
   height: 52px;
@@ -815,6 +859,16 @@ header .conn-label {
 .badge.st-resolved {
   background: color-mix(in srgb, var(--ok) 16%, var(--bg));
   color: var(--ok);
+}
+.badge.st-ignored {
+  background: color-mix(in srgb, var(--t3) 18%, var(--bg));
+  color: var(--t2);
+}
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
 .card-stats {
   display: grid;

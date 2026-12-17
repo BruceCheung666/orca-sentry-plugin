@@ -218,3 +218,77 @@ export function eventFixture({
     ...overrides,
   };
 }
+
+/** Участник org как в `GET organizations/{org}/members/`: `user.id` — то, что нужно для assignedTo. */
+export function memberFixture(n, overrides = {}) {
+  const id = String(40 + n);
+  return {
+    id: String(900 + n),
+    email: `user${n}@example.com`,
+    name: `User ${n}`,
+    role: 'member',
+    pending: false,
+    expired: false,
+    user: { id, name: `User ${n}`, username: `user${n}`, email: `user${n}@example.com`, avatarUrl: 'x' },
+    ...overrides,
+  };
+}
+
+/** Команда как в `GET organizations/{org}/teams/`. */
+export function teamFixture(n, overrides = {}) {
+  return { id: String(70 + n), slug: `team-${n}`, name: `Team ${n}`, memberCount: n, isMember: true, ...overrides };
+}
+
+/**
+ * Issues с состоянием: `GET …/issues/{id}/` отдаёт текущее, `PUT …/issues/?id=…` применяет тело к перечисленным
+ * id (как Sentry: assignedTo `user:<id>`/`team:<id>`/'' → actor, status → substatus). PUT без id не меняет ничего,
+ * но пишется в лог запросов — тесты это проверяют. → { issues: Map }.
+ */
+export function issueStore(sentry, { org = 'acme', issues = [], members = [], teams = [] } = {}) {
+  const map = new Map(issues.map((it) => [it.id, structuredClone(it)]));
+  const base = `/api/0/organizations/${org}/issues/`;
+  for (const id of map.keys()) {
+    sentry.route(`GET ${base}${id}/`, () => ({ body: map.get(id) }));
+  }
+  const actor = (v) => {
+    const [type, id] = v.split(':');
+    if (type === 'user') {
+      const m = members.find((x) => x.user?.id === id);
+      return { type: 'user', id, name: m?.user.name ?? 'Someone', email: m?.email ?? '' };
+    }
+    const t = teams.find((x) => x.id === id);
+    return { type: 'team', id, name: t?.slug ?? 'team' };
+  };
+  sentry.route(`PUT ${base}`, (req) => {
+    const body = JSON.parse(req.body || '{}');
+    const ids = req.query.getAll('id');
+    for (const id of ids) {
+      const it = map.get(id);
+      if (!it) {
+        continue;
+      }
+      if (body.status) {
+        it.status = body.status;
+        it.statusDetails = body.statusDetails ?? {};
+        it.substatus =
+          body.substatus ??
+          (body.status === 'unresolved'
+            ? 'ongoing'
+            : body.status === 'ignored'
+              ? 'archived_until_condition_met'
+              : null);
+      }
+      if (body.assignedTo !== undefined) {
+        it.assignedTo = body.assignedTo ? actor(body.assignedTo) : null;
+      }
+      for (const k of ['isBookmarked', 'hasSeen']) {
+        if (body[k] !== undefined) {
+          it[k] = body[k];
+        }
+      }
+    }
+    // Sentry отвечает только применёнными полями, не issues.
+    return { body: { ...body, ...(body.assignedTo ? { assignedTo: actor(body.assignedTo) } : {}) } };
+  });
+  return { issues: map };
+}

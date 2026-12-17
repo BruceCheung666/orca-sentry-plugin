@@ -15,3 +15,4 @@
 | [0007-i18n.md](0007-i18n.md) | Переводы ru/en: язык из `window.orca.locale`, каталоги `locales/*.json` (i18next-подмножество), код ошибки воркера — префиксом `[code]` в `message`, воркер локали не знает |
 | [0008-event-trim.md](0008-event-trim.md) | Событие для карточки: `trimEvent` из whitelist-полей, лимиты по частям и бюджет 900 KiB по шагам, `truncated` — счётчики; кадры и исключения newest-first (кроме python); «Назад» — список без перезагрузки |
 | [0009-notify-poller.md](0009-notify-poller.md) | Опрос новых issues: `diffNew` + storage `notify.v1:<id>`, 429 → пауза до `resetAt`, язык уведомлений — панель шлёт `notify.locale`, воркер рендерит `createI18n` по каталогам и хранит `notify.locale` в storage |
+| [0010-issue-actions.md](0010-issue-actions.md) | Действия над issue: `issues.update` — строгий whitelist `ids`/`patch` до сети, PUT только с `id`, перечитывание в формат `issues.get`; панель — оптимизм с откатом, своё `issues.changed` игнорирует |

@@ -239,6 +239,49 @@
     "checkDone_other": "{{count}} новых issues",
     "checkFailed": "Проверка не удалась: {{error}}"
   },
+  "actions": {
+    "resolve": "Решить",
+    "resolveNextRelease": "Решить в следующем релизе",
+    "unresolve": "Вернуть в нерешённые",
+    "archive": "В архив",
+    "archiveUntilEscalating": "До нарастания",
+    "archiveForHours_one": "На {{count, number}} час",
+    "archiveForHours_few": "На {{count, number}} часа",
+    "archiveForHours_many": "На {{count, number}} часов",
+    "archiveForHours_other": "На {{count, number}} часа",
+    "archiveForDays_one": "На {{count, number}} день",
+    "archiveForDays_few": "На {{count, number}} дня",
+    "archiveForDays_many": "На {{count, number}} дней",
+    "archiveForDays_other": "На {{count, number}} дня",
+    "archiveForever": "Навсегда",
+    "archiveForeverTitle": "Архивировать навсегда?",
+    "archiveForeverText": "Issue останется в архиве, даже если начнёт нарастать, — новые события не вернут её в список нерешённых.",
+    "archiveForeverOk": "В архив навсегда",
+    "assign": "Назначить",
+    "assignMe": "Назначить на меня",
+    "unassign": "Снять назначение",
+    "members": "Участники",
+    "teams": "Команды",
+    "searchPeople": "Найти участника или команду…",
+    "noAccess": "Нет доступа",
+    "nobody": "Никого нет",
+    "loading": "Загрузка…",
+    "bookmark": "В закладки",
+    "unbookmark": "Убрать из закладок",
+    "markSeen": "Отметить просмотренной",
+    "timeoutRechecked": "Sentry не ответил вовремя — действие могло примениться; перечитываю issue",
+    "done": {
+      "resolved": "Решено",
+      "resolvedNextRelease": "Решено в следующем релизе",
+      "archived": "В архиве",
+      "unresolved": "Возвращено в нерешённые",
+      "assigned": "Назначено: {{name}}",
+      "unassigned": "Назначение снято",
+      "bookmarked": "Добавлено в закладки",
+      "unbookmarked": "Убрано из закладок",
+      "seen": "Отмечено просмотренной"
+    }
+  },
   "error": {
     "connection_not_found": "Подключение не найдено — обновите список",
     "no_active_connection": "Нет активного подключения к Sentry",
@@ -255,6 +298,7 @@
     "timeout": "Sentry не ответил вовремя",
     "bad_response": "Ответ не похож на Sentry API — проверьте URL",
     "answer_too_large": "Ответ слишком большой, чтобы его показать",
-    "answer_expired": "Ответ больше недоступен — обновите"
+    "answer_expired": "Ответ больше недоступен — обновите",
+    "invalid_params": "Неверные параметры запроса"
   }
 }

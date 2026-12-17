@@ -1,5 +1,6 @@
 // Воркер Orca Sentry: хендлеры панели, команды, status bar; Sentry API — через sentry-api.mjs.
 import { readFileSync } from 'node:fs';
+import { registerActions } from './actions.mjs';
 import { createAnswers, wrapHandle } from './chunk.mjs';
 import { registerConnections } from './connections.mjs';
 import { registerIssues } from './issues.mjs';
@@ -22,6 +23,7 @@ export default function activate(orca) {
   notifier = createNotifier(orca, connections);
   registerIssues(orca, notifier.seenOnList(handle), connections);
   registerNotify(orca, handle, notifier);
+  registerActions(orca, handle, connections);
 
   orca.commands.register('openTab', async () => 'The tab will appear in a future version');
 
