@@ -11,3 +11,4 @@
 | [0003-ui-plain-js.md](0003-ui-plain-js.md) | UI — чистый HTML/JS с `h()`, без React и сборщика; свои DOM-обвязки (мини-jQuery) заводить по прецеденту повторов |
 | [0004-biome.md](0004-biome.md) | Biome — форматтер + линтер (`useBlockStatements`), единственная dev-зависимость; гейт `bun run format && bun run check`, pre-commit хук |
 | [0005-sentry-client-errors.md](0005-sentry-client-errors.md) | Клиент Sentry: `SentryError.code` — host-код Orca, код Sentry в `detail.code`; `request()` → `{ status, data, next, previous }`, `resetAt` в мс; подключения — `worker/connections.mjs` + `resolveConnection` |
+| [0006-token-scopes.md](0006-token-scopes.md) | Scopes токена: `scopes/tokenKind/checkedAt` в storage после «Проверить»; проверка в диалоге до save — кеш в памяти по sha256(url+токен); новый токен сбрасывает; `can()` — только для UI |

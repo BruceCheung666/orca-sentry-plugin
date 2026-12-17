@@ -1,12 +1,16 @@
 // Подключения к Sentry: метаданные — storage `connections.v1`, токен — только orca.secrets `token:<id>` (guardrail 2).
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { SentryError } from './errors.mjs';
 import { EVENTS, REQUESTS } from './protocol.mjs';
 import { orgPath, request } from './sentry-api.mjs';
 
 export const STORAGE_KEY = 'connections.v1';
 export const tokenKey = (id) => `token:${id}`;
-export const REQUIRED_SCOPES = ['event:read', 'event:write'];
+// Карта scopes (ORC-10) — синхронно с SCOPE_MAP в panel/app.js; порядок = порядок warnings.
+export const REQUIRED_SCOPES = ['event:read', 'org:read', 'project:read'];
+export const OPTIONAL_SCOPES = ['event:write', 'member:read', 'team:read'];
+export const SCOPES = ['event:read', 'event:write', 'org:read', 'project:read', 'member:read', 'team:read'];
+export const TOKEN_KINDS = ['user', 'org', 'integration'];
 export const ORG_TOKEN_WARNING = 'organization token has only org:ci scope';
 const NO_SECRETS = 'Хранилище секретов недоступно (нет OS keyring) — токен сохранить нельзя';
 
@@ -39,11 +43,34 @@ function normalizeOrg(raw) {
 
 const isConn = (c) => c && typeof c.id === 'string' && typeof c.url === 'string' && typeof c.org === 'string';
 
-// Из storage берём только известные поля: что бы туда ни попало, наружу и обратно уходит { id, name, url, org }.
+/** Результат проверки токена для storage — без самого токена и производного от него (guardrail 2). */
+function scopeFields(c) {
+  if (!Array.isArray(c?.scopes) || !TOKEN_KINDS.includes(c.tokenKind) || !Number.isFinite(c.checkedAt)) {
+    return {};
+  }
+  return { scopes: c.scopes.filter((s) => typeof s === 'string'), tokenKind: c.tokenKind, checkedAt: c.checkedAt };
+}
+
+/** sntryu_ — Personal, sntrys_ — Organization; без префикса: есть user → personal, нет → internal integration. */
+export function tokenKindOf(token, user) {
+  if (token.startsWith('sntryu_')) {
+    return 'user';
+  }
+  if (token.startsWith('sntrys_')) {
+    return 'org';
+  }
+  return user ? 'user' : 'integration';
+}
+
+// Из storage берём только известные поля: { id, name, url, org } и результат проверки scopes.
 function sanitize(value) {
-  const connections = (Array.isArray(value?.connections) ? value.connections : [])
-    .filter(isConn)
-    .map(({ id, name, url, org }) => ({ id, name: typeof name === 'string' ? name : org, url, org }));
+  const connections = (Array.isArray(value?.connections) ? value.connections : []).filter(isConn).map((c) => ({
+    id: c.id,
+    name: typeof c.name === 'string' ? c.name : c.org,
+    url: c.url,
+    org: c.org,
+    ...scopeFields(c),
+  }));
   const activeId = connections.some((c) => c.id === value?.activeId) ? value.activeId : null;
   return { connections, activeId };
 }
@@ -71,6 +98,18 @@ export function createConnections(orca) {
     const run = queue.then(fn, fn);
     queue = run.catch(() => {});
     return run;
+  };
+
+  // Проверка в диалоге идёт до save: её результат держим в памяти по хешу (url, токен), чтобы save
+  // записал scopes без повторных запросов к Sentry. Только память воркера — в storage хеш не уходит.
+  const checks = new Map();
+  const checkKey = (url, token) => createHash('sha256').update(`${url}\n${token}`).digest('hex');
+  const remember = (key, fields) => {
+    checks.delete(key);
+    checks.set(key, fields);
+    if (checks.size > 16) {
+      checks.delete(checks.keys().next().value);
+    }
   };
 
   const find = (state, id) => {
@@ -121,7 +160,11 @@ export function createConnections(orca) {
       if (token) {
         await setToken(id, token);
       }
-      const conn = { id, name, url, org };
+      // Новый токен или другой хост — прежние scopes недействительны; берём свежую проверку из диалога, если была.
+      const effective = token || (existing && (await getToken(id)));
+      const checked = effective ? checks.get(checkKey(url, effective)) : null;
+      const kept = !token && existing?.url === url ? scopeFields(existing) : {};
+      const conn = { id, name, url, org, ...(checked || kept) };
       const next = existing
         ? { ...state, connections: state.connections.map((c) => (c.id === id ? conn : c)) }
         : { connections: [...state.connections, conn], activeId: state.activeId ?? id };
@@ -183,9 +226,10 @@ export function createConnections(orca) {
     const user =
       u && typeof u === 'object' ? { id: String(u.id ?? ''), name: u.name || u.username || u.email || '' } : null;
 
+    const tokenKind = tokenKindOf(token, u);
     const warnings = orgToken
       ? [ORG_TOKEN_WARNING]
-      : REQUIRED_SCOPES.filter((s) => !scopes.includes(s)).map((s) => `missing scope ${s}`);
+      : SCOPES.filter((s) => !scopes.includes(s)).map((s) => `missing scope ${s}`);
 
     let orgInfo = null;
     try {
@@ -197,8 +241,30 @@ export function createConnections(orca) {
         throw e;
       }
     }
-    return { ok: !!orgInfo, user, scopes, org: orgInfo, warnings };
+    const fields = { scopes, tokenKind, checkedAt: Date.now() };
+    remember(checkKey(url, token), fields);
+    if (stored) {
+      await storeCheck(stored.id, url, token, fields).catch((e) =>
+        orca.log(`connections.test store: ${e?.message || e}`),
+      );
+    }
+    return { ok: !!orgInfo, user, scopes, tokenKind, org: orgInfo, warnings };
   }
+
+  // Пишем, только если проверен тот же токен и хост, что сохранены сейчас (не значения из открытого диалога).
+  const storeCheck = (id, url, token, fields) =>
+    exclusive(async () => {
+      const state = await load();
+      const conn = state.connections.find((c) => c.id === id);
+      if (!conn || conn.url !== url || (await getToken(id)) !== token) {
+        return;
+      }
+      const prev = scopeFields(conn);
+      await store({ ...state, connections: state.connections.map((c) => (c.id === id ? { ...c, ...fields } : c)) });
+      if (prev.tokenKind !== fields.tokenKind || String(prev.scopes) !== String(fields.scopes)) {
+        changed();
+      }
+    });
 
   /** Для issues.*-хендлеров: input.connectionId ?? activeId → { id, name, url, org, token }. */
   async function resolveConnection(input = {}) {

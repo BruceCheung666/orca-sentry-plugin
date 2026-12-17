@@ -305,6 +305,30 @@ main {
   font-size: 11px;
   color: var(--t3);
 }
+.scope-help summary {
+  margin-top: 4px;
+  color: var(--t2);
+  cursor: pointer;
+}
+.scope-help table {
+  width: 100%;
+  margin: 4px 0;
+  border-collapse: collapse;
+}
+.scope-help th,
+.scope-help td {
+  padding: 2px 4px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.scope-help th {
+  color: var(--t2);
+  font-weight: 600;
+}
+.scope-help td:nth-child(-n + 2) {
+  white-space: nowrap;
+}
 .field input,
 .field select,
 .field textarea {
@@ -426,6 +450,14 @@ label.check {
 .badge.warn {
   background: color-mix(in srgb, var(--warn) 18%, var(--bg));
   color: var(--warn);
+}
+.badge.scopes {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .icon-btn {
   flex: none;

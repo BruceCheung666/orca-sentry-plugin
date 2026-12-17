@@ -7,27 +7,29 @@ import { startFakeSentry } from './helpers/fake-sentry.mjs';
 
 const TOKEN = 'sntryu_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const TOKEN2 = 'sntryu_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+const TOKEN3 = 'sntryu_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+const INT_TOKEN = 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff';
 const ORG_TOKEN = 'sntrys_eyJpYXQiOjE3MDAwMDAwMDB9_cccccccccccccccc';
-const SECRETS = [TOKEN, TOKEN2, ORG_TOKEN];
+const SECRETS = [TOKEN, TOKEN2, TOKEN3, INT_TOKEN, ORG_TOKEN];
+const ALL_SCOPES = ['event:read', 'event:write', 'org:read', 'project:read', 'member:read', 'team:read'];
+const USER = { id: '42', name: 'Jane', username: 'jane' };
+// Токен → ответ GET /api/0/: scopes и user (у internal integration user нет).
+const ROOT = {
+  [TOKEN]: { scopes: ALL_SCOPES, user: USER },
+  [TOKEN2]: { scopes: ['org:read'], user: USER },
+  [TOKEN3]: { scopes: ['event:read', 'event:write', 'org:read', 'team:read'], user: USER },
+  [INT_TOKEN]: { scopes: ALL_SCOPES, user: null },
+  [ORG_TOKEN]: { scopes: ['org:ci'], user: null },
+};
 
 let sentry;
 before(async () => {
   sentry = await startFakeSentry();
   sentry.route('GET /api/0/', (r) => {
-    const auth = r.headers.authorization;
-    if (auth === `Bearer ${TOKEN}` || auth === `Bearer ${TOKEN2}`) {
-      return {
-        body: {
-          version: '0',
-          auth: { scopes: auth.endsWith(TOKEN2) ? ['org:read'] : ['event:read', 'event:write', 'org:read'] },
-          user: { id: '42', name: 'Jane', username: 'jane' },
-        },
-      };
-    }
-    if (auth === `Bearer ${ORG_TOKEN}`) {
-      return { body: { version: '0', auth: { scopes: ['org:ci'] }, user: null } };
-    }
-    return { status: 401, body: { detail: 'Invalid token' } };
+    const root = ROOT[String(r.headers.authorization).replace(/^Bearer /, '')];
+    return root
+      ? { body: { version: '0', auth: { scopes: root.scopes }, user: root.user } }
+      : { status: 401, body: { detail: 'Invalid token' } };
   });
   sentry.route('GET /api/0/organizations/acme/', (r) =>
     r.headers.authorization === `Bearer ${ORG_TOKEN}`
@@ -183,14 +185,18 @@ test('connections.test: до сохранения по url/org/token и по id 
   assert.deepEqual(ok, {
     ok: true,
     user: { id: '42', name: 'Jane' },
-    scopes: ['event:read', 'event:write', 'org:read'],
+    scopes: ALL_SCOPES,
+    tokenKind: 'user',
     org: { slug: 'acme', name: 'Acme Inc' },
     warnings: [],
   });
 
   const { id } = await f.call(REQUESTS.connectionsSave, { url: sentry.url, org: 'acme', token: TOKEN2 });
   const weak = await f.call(REQUESTS.connectionsTest, { id });
-  assert.deepEqual(weak.warnings, ['missing scope event:read', 'missing scope event:write']);
+  assert.deepEqual(
+    weak.warnings,
+    ALL_SCOPES.filter((s) => s !== 'org:read').map((s) => `missing scope ${s}`),
+  );
   // Переданный токен приоритетнее сохранённого.
   assert.deepEqual((await f.call(REQUESTS.connectionsTest, { id, token: TOKEN })).warnings, []);
   assert.equal(sentry.requests.at(-1).headers.authorization, `Bearer ${TOKEN}`);
@@ -215,6 +221,69 @@ test('connections.test: org-токен sntrys_ — save принимает, test
   assert.deepEqual(r.warnings, [ORG_TOKEN_WARNING]);
   assert.equal(r.ok, false);
   assert.equal(r.org, null);
+  assert.deepEqual(f.leaks(), []);
+});
+
+const stored = (f, id) => f.store.get(STORAGE_KEY).connections.find((c) => c.id === id);
+
+test('connections.test { id }: scopes/tokenKind/checkedAt в storage и list; смена токена их сбрасывает', async () => {
+  const f = fakeOrca();
+  const { id } = await f.call(REQUESTS.connectionsSave, { url: sentry.url, org: 'acme', token: TOKEN2 });
+  assert.deepEqual(Object.keys(stored(f, id)), ['id', 'name', 'url', 'org'], 'до проверки scopes неизвестны');
+
+  const posts = f.journal.posts.length;
+  await f.call(REQUESTS.connectionsTest, { id });
+  const s = stored(f, id);
+  assert.deepEqual(s.scopes, ['org:read']);
+  assert.equal(s.tokenKind, 'user');
+  assert.ok(Number.isFinite(s.checkedAt));
+  assert.deepEqual(Object.keys(s), ['id', 'name', 'url', 'org', 'scopes', 'tokenKind', 'checkedAt']);
+  assert.equal(f.journal.posts.length, posts + 1, 'scopes изменились — событие');
+  const [c] = (await f.call(REQUESTS.connectionsList)).connections;
+  assert.deepEqual([c.scopes, c.tokenKind, c.checkedAt], [['org:read'], 'user', s.checkedAt]);
+
+  // Тест с другим токеном (значение из диалога) сохранённое подключение не трогает.
+  await f.call(REQUESTS.connectionsTest, { id, token: TOKEN3 });
+  assert.deepEqual(stored(f, id).scopes, ['org:read']);
+
+  // Правка без токена — scopes остаются; с новым непроверенным токеном — сбрасываются.
+  await f.call(REQUESTS.connectionsSave, { id, name: 'Renamed' });
+  assert.deepEqual(stored(f, id).scopes, ['org:read']);
+  await f.call(REQUESTS.connectionsSave, { id, token: TOKEN });
+  assert.deepEqual(Object.keys(stored(f, id)), ['id', 'name', 'url', 'org']);
+  assert.equal((await f.call(REQUESTS.connectionsList)).connections[0].scopes, undefined);
+  assert.deepEqual(f.leaks(), []);
+});
+
+test('connections.save после «Проверить» в диалоге сохраняет scopes проверенного токена', async () => {
+  const f = fakeOrca();
+  // Новое подключение: test до save по url/org/token.
+  await f.call(REQUESTS.connectionsTest, { url: sentry.url, org: 'acme', token: TOKEN3 });
+  const { id } = await f.call(REQUESTS.connectionsSave, { url: `${sentry.url}/`, org: 'acme', token: TOKEN3 });
+  assert.deepEqual(stored(f, id).scopes, ['event:read', 'event:write', 'org:read', 'team:read']);
+
+  // Смена токена в диалоге: test { id, token } → save с этим токеном.
+  await f.call(REQUESTS.connectionsTest, { id, token: INT_TOKEN });
+  await f.call(REQUESTS.connectionsSave, { id, token: INT_TOKEN });
+  assert.deepEqual([stored(f, id).scopes, stored(f, id).tokenKind], [ALL_SCOPES, 'integration']);
+
+  // Непроверенный токен — без scopes.
+  await f.call(REQUESTS.connectionsSave, { id, token: TOKEN2 });
+  assert.equal(stored(f, id).scopes, undefined);
+  assert.deepEqual(f.leaks(), []);
+});
+
+test('connections.test: warnings по всей карте scopes, tokenKind по префиксу и user', async () => {
+  const f = fakeOrca();
+  const t = (token) => f.call(REQUESTS.connectionsTest, { url: sentry.url, org: 'acme', token });
+  const r = await t(TOKEN3);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.warnings, ['missing scope project:read', 'missing scope member:read']);
+  assert.equal((await t(INT_TOKEN)).tokenKind, 'integration');
+
+  const { id } = await f.call(REQUESTS.connectionsSave, { url: sentry.url, org: 'acme', token: ORG_TOKEN });
+  assert.equal((await f.call(REQUESTS.connectionsTest, { id })).tokenKind, 'org');
+  assert.deepEqual([stored(f, id).scopes, stored(f, id).tokenKind], [['org:ci'], 'org']);
   assert.deepEqual(f.leaks(), []);
 });
 

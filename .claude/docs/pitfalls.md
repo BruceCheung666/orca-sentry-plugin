@@ -168,6 +168,10 @@ Git Control v0.17.1; docs.sentry.io). Новый камень — отдельн
   `error.unhandled:true`. Событие: `environment` только тег; frames **oldest-first** —
   для показа переворачивать (кроме python); `collapse=adjacentEvents` отключает
   prev/next. `substatus`/`priority` на ранних 24.x могут отсутствовать — optional.
+- (2026-12-17, ORC-10) `scopes` в storage — снимок на момент последней «Проверить» (`checkedAt`):
+  у Internal Integration scopes редактируются в Sentry без смены токена, и снимок устаревает молча.
+  Поэтому `can()` — только для дизейбла в UI; 403 от Sentry на действие обрабатывать всё равно
+  (ADR 0006).
 
 ## Процесс (локальные камни)
 

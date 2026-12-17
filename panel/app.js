@@ -453,12 +453,113 @@ const state = { view: 'issues', version: null, conn: null, selectedId: null };
 const EV_CONNECTIONS_CHANGED = 'connections.changed';
 const TEST_TIMEOUT_MS = 40000; // два запроса к Sentry по 15 с
 
+// Карта scopes (ORC-10) — синхронно с SCOPES в worker/connections.mjs; section/level — как в форме токена Sentry.
+const SCOPE_MAP = [
+  {
+    scope: 'event:read',
+    section: 'Issue & Event',
+    level: 'Read',
+    gives: 'список issues, события, стектрейсы, теги, breadcrumbs',
+    required: true,
+  },
+  {
+    scope: 'event:write',
+    section: 'Issue & Event',
+    level: 'Read & Write',
+    gives: 'Resolve, Archive, Unresolve, Assign, Bookmark, Mark as seen',
+  },
+  {
+    scope: 'org:read',
+    section: 'Organization',
+    level: 'Read',
+    gives: 'проверка подключения, данные организации',
+    required: true,
+  },
+  { scope: 'project:read', section: 'Project', level: 'Read', gives: 'фильтр и имена проектов', required: true },
+  { scope: 'member:read', section: 'Member', level: 'Read', gives: 'список участников для Assign' },
+  { scope: 'team:read', section: 'Team', level: 'Read', gives: 'Assign на команду' },
+];
+const scopeInfo = (scope) => SCOPE_MAP.find((s) => s.scope === scope);
+
+/**
+ * Контракт для действий над issue (ORC-7). conn — элемент connections.list (как state.conn).
+ * can(conn, scope) → true | false | null; null — scopes не проверялись: действие считать разрешённым.
+ * Неактивны при can(...) === false: Resolve/Archive/Unresolve/Bookmark/Mark as seen — 'event:write',
+ * «Assign → участник» — 'member:read', «Assign → команда» — 'team:read'; «Assign to me» — только tokenKind 'user'.
+ * scopeHint(scope) → текст для title неактивного пункта («нужен …» через раздел формы Sentry).
+ */
+function can(conn, scope) {
+  return Array.isArray(conn?.scopes) ? conn.scopes.includes(scope) : null;
+}
+function scopeHint(scope) {
+  const s = scopeInfo(scope);
+  return s ? `Нужно право ${s.section}: ${s.level} (${scope}) — ${s.gives}` : `Нужен scope ${scope}`;
+}
+/** Недостающие scopes карты; null — не проверено. */
+const missingScopes = (conn) =>
+  Array.isArray(conn?.scopes) ? SCOPE_MAP.filter((s) => can(conn, s.scope) === false).map((s) => s.scope) : null;
+function scopeBadge(conn) {
+  const missing = missingScopes(conn);
+  if (!missing) {
+    return h(
+      'span',
+      { class: 'badge', title: 'Права токена не проверены — «Проверить» в меню подключения' },
+      'не проверено',
+    );
+  }
+  if (missing.length === 0) {
+    return null;
+  }
+  const required = missing.some((s) => scopeInfo(s).required);
+  return h(
+    'span',
+    { class: `badge scopes${required ? ' warn' : ''}`, title: missing.map(scopeHint).join('\n') },
+    `нет прав: ${missing.join(', ')}`,
+  );
+}
+
 const WARNING_TEXT = {
   'organization token has only org:ci scope':
     'Organization Token (sntrys_) имеет только scope org:ci — для issues нужен Personal Token (sntryu_).',
 };
 const warningText = (w) =>
   WARNING_TEXT[w] || (w.startsWith('missing scope ') ? `У токена нет scope ${w.slice(14)}` : w);
+/** warnings → строки; недостающие scopes — по разделам формы Sentry с наибольшим нужным уровнем. */
+function warningLines(warnings) {
+  const missing = new Set(warnings.filter((w) => w.startsWith('missing scope ')).map((w) => w.slice(14)));
+  const sections = new Map();
+  for (const s of SCOPE_MAP) {
+    if (missing.has(s.scope)) {
+      sections.set(s.section, [...(sections.get(s.section) || []), s]);
+    }
+  }
+  return [
+    ...warnings.filter((w) => !(w.startsWith('missing scope ') && scopeInfo(w.slice(14)))).map(warningText),
+    ...[...sections].map(
+      ([section, list]) =>
+        `${section}: нужен ${list.at(-1).level}${list.some((s) => s.required) ? ' (обязательно)' : ''} — ${list.map((s) => s.gives).join('; ')}`,
+    ),
+  ];
+}
+const scopeHelp = () =>
+  h(
+    'details',
+    { class: 'scope-help' },
+    h('summary', null, 'Какие права выбрать при создании токена'),
+    h(
+      'table',
+      null,
+      h('tr', null, h('th', null, 'Раздел формы'), h('th', null, 'Выбрать'), h('th', null, 'Что даёт в плагине')),
+      SCOPE_MAP.map((s) =>
+        h('tr', null, h('td', null, s.section), h('td', null, s.level, s.required && ' *'), h('td', null, s.gives)),
+      ),
+    ),
+    h(
+      'div',
+      null,
+      '* обязательно — без них issues не загрузятся; остальное включает отдельные действия. «Assign to me» — только Personal Token.',
+    ),
+  );
 const hostOf = (url) => {
   try {
     return new URL(url).host;
@@ -475,7 +576,7 @@ function showTestResult(status, t) {
   ].filter(Boolean);
   if (t.warnings.length > 0) {
     status.show('warn', t.ok ? 'Подключено, но есть предупреждения' : 'Токен не подходит', [
-      ...t.warnings.map(warningText),
+      ...warningLines(t.warnings),
       ...lines,
     ]);
   } else {
@@ -504,7 +605,7 @@ async function editConnection(conn) {
         label: isNew ? 'Токен' : 'Новый токен',
         type: 'password',
         placeholder: isNew ? 'sntryu_…' : 'Пусто — оставить текущий',
-        hint: 'Personal Token (sntryu_) со scopes event:read, event:write, org:read, member:read, project:read. Хранится в системной связке ключей.',
+        hint: ['Personal Token (sntryu_). Хранится в системной связке ключей.', scopeHelp()],
         onInput: (v, status) => {
           if (v.trim().startsWith('sntrys_')) {
             status.show('warn', warningText('organization token has only org:ci scope'));
@@ -538,7 +639,7 @@ async function testConnection(conn) {
   try {
     const t = await request(REQ.connectionsTest, { id: conn.id }, TEST_TIMEOUT_MS);
     if (t.warnings.length > 0) {
-      toast(`${conn.name}: ${t.warnings.map(warningText).join(' ')}`, 'warn', 9000);
+      toast(`${conn.name}: ${warningLines(t.warnings).join('. ')}`, 'warn', 9000);
     } else {
       toast(`${conn.name}: подключение работает${t.org ? ` (${t.org.name})` : ''}`);
     }
@@ -612,6 +713,7 @@ function connectionRow(conn, active) {
       h('div', { class: 'conn-sub dim ellipsis' }, `${conn.org} · ${hostOf(conn.url)}`),
     ),
     !conn.hasToken && h('span', { class: 'badge warn', title: 'Токен не найден — измените подключение' }, 'нет токена'),
+    conn.hasToken && scopeBadge(conn),
     more,
   );
 }
