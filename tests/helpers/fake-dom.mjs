@@ -29,6 +29,24 @@ export class FakeNode {
     this.children.push(...this.adopt(nodes));
   }
 
+  cloneNode() {
+    const copy = Object.assign(Object.create(Object.getPrototypeOf(this)), this, { parent: null, listeners: [] });
+    copy.children = this.children.map((c) => c.cloneNode());
+    for (const c of copy.children) {
+      c.parent = copy;
+    }
+    return copy;
+  }
+
+  replaceWith(node) {
+    const parent = this.parent;
+    const i = parent.children.indexOf(this);
+    node.remove();
+    node.parent = parent;
+    parent.children.splice(i, 1, node);
+    this.parent = null;
+  }
+
   remove() {
     if (this.parent) {
       this.parent.children = this.parent.children.filter((c) => c !== this);

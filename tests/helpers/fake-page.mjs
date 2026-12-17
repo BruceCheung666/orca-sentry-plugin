@@ -9,6 +9,7 @@ export class FakeEl extends FakeNode {
     this.attrs = {};
     this.dataset = {};
     this.scrollTop = 0;
+    this.style = {};
     const classes = () => this.cls.split(' ').filter(Boolean);
     this.classList = {
       contains: (c) => classes().includes(c),
@@ -33,6 +34,8 @@ export class FakeEl extends FakeNode {
   set className(v) {
     this.cls = v;
   }
+
+  focus() {}
 
   setAttribute(k, v) {
     this.attrs[k] = v;

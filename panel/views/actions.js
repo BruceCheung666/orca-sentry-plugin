@@ -1,17 +1,16 @@
 import { t } from '../i18n.js';
+import { Component } from '../../kit/panel/component.js';
 import { h, icon } from '../core/dom.js';
 import { confirmBox, menu, toast } from '../core/overlays.js';
+import { keys } from '../core/queries.js';
 import { can, scopeHint } from '../core/scopes.js';
-import { card, iss, state } from '../core/state.js';
+import { iss, state } from '../core/state.js';
 import { REQ, request } from '../core/transport.js';
 import { errCode, errText } from '../core/errors.js';
 import { openInSentry } from '../core/external.js';
-import { router } from '../core/router.js';
-import { CARD_TIMEOUT_MS, renderCardHead } from './issue.js';
 import { LIST_TIMEOUT_MS, issueRow } from './issues.js';
 
 // EV_ISSUES_CHANGED: `{ ids, connectionId }` — после PUT (здесь); `{ fresh, checkedAt }` — поллер ORC-8 (notify-bar).
-const UPDATE_TIMEOUT_MS = 40000; // PUT + перечитывание issues — запросы к Sentry по 15 с
 
 // Строке списка из ответа берём только поля, которые меняют действия: в issues.get нет level/stats строки.
 const ACTION_FIELDS = ['status', 'substatus', 'assignedTo', 'isBookmarked', 'hasSeen'];
@@ -29,27 +28,32 @@ const pendingAct = new Set();
 
 const isBusy = (id) => pendingAct.has(id);
 
-/** Копии issue в панели для подключения: строка списка и открытая карточка (каждая — своего подключения). */
-const issueCopies = (id, connectionId) =>
-  [
-    iss.connId === connectionId && iss.items.find((i) => i.id === id),
-    card.connId === connectionId && card.issue?.id === id && card.issue,
-  ].filter(Boolean);
+// Мост до ORC-29: строки списка живут в iss.items, карточка — в кеше query-core. Действие из любого из двух мест
+// меняет оба; kit передаёт app.js. Мутация и перечитывание идут через него, а не через request.
+let kit = null;
+export const bindKit = (queryKit) => {
+  kit = queryKit;
+};
+
+/** Строки списка для подключения (данные кеша карточки правятся через kit.set по ключу). */
+const listRows = (id, connectionId) => (iss.connId === connectionId ? iss.items.filter((i) => i.id === id) : []);
+
+/** Есть ли у issue копия в панели: строка списка или запись кеша карточки. */
+const hasCopies = (id, connectionId) =>
+  listRows(id, connectionId).length > 0 || kit?.get(keys.issue(connectionId, id)) !== undefined;
 
 // Bookmark, Mark as seen и «Мне» — per-user: у integration/org-токена Sentry их не хранит (research §2, ADR 0006).
 const perUserToken = (conn) => conn?.tokenKind !== 'integration' && conn?.tokenKind !== 'org';
 
 const isTimeout = (e) => errCode(e) === 'timeout' || e?.code === 'timeout' || /timed? ?out/i.test(e?.message || '');
 
+// Строки списка — DOM-узлы: карточка перерисовывается сама, по подписке на кеш.
 function rerenderIssues(ids) {
   for (const row of document.querySelectorAll('.issue')) {
     const it = ids.includes(row.dataset.id) && iss.items.find((i) => i.id === row.dataset.id);
     if (it) {
       row.replaceWith(issueRow(it));
     }
-  }
-  if (router.current.name === 'issue' && ids.includes(card.issue?.id)) {
-    renderCardHead();
   }
 }
 
@@ -73,21 +77,23 @@ function optimisticFields(patch, assignee) {
   return out;
 }
 
+/** Ответ Sentry в строку списка; кеш карточки обновляет вызывающий (kit.set / kit.fetch). */
 function applyFresh(fresh, connectionId) {
-  const row = iss.connId === connectionId && iss.items.find((i) => i.id === fresh.id);
-  if (row) {
+  for (const row of listRows(fresh.id, connectionId)) {
     for (const k of ACTION_FIELDS) {
       row[k] = fresh[k];
     }
   }
-  if (card.connId === connectionId && card.issue?.id === fresh.id) {
-    card.issue = fresh;
-  }
 }
+
+// Чтение issue для перечитывания: без повторов (глобальная политика ждала бы ещё до 40 с при заблокированных кнопках);
+// ответ кладётся в кеш карточки сам.
+const readIssue = (connectionId, id) =>
+  kit.client.fetchQuery({ queryKey: keys.issue(connectionId, id), staleTime: 0, retry: false });
 
 // Таймаут не значит «не применилось»: PUT мог дойти до Sentry — вместо отката перечитываем фактическое состояние.
 async function rereadIssues(ids, connectionId) {
-  const res = await Promise.allSettled(ids.map((id) => request(REQ.issuesGet, { connectionId, id }, CARD_TIMEOUT_MS)));
+  const res = await Promise.allSettled(ids.map((id) => readIssue(connectionId, id)));
   if (state.conn?.id !== connectionId) {
     return;
   }
@@ -99,40 +105,69 @@ async function rereadIssues(ids, connectionId) {
 }
 
 /**
- * Оптимистично меняет строку и карточку, шлёт issues.update; ошибка — откат и тост. connectionId фиксируется при
- * рисовании кнопки/меню: сменили подключение, пока открыт confirm или меню, — ничего не шлём.
+ * Оптимистично меняет строку списка и кеш карточки, шлёт issues.update (мутация kit, meta.ids — «занят» для кнопок);
+ * ошибка — откат и тост. connectionId фиксируется при рисовании кнопки/меню: сменили подключение, пока открыт confirm
+ * или меню, — ничего не шлём.
  */
 async function updateIssues(ids, patch, { connectionId, done, assignee } = {}) {
   if (!connectionId || state.conn?.id !== connectionId || ids.some(isBusy)) {
     return;
   }
+  const fields = optimisticFields(patch, assignee);
   const snapshots = [];
   for (const id of ids) {
     pendingAct.add(id);
     ownUpdates.set(id, Date.now() + OWN_UPDATE_TTL_MS);
-    for (const copy of issueCopies(id, connectionId)) {
-      snapshots.push([copy, Object.fromEntries(ACTION_FIELDS.map((k) => [k, copy[k]]))]);
-      Object.assign(copy, optimisticFields(patch, assignee));
+    for (const row of listRows(id, connectionId)) {
+      snapshots.push([row, Object.fromEntries(ACTION_FIELDS.map((k) => [k, row[k]]))]);
+      Object.assign(row, fields);
     }
   }
   rerenderIssues(ids);
   const sameConn = () => state.conn?.id === connectionId;
-  try {
-    const r = await request(REQ.issuesUpdate, { connectionId, ids, patch }, UPDATE_TIMEOUT_MS);
-    if (sameConn()) {
-      for (const fresh of r?.updated || []) {
-        applyFresh(fresh, connectionId);
+  const mutation = kit.mutation({
+    name: REQ.issuesUpdate,
+    meta: { ids },
+    // Идущее перечитывание не должно затереть оптимистичное состояние (первая загрузка без данных — не трогаем: после
+    // отмены она не перезапустилась бы); возврат — снимок для отката.
+    onMutate: async (_vars, k) => {
+      const issueKeys = ids.map((id) => keys.issue(connectionId, id));
+      await k.cancel(...issueKeys.filter((key) => k.get(key) !== undefined));
+      const before = issueKeys.map((key) => [key, k.get(key)]);
+      for (const key of issueKeys) {
+        k.set(key, (old) => ({ ...old, ...fields }));
       }
+      return before;
+    },
+    onSuccess: (r, _vars, _before, k) => {
+      for (const fresh of r?.updated || []) {
+        k.set(keys.issue(connectionId, fresh.id), () => fresh);
+      }
+    },
+    onError: async (e, _vars, before, k) => {
+      if (isTimeout(e)) {
+        // Мутация остаётся pending на время перечитывания: кнопки карточки заблокированы, а после — пересчитаны.
+        await rereadIssues(ids, connectionId);
+        return;
+      }
+      for (const [key, old] of before ?? []) {
+        k.set(key, () => old);
+      }
+    },
+  });
+  try {
+    const r = await mutation.mutate({ connectionId, ids, patch });
+    for (const fresh of r?.updated || []) {
+      applyFresh(fresh, connectionId);
     }
     toast(done);
   } catch (e) {
     if (isTimeout(e)) {
       toast(t('actions.timeoutRechecked'), 'error');
-      await rereadIssues(ids, connectionId);
     } else {
       if (sameConn()) {
-        for (const [copy, before] of snapshots) {
-          Object.assign(copy, before);
+        for (const [row, before] of snapshots) {
+          Object.assign(row, before);
         }
       }
       // 403 на PUT — почти всегда нет event:write (снимок scopes мог устареть, ADR 0006): подсказываем, что выдать.
@@ -143,6 +178,7 @@ async function updateIssues(ids, patch, { connectionId, done, assignee } = {}) {
     for (const id of ids) {
       pendingAct.delete(id);
     }
+    mutation.destroy();
   }
   rerenderIssues(ids);
 }
@@ -335,46 +371,80 @@ async function assignMenu(anchor, it) {
   );
 }
 
-/** Кнопки действий в карточке: Resolve/Unresolve, Archive, Assign, «⋯». */
-export function cardActions(it) {
-  const ids = [it.id];
-  const connectionId = card.connId;
-  const busy = isBusy(it.id);
-  const w = busy ? { disabled: true } : deniedBy('event:write');
-  const btn = (label, iconName, onClick, extra = {}) =>
-    h(
-      'button',
-      { class: 'btn sm', type: 'button', ...w, ...extra, onClick: (e) => onClick(e.currentTarget) },
-      icon(iconName, 13),
-      label,
+/**
+ * Кнопки действий в карточке: Resolve/Unresolve, Archive, Assign, «⋯». props: { issue, connectionId }.
+ * «Занят» — мутация issues.update с meta.ids (kit.mutating): кнопки гаснут на месте, шапку карточки не перерисовываем.
+ */
+export class CardActions extends Component {
+  render() {
+    const it = this.props.issue;
+    const { connectionId } = this.props;
+    const ids = [it.id];
+    const denied = deniedBy('event:write');
+    // locked — кнопка недоступна по правам независимо от «занят».
+    this.buttons = [];
+    const track = (el, locked) => {
+      this.buttons.push([el, locked]);
+      return el;
+    };
+    const btn = (label, iconName, onClick, extra = {}) =>
+      track(
+        h(
+          'button',
+          { class: 'btn sm', type: 'button', ...denied, ...extra, onClick: (e) => onClick(e.currentTarget) },
+          icon(iconName, 13),
+          label,
+        ),
+        !!denied.disabled,
+      );
+    const open = it.status === 'unresolved';
+    const more = track(
+      h(
+        'button',
+        {
+          class: 'icon-btn',
+          type: 'button',
+          title: t('common.actions'),
+          'aria-label': t('common.actions'),
+          'aria-haspopup': 'menu',
+          onClick: (e) => issueMenu(e.currentTarget, it),
+        },
+        icon('more', 14),
+      ),
+      false,
     );
-  const open = it.status === 'unresolved';
-  return h(
-    'div',
-    { class: 'card-actions' },
-    open
-      ? [
-          btn(t('actions.resolve'), 'check', () => actions.resolve(ids, null, connectionId)),
-          btn(t('actions.archive'), 'archive', (el) => menu(el, archiveItems(ids, connectionId)), {
-            'aria-haspopup': 'menu',
-          }),
-        ]
-      : btn(t('actions.unresolve'), 'undo', () => actions.unresolve(ids, null, connectionId)),
-    btn(t('actions.assign'), 'user', (el) => assignMenu(el, it), { 'aria-haspopup': 'menu' }),
-    h(
-      'button',
-      {
-        class: 'icon-btn',
-        type: 'button',
-        disabled: busy,
-        title: t('common.actions'),
-        'aria-label': t('common.actions'),
-        'aria-haspopup': 'menu',
-        onClick: (e) => issueMenu(e.currentTarget, it),
-      },
-      icon('more', 14),
-    ),
-  );
+    const root = h(
+      'div',
+      { class: 'card-actions' },
+      open
+        ? [
+            btn(t('actions.resolve'), 'check', () => actions.resolve(ids, null, connectionId)),
+            btn(t('actions.archive'), 'archive', (el) => menu(el, archiveItems(ids, connectionId)), {
+              'aria-haspopup': 'menu',
+            }),
+          ]
+        : btn(t('actions.unresolve'), 'undo', () => actions.unresolve(ids, null, connectionId)),
+      btn(t('actions.assign'), 'user', (el) => assignMenu(el, it), { 'aria-haspopup': 'menu' }),
+      more,
+    );
+    this.setBusy(isBusy(it.id));
+    return root;
+  }
+
+  mounted() {
+    const id = this.props.issue.id;
+    this.track(
+      this.ctx.query.mutating({ name: REQ.issuesUpdate, match: (m) => m.ids?.includes(id) }, (n) =>
+        this.setBusy(n > 0),
+      ),
+    );
+  }
+
+  setBusy(busy) {
+    for (const [el, locked] of this.buttons) {
+      el.disabled = busy || locked;
+    }
+  }
 }
 
 /** issues.changed { ids, connectionId } из другой панели (сайдбар ↔ таб) — перечитать затронутые строки и карточку. */
@@ -388,11 +458,10 @@ export async function refreshChanged(ids, connectionId) {
     if (own) {
       ownUpdates.delete(id);
     }
-    return !(own > now) && issueCopies(id, connectionId).length > 0;
+    return !(own > now) && !isBusy(id) && hasCopies(id, connectionId);
   });
-  const res = await Promise.allSettled(
-    foreign.slice(0, MAX_CHANGED_READBACK).map((id) => request(REQ.issuesGet, { connectionId, id }, CARD_TIMEOUT_MS)),
-  );
+  // Ответ ложится в кеш карточки — она перерисуется своей подпиской.
+  const res = await Promise.allSettled(foreign.slice(0, MAX_CHANGED_READBACK).map((id) => readIssue(connectionId, id)));
   if (state.conn?.id !== connectionId) {
     return;
   }

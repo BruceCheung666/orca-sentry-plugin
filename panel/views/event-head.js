@@ -2,8 +2,6 @@ import { t } from '../i18n.js';
 import { h, icon } from '../core/dom.js';
 import { absTime } from '../core/format.js';
 import { openInSentry } from '../core/external.js';
-import { toast } from '../core/overlays.js';
-import { card, state } from '../core/state.js';
 import { when } from './issue-sections.js';
 
 // «.» и «..» encodeURIComponent не меняет, а в пути URL они — dot-segment: ссылка ушла бы на другой ресурс.
@@ -71,7 +69,7 @@ export function revealEventId(head, eventId, { select = selectNode, create = h }
   select(el);
 }
 
-async function copyEventId(head, eventId) {
+async function copyEventId(toast, head, eventId) {
   if (await writeClipboard(eventId)) {
     toast(t('card.eventHeadCopied'));
     return;
@@ -80,15 +78,13 @@ async function copyEventId(head, eventId) {
   toast(t('card.eventHeadCopyManual'), 'warn');
 }
 
-/** Шапка события: ID (клик копирует полный), время, «JSON» и «Событие в Sentry». Предполагает card.event. */
-export function eventHead() {
-  const ev = card.event;
+/**
+ * Шапка события: ID (клик копирует полный), время, «JSON» и «Событие в Sentry».
+ * o: { ctx, conn, issueId, projectSlug, event } — projectSlug приходит с issue, она может прийти позже события.
+ */
+export function eventHead({ ctx, conn, issueId, projectSlug, event: ev }) {
   const eventId = ev?.eventID || '';
-  const links = eventLinks(state.conn, {
-    issueId: card.issueId,
-    projectSlug: card.issue?.project?.slug,
-    eventId,
-  });
+  const links = eventLinks(conn, { issueId, projectSlug, eventId });
   const link = (url, label, title) =>
     h(
       'button',
@@ -105,7 +101,7 @@ export function eventHead() {
         {
           class: 'event-head-btn copy',
           title: t('card.eventHeadCopy', { id: eventId }),
-          onClick: (e) => copyEventId(e.currentTarget.closest('.event-head'), eventId),
+          onClick: (e) => copyEventId(ctx.overlays.toast, e.currentTarget.closest('.event-head'), eventId),
         },
         h('span', { class: 'mono' }, t('card.eventHeadId', { id: eventId.slice(0, 8) })),
       ),

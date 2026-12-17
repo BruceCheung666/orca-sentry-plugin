@@ -1,13 +1,15 @@
 import { t } from '../i18n.js';
-import { $, clear, h, icon } from '../core/dom.js';
+import { Component } from '../../kit/panel/component.js';
+import { $, h, icon } from '../core/dom.js';
 import { absTime, fmtCount } from '../core/format.js';
+import { cardRefreshKeys, keys } from '../core/queries.js';
 import { card, iss, pickConn, state } from '../core/state.js';
-import { REQ, request } from '../core/transport.js';
 import { errText } from '../core/errors.js';
 import { openInSentry } from '../core/external.js';
 import { route, router } from '../core/router.js';
-import { cardActions } from './actions.js';
+import { CardActions } from './actions.js';
 import { eventHead } from './event-head.js';
+import { IssueGraph } from './issue-graph.js';
 import {
   cardErrText,
   contextSection,
@@ -20,104 +22,37 @@ import {
   when,
 } from './issue-sections.js';
 import { issuesMessage, viewIssues } from './issues.js';
-import { graphSlot, loadGraph, renderGraph } from './issue-graph.js';
-import { loadTagDist, renderTagDist, tagDistSlot } from './tag-dist.js';
+import { TagDist } from './tag-dist.js';
 
-// Событие приходит урезанным воркером (worker/trim-event.mjs) — до 900 KiB, разбор может занять время.
-export const CARD_TIMEOUT_MS = 40000;
-
+// Открыть карточку из списка (строка списка и таб): подключение и позицию списка запоминает мост card (core/state.js).
 export function openIssue(id) {
   card.listScroll = $('#main').scrollTop;
-  Object.assign(card, {
-    connId: iss.connId,
-    issueId: id,
-    issue: null,
-    issueError: null,
-    event: null,
-    eventError: null,
-    issueSeq: card.issueSeq + 1,
-    eventSeq: card.eventSeq + 1,
-  });
+  card.connId = iss.connId;
   router.go(route('issue', { id, event: 'latest' }));
 }
 
-function backToList() {
+function backToList(ctx) {
   state.backScroll = card.listScroll;
-  card.issueSeq++;
-  card.eventSeq++;
-  Object.assign(card, { issueLoading: false, eventLoading: false });
-  router.back();
+  ctx.router.back();
 }
 
-function setCardBusy() {
-  $('#refresh-btn')?.classList.toggle('spin', card.issueLoading || card.eventLoading);
+/** Содержимое панели «Назад / shortId / Открыть в Sentry»; it — issue, пока её нет, только «Назад». */
+function barNodes(ctx, it) {
+  const open = () => openInSentry(it?.permalink);
+  return [
+    h('button', { class: 'btn sm', onClick: () => backToList(ctx) }, icon('back', 13), t('card.back')),
+    h('span', { class: 'grow ellipsis mono dim' }, it?.shortId || ''),
+    it &&
+      h(
+        'button',
+        { class: 'btn sm', title: t('common.openInSentry'), onClick: open },
+        icon('external', 13),
+        t('common.openInSentry'),
+      ),
+  ];
 }
 
-async function loadCardIssue() {
-  const seq = ++card.issueSeq;
-  card.issueLoading = true;
-  setCardBusy();
-  try {
-    const r = await request(REQ.issuesGet, { connectionId: card.connId, id: card.issueId }, CARD_TIMEOUT_MS);
-    if (seq !== card.issueSeq) {
-      return;
-    }
-    Object.assign(card, { issue: r, issueError: null });
-  } catch (e) {
-    if (seq !== card.issueSeq) {
-      return;
-    }
-    card.issueError = e;
-  }
-  card.issueLoading = false;
-  setCardBusy();
-  renderCardHead();
-}
-
-async function loadCardEvent(eventId) {
-  const seq = ++card.eventSeq;
-  router.update({ event: eventId });
-  card.eventLoading = true;
-  setCardBusy();
-  renderCardEvent();
-  const input = { connectionId: card.connId, id: card.issueId, eventId };
-  try {
-    const r = await request(REQ.issuesEvent, input, CARD_TIMEOUT_MS);
-    if (seq !== card.eventSeq) {
-      return;
-    }
-    Object.assign(card, { event: r, eventError: null });
-  } catch (e) {
-    if (seq !== card.eventSeq) {
-      return;
-    }
-    card.eventError = e;
-  }
-  card.eventLoading = false;
-  setCardBusy();
-  renderCardEvent();
-}
-
-export function reloadCard() {
-  loadCardIssue();
-  loadGraph();
-  loadTagDist();
-  loadCardEvent(router.current.params.event || 'latest');
-}
-
-function cardHead() {
-  const it = card.issue;
-  if (!it) {
-    if (card.issueError) {
-      return issuesMessage(
-        'alert',
-        t('card.issueFailed'),
-        cardErrText(card.issueError, 'card.issueNotFound'),
-        h('button', { class: 'btn', onClick: () => loadCardIssue() }, icon('refresh'), t('common.retry')),
-      );
-    }
-    return h('div', { class: 'card-skel', 'aria-hidden': 'true' });
-  }
+function cardHead(it) {
   const assignee = it.assignedTo?.name;
   const release = (r) => r && h('span', { class: 'mono', title: r.version }, r.shortVersion || r.version);
   return h(
@@ -139,7 +74,7 @@ function cardHead() {
       ),
       it.isBookmarked && h('span', { class: 'badge' }, t('card.bookmarked')),
     ),
-    cardActions(it),
+    h('div', { class: 'slot-root card-actions-slot' }),
     h(
       'div',
       { class: 'card-stats' },
@@ -166,9 +101,7 @@ function cardHead() {
   );
 }
 
-function eventNav() {
-  const ev = card.event;
-  const busy = card.eventLoading;
+function eventNav(ev, busy, pick) {
   const btn = (name, label, eventId) =>
     h(
       'button',
@@ -177,7 +110,7 @@ function eventNav() {
         title: label,
         'aria-label': label,
         disabled: busy || !eventId,
-        onClick: () => loadCardEvent(eventId),
+        onClick: () => pick(eventId),
       },
       icon(name),
     );
@@ -194,110 +127,179 @@ function eventNav() {
   );
 }
 
-function cardEvent() {
-  const parts = [eventNav()];
-  if (card.eventError) {
-    parts.push(
-      issuesMessage(
-        'alert',
-        t('card.eventFailed'),
-        cardErrText(card.eventError, 'card.eventNotFound'),
-        h(
-          'button',
-          { class: 'btn', onClick: () => loadCardEvent(router.current.params.event || 'latest') },
-          icon('refresh'),
-          t('common.retry'),
-        ),
-      ),
-    );
-  } else if (!card.event) {
-    parts.push(h('div', { class: 'card-skel tall', 'aria-hidden': 'true' }));
-  } else {
-    const ev = card.event;
-    parts.push(
-      eventHead(),
-      ev.truncated?.size && h('p', { class: 'hint trimmed' }, t('card.eventTrimmed')),
-      ev.message && ev.message !== ev.title && h('pre', { class: 'event-message' }, ev.message),
-      stackSection(ev),
-      crumbsSection(ev),
-      tagsSection(ev),
-      requestSection(ev),
-      contextSection(ev),
+// Перерисовка нужна, только когда изменилось то, что видно: query-core уведомляет и о смене служебных полей.
+const sameResult = (a, b, fields) => a && fields.every((f) => a[f] === b[f]);
+
+/**
+ * Карточка issue (ADR 0014 п. 11): запросы — issue и событие (keys.*), график и теги — дочерние компоненты.
+ * props: { connectionId, issueId, eventId, conn } — подключение проверила viewIssue (pickConn), conn — для ссылок.
+ */
+export class IssueCard extends Component {
+  render() {
+    return h(
+      'div',
+      { class: 'view card-view' },
+      h('div', { class: 'card-bar' }),
+      h('div', { class: 'card-head-slot' }),
+      h('div', { class: 'graph-slot' }),
+      h('div', { class: 'tagdist-slot' }),
+      h('div', { class: 'card-event-slot' }),
     );
   }
-  return h('div', { class: `card-event${card.eventLoading && card.event ? ' loading' : ''}` }, parts);
-}
 
-export function renderCardHead() {
-  const el = $('.card-head-slot');
-  if (el) {
-    clear(el).append(cardHead());
-    renderCardBar();
-    // Ссылки шапки события зависят от project.slug issue, а он может прийти позже события.
-    $('.event-head')?.replaceWith(eventHead());
-    renderGraph();
-    renderTagDist();
+  mounted() {
+    const { connectionId, issueId, eventId } = this.props;
+    this.slot.scrollTop = 0;
+    this.publishRefresh(cardRefreshKeys(connectionId, issueId));
+    // Слушатели query не зовутся синхронно: начальное состояние — handle.result (draw* ниже).
+    this.issue = this.query({ key: keys.issue(connectionId, issueId) }, () => this.onIssue());
+    this.event = this.query({ key: keys.event(connectionId, issueId, eventId), keepPrevious: true }, () =>
+      this.onEvent(),
+    );
+    // Ошибка самой issue уже на экране — вторую строку про график и теги не показываем.
+    const failed = () => this.issue.result.status === 'error';
+    this.graph = this.child(
+      IssueGraph,
+      {
+        connectionId,
+        issueId,
+        period: iss.filters.statsPeriod,
+        category: this.ctx.query.get(keys.issue(connectionId, issueId))?.category,
+        failed,
+      },
+      this.$('.graph-slot'),
+    );
+    this.tags = this.child(TagDist, { connectionId, issueId, failed }, this.$('.tagdist-slot'));
+    this.drawIssue();
+    this.drawEvent();
   }
-}
 
-function renderCardEvent() {
-  const el = $('.card-event-slot');
-  if (el) {
-    clear(el).append(cardEvent());
+  /** Кнопка шапки крутится и обновляет по ключам слота; при destroy ключи снимаются (шапка не знает экранов). */
+  publishRefresh(prefixes) {
+    const ui = this.ctx.stores.ui;
+    const put = (v) => ui.set((s) => ({ refreshKeys: { ...s.refreshKeys, [this.slotName]: v } }), 'screen/refresh');
+    put(prefixes);
+    this.track(() => put([]));
   }
-}
 
-function cardBar() {
-  const it = card.issue;
-  const open = () => openInSentry(it?.permalink);
-  return h(
-    'div',
-    { class: 'card-bar' },
-    h('button', { class: 'btn sm', onClick: backToList }, icon('back', 13), t('card.back')),
-    h('span', { class: 'grow ellipsis mono dim' }, it?.shortId || ''),
-    it &&
-      h(
+  onIssue() {
+    const r = this.issue.result;
+    if (!sameResult(this.shownIssue, r, ['data', 'status', 'error'])) {
+      this.drawIssue();
+    }
+  }
+
+  onEvent() {
+    const r = this.event.result;
+    if (!sameResult(this.shownEvent, r, ['data', 'status', 'error', 'fetching'])) {
+      this.drawEvent();
+    }
+  }
+
+  drawIssue() {
+    const r = this.issue.result;
+    this.shownIssue = r;
+    this.fill('.card-bar', ...barNodes(this.ctx, r.data));
+    if (r.data) {
+      this.fill('.card-head-slot', cardHead(r.data));
+      this.child(CardActions, { issue: r.data, connectionId: this.props.connectionId }, this.$('.card-actions-slot'));
+    } else if (r.error) {
+      const retry = h(
         'button',
-        { class: 'btn sm', title: t('common.openInSentry'), onClick: open },
-        icon('external', 13),
-        t('common.openInSentry'),
-      ),
-  );
+        { class: 'btn', onClick: () => this.issue.refetch() },
+        icon('refresh'),
+        t('common.retry'),
+      );
+      this.fill(
+        '.card-head-slot',
+        issuesMessage('alert', t('card.issueFailed'), cardErrText(r.error, 'card.issueNotFound'), retry),
+      );
+    } else {
+      this.fill('.card-head-slot', h('div', { class: 'card-skel', 'aria-hidden': 'true' }));
+    }
+    // Ссылки шапки события зависят от project.slug issue, а он может прийти позже события.
+    const ev = this.event?.result.data;
+    if (ev && this.$('.event-head')) {
+      this.$('.event-head').replaceWith(this.eventHead(ev));
+    }
+    this.graph?.setCategory(r.data?.category);
+    this.graph?.draw();
+    this.tags?.draw();
+  }
+
+  eventHead(ev) {
+    const { conn, issueId } = this.props;
+    return eventHead({
+      ctx: this.ctx,
+      conn,
+      issueId,
+      projectSlug: this.issue.result.data?.project?.slug,
+      event: ev,
+    });
+  }
+
+  drawEvent() {
+    const r = this.event.result;
+    this.shownEvent = r;
+    const parts = [eventNav(r.data, r.fetching, (eventId) => this.pickEvent(eventId))];
+    if (r.status === 'error') {
+      const retry = h(
+        'button',
+        { class: 'btn', onClick: () => this.event.refetch() },
+        icon('refresh'),
+        t('common.retry'),
+      );
+      parts.push(issuesMessage('alert', t('card.eventFailed'), cardErrText(r.error, 'card.eventNotFound'), retry));
+    } else if (r.data === undefined) {
+      parts.push(h('div', { class: 'card-skel tall', 'aria-hidden': 'true' }));
+    } else {
+      const ev = r.data;
+      const env = { ctx: this.ctx, connectionId: this.props.connectionId };
+      parts.push(
+        this.eventHead(ev),
+        ev.truncated?.size && h('p', { class: 'hint trimmed' }, t('card.eventTrimmed')),
+        ev.message && ev.message !== ev.title && h('pre', { class: 'event-message' }, ev.message),
+        stackSection(env, ev),
+        crumbsSection(env, ev),
+        tagsSection(env, ev),
+        requestSection(env, ev),
+        contextSection(env, ev),
+      );
+    }
+    this.fill('.card-event-slot', h('div', { class: `card-event${r.fetching && r.data ? ' loading' : ''}` }, parts));
+  }
+
+  /** Другое событие той же issue: ключ запроса меняется, предыдущее остаётся на экране до ответа. */
+  pickEvent(eventId) {
+    const { connectionId, issueId } = this.props;
+    this.ctx.router.update({ event: eventId });
+    this.event.setKey(keys.event(connectionId, issueId, eventId));
+    this.drawEvent();
+  }
 }
 
-function renderCardBar() {
-  $('.card-bar')?.replaceWith(cardBar());
-}
-
-export async function viewIssue() {
-  let data;
+/**
+ * Экран маршрута issue (SCREENS.issue): проверяет подключение и отдаёт описание карточки { Cls, props } — монтирует её
+ * раскладка в main (shell.js showMain). data — connections.list, если раскладка его уже читала (таб).
+ */
+export async function viewIssue(ctx, data) {
   try {
-    data = await request(REQ.connectionsList);
+    data ??= await ctx.query.fetch(keys.connections(), { staleTime: 0 });
   } catch (e) {
-    return h('div', { class: 'view' }, cardBar(), issuesMessage('alert', t('connections.loadFailed'), errText(e)));
+    return h(
+      'div',
+      { class: 'view' },
+      h('div', { class: 'card-bar' }, barNodes(ctx)),
+      issuesMessage('alert', t('connections.loadFailed'), errText(e)),
+    );
   }
   const conn = pickConn(data);
+  const { id, event } = ctx.router.current.params;
   // Подключение сменили или удалили, пока открыта карточка, — её issue из другой org: назад к списку.
-  if (!conn || conn.id !== card.connId || !router.current.params.id) {
-    router.replace('issues');
+  if (!conn || conn.id !== card.connId || !id) {
+    ctx.router.replace('issues');
     return viewIssues();
   }
   state.conn = conn;
-  const fresh = card.issueId === router.current.params.id && (card.issue || card.issueError);
-  const node = h(
-    'div',
-    { class: 'view card-view' },
-    cardBar(),
-    h('div', { class: 'card-head-slot' }, cardHead()),
-    graphSlot(),
-    tagDistSlot(),
-    h('div', { class: 'card-event-slot' }, cardEvent()),
-  );
-  node.onMount = () => {
-    if (!fresh) {
-      $('#main').scrollTop = 0;
-      reloadCard();
-    }
-  };
-  return node;
+  return { Cls: IssueCard, props: { connectionId: conn.id, issueId: id, eventId: event || 'latest', conn } };
 }

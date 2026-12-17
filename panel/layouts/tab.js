@@ -7,7 +7,7 @@ import { h, icon } from '../core/dom.js';
 import { router } from '../core/router.js';
 import { card, iss, pickConn, state } from '../core/state.js';
 import { REQ, request } from '../core/transport.js';
-import { SCREENS, createOutlets, keepOf, showHeader } from '../shell.js';
+import { SCREENS, createOutlets, keepOf, showHeader, showMain } from '../shell.js';
 import { openIssue } from '../views/issue.js';
 import { issuesMessage } from '../views/issues.js';
 import { LegacyView } from './legacy-view.js';
@@ -60,9 +60,7 @@ export class TabLayout {
 
   /** Единственная точка смены экрана: резолвится, когда экран показан (или вытеснен более новым). */
   show() {
-    const main = this.outlets.main;
-    const view = (self) => this.mainView(self);
-    return main.show(LegacyView, this.ctx, { view, keep: keepOf(main) }).ready;
+    return showMain(this.outlets.main, this.ctx, (self) => this.mainView(self));
   }
 
   setDrawer(open) {
@@ -125,11 +123,11 @@ export class TabLayout {
       side.clear();
       this.doc.body.classList.add('no-side');
       router.replace('connections');
-      node = await this.screens.connections(data ?? undefined);
+      node = await this.screens.connections(this.ctx, data ?? undefined);
     } else {
       if (this.sideConnId !== conn.id || !side.el.querySelector('.issues-view')) {
         state.backScroll = null; // прокрутка «Назад» — для main сайдбара; в табе список не уходит со страницы
-        const list = side.show(LegacyView, this.ctx, { view: () => this.screens.issues(), keep: keepOf(side) });
+        const list = side.show(LegacyView, this.ctx, { view: () => this.screens.issues(this.ctx), keep: keepOf(side) });
         await list.ready;
         if (self.destroyed) {
           return null;
@@ -144,9 +142,9 @@ export class TabLayout {
       const name = router.current.name;
       node =
         name === 'connections'
-          ? await this.screens.connections(data)
+          ? await this.screens.connections(this.ctx, data)
           : name === 'issue'
-            ? await this.screens.issue()
+            ? await this.screens.issue(this.ctx, data)
             : null;
       if (router.current.name !== name || !node) {
         this.markSelected(null);

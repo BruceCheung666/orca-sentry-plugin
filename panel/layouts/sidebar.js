@@ -1,6 +1,6 @@
-// Раскладка сайдбара (ADR 0014 п. 6): шапка, баннер и экран маршрута в main; экран в слоте — через LegacyView до миграции.
-import { SCREENS, createOutlets, keepOf, openTabButton, showHeader } from '../shell.js';
-import { LegacyView } from './legacy-view.js';
+// Раскладка сайдбара (ADR 0014 п. 6): шапка, баннер и экран маршрута в main; функции-вьюхи — через LegacyView до
+// миграции, карточка issue — компонент IssueCard прямо в main.
+import { SCREENS, createOutlets, openTabButton, showHeader, showMain } from '../shell.js';
 
 export class SidebarLayout {
   /** @param {object} ctx  @param {{ doc?: Document, screens?: object }} [o] doc/screens — подмена в тестах */
@@ -14,13 +14,12 @@ export class SidebarLayout {
   /** Единственная точка смены экрана: резолвится, когда экран показан (или вытеснен более новым). */
   show(route) {
     const view = async (self) => {
-      const node = await this.screens[route.name]();
+      const node = await this.screens[route.name](this.ctx);
       if (!self.destroyed) {
         this.header.redraw();
       }
       return node;
     };
-    const main = this.outlets.main;
-    return main.show(LegacyView, this.ctx, { view, keep: keepOf(main) }).ready;
+    return showMain(this.outlets.main, this.ctx, view);
   }
 }

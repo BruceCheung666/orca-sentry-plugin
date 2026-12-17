@@ -103,7 +103,7 @@ export function refreshAll() {
 
 function setLoading(on) {
   iss.loading = on;
-  // Кнопка в шапке карточки — своя (reloadCard): фоновый рефреш списка её не трогает.
+  // Кнопка в шапке карточки крутится по её ui.refreshKeys: фоновый рефреш списка её не трогает.
   if (router.current.name === 'issues') {
     $('#refresh-btn')?.classList.toggle('spin', on);
   }

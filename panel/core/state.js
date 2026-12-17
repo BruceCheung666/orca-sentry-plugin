@@ -56,18 +56,6 @@ export function resetIssues(connId) {
   Object.assign(notif, { checkedAt: 0, unseen: 0 });
 }
 
-// issueSeq/eventSeq: ответ на устаревший запрос (другая issue, другое событие) не ложится поверх нового.
-export const card = {
-  connId: null,
-  issueId: null,
-  issue: null,
-  issueError: null,
-  issueLoading: false,
-  event: null,
-  eventError: null,
-  eventLoading: false,
-  issueSeq: 0,
-  eventSeq: 0,
-  closed: new Set(), // свёрнутые секции — переживают переход между событиями и issues
-  listScroll: 0,
-};
+// Мост списка и карточки до ORC-29: подключение, с которым открыта карточка (openIssue пишет iss.connId), и позиция
+// списка для «Назад». Данные карточки — в кеше query-core, свёрнутые секции — в store card (ctx.stores.card).
+export const card = { connId: null, listScroll: 0 };

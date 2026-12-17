@@ -62,7 +62,7 @@ body.wide #main {
   container-type: inline-size;
 }
 @container (min-width: 760px) {
-  .card-view:has(.tagdist-slot > *) {
+  .card-view:has(.tagdist-slot .sec) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 320px;
     grid-template-rows: auto auto auto 1fr;

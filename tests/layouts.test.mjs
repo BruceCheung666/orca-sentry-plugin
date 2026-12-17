@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
+import { createQueryKit } from '../kit/panel/query.js';
+import { createStore } from '../kit/panel/store.js';
 import { installFakePage } from './helpers/fake-page.mjs';
 
 const { doc, slots } = installFakePage();
@@ -17,7 +19,10 @@ const { h } = await import('../panel/core/dom.js');
 // После импортов: transport.js вычисляет hasOrca при загрузке, а раскладке таба нужна ширина окна (compact/drawer).
 globalThis.window = { innerWidth: 1200 };
 
-const ctx = Object.freeze({});
+const ui = createStore({ refreshKeys: {} }, { name: 'ui' });
+const query = createQueryKit({ request: async () => ({}), focus: false });
+after(() => query.destroy());
+const ctx = Object.freeze({ query, router, stores: { ui, card: createStore({ closed: [] }, { name: 'card' }) } });
 const deferred = () => {
   let resolve;
   const promise = new Promise((r) => {
@@ -37,6 +42,7 @@ const reset = () => {
   }
   doc.body.cls = '';
   Object.assign(state, { conn: null, version: null, pinConn: false, pinnedId: null });
+  ui.set({ refreshKeys: {} });
   router.current = { name: 'issues', params: {} };
 };
 

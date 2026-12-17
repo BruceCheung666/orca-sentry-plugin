@@ -1,13 +1,11 @@
 import { t, fmtDate, LOCALE } from '../i18n.js';
-import { append, $, h } from '../core/dom.js';
+import { Component } from '../../kit/panel/component.js';
+import { append, clear, h, icon } from '../core/dom.js';
 import { fmtCount } from '../core/format.js';
-import { card, iss } from '../core/state.js';
-import { REQ, request } from '../core/transport.js';
+import { keys } from '../core/queries.js';
 import { errText } from '../core/errors.js';
 import { section } from './issue-sections.js';
 
-// График — вторичный блок: запрос идёт параллельно карточке, не блокирует её и не показывает тост.
-const GRAPH_TIMEOUT_MS = 20000;
 const GRAPH_SVG_NS = 'http://www.w3.org/2000/svg';
 // Ширина корзины и высота шкалы в единицах viewBox: SVG растягивается по ширине (preserveAspectRatio none), текста в нём нет.
 const BAR_W = 10;
@@ -85,10 +83,6 @@ const graphSvg = (tag, attrs) => {
   }
   return el;
 };
-
-// Данные живут, пока открыта та же issue: возврат из списка не перезапрашивает, обновление — перезапрашивает.
-const graph = { key: null, period: null, category: null, metric: 'events', data: null, error: null, seq: 0 };
-const graphKey = () => `${card.connId}|${card.issueId}`;
 
 const graphCount = (metric, n) =>
   t(metric === 'users' ? 'card.graphUsersCount' : 'card.graphEventsCount', { count: n });
@@ -175,12 +169,10 @@ function graphTotal(data, metric) {
   return Number.isFinite(v) ? v : null;
 }
 
-function chartView() {
-  const data = graph.data;
+function chartView(data, metric) {
   if (!data) {
     return h('div', { class: 'graph-skel', 'aria-hidden': 'true' });
   }
-  const metric = graph.metric;
   const total = graphTotal(data, metric);
   // Пустой ряд и нулевые корзины одинаково «нет событий»: рамка без столбиков ничего не говорит.
   const empty = data[metric].every((p) => p[1] === 0);
@@ -192,120 +184,114 @@ function chartView() {
   ];
 }
 
-function graphControls(chart) {
-  const tabs = GRAPH_METRICS.map(([metric, key]) => {
-    const btn = h(
-      'button',
-      {
-        class: 'graph-tab',
-        type: 'button',
-        'aria-pressed': String(graph.metric === metric),
-        onClick: () => {
-          graph.metric = metric;
-          for (const el of tabs) {
-            el.setAttribute('aria-pressed', String(el === btn));
-          }
-          // chartView возвращает вложенный массив (plot: [график, ось]) — append разворачивает на любую глубину.
-          clear(chart);
-          append(chart, chartView());
+// Ряды воркера для не-error категорий отличаются dataset'ом; null и 'error' — один и тот же запрос.
+const statsCategory = (category) => (category && category !== 'error' ? category : null);
+
+/**
+ * График issue (ADR 0014 п. 11): ряды — запрос keys.stats, метрика и период — состояние компонента.
+ * props: { connectionId, issueId, period, category, failed: () => boolean } — period по умолчанию из списка, category
+ * известна, если issue уже в кеше; failed() — ошибка самой issue уже на экране, вторую строку про график не показываем.
+ */
+export class IssueGraph extends Component {
+  render() {
+    return h('div', { class: 'slot-root' });
+  }
+
+  mounted() {
+    this.metric = 'events';
+    this.period = this.props.period;
+    this.category = statsCategory(this.props.category);
+    this.refocus = false;
+    this.stats = this.query({ key: this.key() }, () => this.onResult());
+    this.draw();
+  }
+
+  key() {
+    const { connectionId, issueId } = this.props;
+    return keys.stats(connectionId, issueId, this.period, this.category);
+  }
+
+  /** issue пришла позже графика и оказалась не error — ряды из errors пусты, берём ряды с её категорией. */
+  setCategory(category) {
+    const next = statsCategory(category);
+    if (next && next !== this.category) {
+      this.category = next;
+      this.stats.setKey(this.key());
+      this.draw();
+    }
+  }
+
+  onResult() {
+    this.draw();
+    if (!this.stats.result.fetching) {
+      this.refocus = false;
+    }
+  }
+
+  setPeriod(period) {
+    this.period = period;
+    this.refocus = true;
+    this.stats.setKey(this.key());
+    this.draw();
+  }
+
+  /** Перерисовка из состояния: ответ запроса, смена метрики/периода/категории, ошибка issue. */
+  draw() {
+    if (this.destroyed) {
+      return;
+    }
+    const { status, data, error } = this.stats.result;
+    let view = null;
+    if (!this.props.failed()) {
+      if (status === 'error') {
+        // Период остаётся над ошибкой: сменить период — повторить попытку без перезагрузки карточки.
+        const msg = h('p', { class: 'hint', role: 'status' }, t('card.graphFailed', { error: errText(error) }));
+        view = section(this.ctx, 'graph', t('card.graph'), [this.controls(h('div', { class: 'graph-chart' })), msg]);
+      } else {
+        const chart = h('div', { class: 'graph-chart' }, chartView(data, this.metric));
+        view = section(this.ctx, 'graph', t('card.graph'), [this.controls(chart), chart]);
+      }
+    }
+    this.root.replaceChildren(...[view].filter(Boolean));
+    // renderGraph пересоздаёт панель управления — фокус возвращаем в новый селектор периода, а не в отсоединённый.
+    if (this.refocus) {
+      this.$('.graph-period')?.focus();
+    }
+  }
+
+  controls(chart) {
+    const tabs = GRAPH_METRICS.map(([metric, key]) => {
+      const btn = h(
+        'button',
+        {
+          class: 'graph-tab',
+          type: 'button',
+          'aria-pressed': String(this.metric === metric),
+          onClick: () => {
+            this.metric = metric;
+            for (const el of tabs) {
+              el.setAttribute('aria-pressed', String(el === btn));
+            }
+            // chartView возвращает вложенный массив (plot: [график, ось]) — append разворачивает на любую глубину.
+            clear(chart);
+            append(chart, chartView(this.stats.result.data, metric));
+          },
         },
+        t(key),
+      );
+      return btn;
+    });
+    const select = h(
+      'select',
+      {
+        class: 'filter graph-period',
+        title: t('issues.period'),
+        'aria-label': t('issues.period'),
+        onChange: () => this.setPeriod(select.value),
       },
-      t(key),
+      GRAPH_PERIODS.map(([value, key]) => h('option', { value, selected: value === this.period }, t(key))),
     );
-    return btn;
-  });
-  const select = h(
-    'select',
-    {
-      class: 'filter graph-period',
-      title: t('issues.period'),
-      'aria-label': t('issues.period'),
-      onChange: () => {
-        graph.period = select.value;
-        loadGraph({ refocus: true });
-      },
-    },
-    GRAPH_PERIODS.map(([value, key]) => h('option', { value, selected: value === graph.period }, t(key))),
-  );
-  const wrapped = h('span', { class: 'filter-wrap' }, select, icon('chevron', 12));
-  return h('div', { class: 'graph-bar-row' }, h('div', { class: 'graph-tabs', role: 'group' }, tabs), wrapped);
-}
-
-// Ошибка самой issue уже на экране — вторую строку про график не показываем.
-function graphView() {
-  if (graph.key !== graphKey() || card.issueError) {
-    return null;
-  }
-  if (graph.error) {
-    // Период остаётся над ошибкой: сменить период — повторить попытку без перезагрузки карточки.
-    const msg = h('p', { class: 'hint', role: 'status' }, t('card.graphFailed', { error: errText(graph.error) }));
-    return section('graph', t('card.graph'), [graphControls(h('div', { class: 'graph-chart' })), msg]);
-  }
-  const chart = h('div', { class: 'graph-chart' }, chartView());
-  return section('graph', t('card.graph'), [graphControls(chart), chart]);
-}
-
-export function renderGraph() {
-  const el = $('.graph-slot');
-  if (el) {
-    el.replaceChildren(...[graphView()].filter(Boolean));
-  }
-  // issue пришла позже графика и оказалась не error — ряды из errors пусты, перезапрашиваем с её категорией.
-  const category = card.issue?.category;
-  if (graph.key === graphKey() && category && category !== 'error' && graph.category !== category) {
-    loadGraph();
-  }
-}
-
-/** Слот графика в карточке: рисуется из состояния модуля, перерисовывается по приходу ответа. */
-export function graphSlot() {
-  const el = h('div', { class: 'graph-slot' });
-  const view = graphView();
-  if (view) {
-    el.append(view);
-  }
-  return el;
-}
-
-/** Грузит ряды текущей issue за выбранный период (по умолчанию — период списка). Устаревший ответ отбрасывается. */
-export async function loadGraph(opts = {}) {
-  const key = graphKey();
-  const seq = ++graph.seq;
-  // Другая issue — чистый лист и период списка; обновление той же issue оставляет период и данные до ответа.
-  if (graph.key !== key) {
-    Object.assign(graph, { key, period: iss.filters.statsPeriod, data: null, error: null });
-  } else if (graph.data && graph.data.period !== graph.period) {
-    graph.data = null;
-  }
-  graph.error = null;
-  // Категорию знает issues.get (идёт параллельно): воркер по ней выбирает dataset; пока неизвестна — errors.
-  // Ставится до renderGraph: тот сверяет её с issue и иначе перезапустил бы загрузку рекурсивно.
-  graph.category = card.issue?.category ?? null;
-  renderGraph();
-  if (opts.refocus) {
-    $('.graph-period')?.focus();
-  }
-  try {
-    const input = {
-      connectionId: card.connId,
-      issueId: card.issueId,
-      statsPeriod: graph.period,
-      issueCategory: graph.category,
-    };
-    const r = await request(REQ.issuesStats, input, GRAPH_TIMEOUT_MS);
-    if (seq === graph.seq) {
-      Object.assign(graph, { data: r, error: null });
-    }
-  } catch (e) {
-    if (seq === graph.seq) {
-      Object.assign(graph, { data: null, error: e });
-    }
-  }
-  // renderGraph пересоздаёт панель управления — фокус возвращаем в новый селектор периода, а не в отсоединённый.
-  if (seq === graph.seq) {
-    renderGraph();
-    if (opts.refocus) {
-      $('.graph-period')?.focus();
-    }
+    const wrapped = h('span', { class: 'filter-wrap' }, select, icon('chevron', 12));
+    return h('div', { class: 'graph-bar-row' }, h('div', { class: 'graph-tabs', role: 'group' }, tabs), wrapped);
   }
 }

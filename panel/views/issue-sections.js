@@ -2,7 +2,6 @@ import { t, tExists, fmtNumber } from '../i18n.js';
 import { append, h, icon } from '../core/dom.js';
 import { relTime } from '../core/format.js';
 import { crumbRow } from './crumbs.js';
-import { card } from '../core/state.js';
 import { errCode, errText } from '../core/errors.js';
 import { frameFile } from './frame-open.js';
 
@@ -15,10 +14,17 @@ export const cardErrText = (e, notFoundKey) => (errCode(e) === 'sentry_not_found
 // Известное значение — перевод, неизвестное (новый статус Sentry) — как есть.
 export const enumLabel = (group, v) => (v && tExists(`card.${group}.${v}`) ? t(`card.${group}.${v}`) : v || '');
 
-export function section(key, title, body, count) {
+// Свёрнутые секции — store card (ctx.stores.card.closed): переживают переход между событиями и issues.
+const withKey = (closed, key, open) => {
+  const has = closed.includes(key);
+  return open ? (has ? closed.filter((k) => k !== key) : closed) : has ? closed : [...closed, key];
+};
+
+export function section(ctx, key, title, body, count) {
+  const store = ctx.stores.card;
   const el = h(
     'details',
-    { class: 'sec', open: !card.closed.has(key) },
+    { class: 'sec', open: !store.get().closed.includes(key) },
     h(
       'summary',
       null,
@@ -28,7 +34,7 @@ export function section(key, title, body, count) {
     ),
     h('div', { class: 'sec-body' }, body),
   );
-  el.addEventListener('toggle', () => (el.open ? card.closed.delete(key) : card.closed.add(key)));
+  el.addEventListener('toggle', () => store.set((s) => ({ closed: withKey(s.closed, key, el.open) }), 'card/section'));
   return el;
 }
 
@@ -48,11 +54,11 @@ export function kvRows(rows) {
   );
 }
 
-function frameRow(f, open) {
+function frameRow(env, f, open) {
   const file = f.filename || f.absPath || f.module || '';
   const loc = f.lineNo == null ? '' : f.colNo == null ? String(f.lineNo) : `${f.lineNo}:${f.colNo}`;
   const head = [
-    frameFile(f, file),
+    frameFile(env, f, file),
     f.function && h('span', { class: 'frame-fn ellipsis' }, f.function),
     loc && h('span', { class: 'frame-loc' }, loc),
   ];
@@ -80,7 +86,7 @@ function frameRow(f, open) {
 }
 
 // Цепочка системных кадров — одна свёрнутая строка «N system frames»; кадры строятся при первом раскрытии.
-function systemGroup(frames) {
+function systemGroup(env, frames) {
   const list = h('div', { class: 'frame-group-list', hidden: true });
   const btn = h(
     'button',
@@ -91,7 +97,7 @@ function systemGroup(frames) {
         if (list.hidden && !list.firstChild) {
           append(
             list,
-            frames.map((f) => frameRow(f, false)),
+            frames.map((f) => frameRow(env, f, false)),
           );
         }
         list.hidden = !list.hidden;
@@ -104,14 +110,14 @@ function systemGroup(frames) {
   return h('div', null, btn, list);
 }
 
-function framesList(frames) {
+function framesList(env, frames) {
   // Нет ни одного in-app кадра — группировать нечего, показываем все (как Sentry).
   const grouped = frames.some((f) => f.inApp);
   const out = [];
   let run = [];
   const flush = () => {
     if (run.length > 0) {
-      out.push(systemGroup(run));
+      out.push(systemGroup(env, run));
       run = [];
     }
   };
@@ -121,13 +127,13 @@ function framesList(frames) {
       continue;
     }
     flush();
-    out.push(frameRow(f, f.inApp));
+    out.push(frameRow(env, f, f.inApp));
   }
   flush();
   return h('div', { class: 'frames' }, out);
 }
 
-function stackBlock(title, value, unhandled, frames) {
+function stackBlock(env, title, value, unhandled, frames) {
   return h(
     'div',
     { class: 'exc' },
@@ -138,35 +144,37 @@ function stackBlock(title, value, unhandled, frames) {
       unhandled && h('span', { class: 'badge warn' }, t('card.unhandled')),
     ),
     value && h('div', { class: 'exc-value' }, value),
-    frames.length > 0 ? framesList(frames) : h('p', { class: 'dim' }, t('card.noFrames')),
+    frames.length > 0 ? framesList(env, frames) : h('p', { class: 'dim' }, t('card.noFrames')),
   );
 }
 
-export function stackSection(ev) {
+/** env: { ctx, connectionId } — store card для секций, подключение для «открыть в редакторе». */
+export function stackSection(env, ev) {
   const values = ev.exception?.values ?? [];
   const blocks = values.map((v) =>
-    stackBlock(v.type || t('card.stacktrace'), v.value, v.mechanism?.handled === false, v.frames),
+    stackBlock(env, v.type || t('card.stacktrace'), v.value, v.mechanism?.handled === false, v.frames),
   );
   // Без стека в исключении — стек упавшего/текущего потока (native, JVM).
   if (!values.some((v) => v.frames.length > 0)) {
     const th = (ev.threads?.values ?? []).find((x) => (x.crashed || x.current) && x.frames.length > 0);
     if (th) {
       const title = th.name || (th.id ? t('card.thread', { id: th.id }) : t('card.stacktrace'));
-      blocks.push(stackBlock(title, null, false, th.frames));
+      blocks.push(stackBlock(env, title, null, false, th.frames));
     }
   }
   if (blocks.length === 0) {
     return null;
   }
   const order = ev.platform === 'python' ? t('card.oldestFirst') : t('card.newestFirst');
-  return section('stack', t('card.stacktrace'), [h('p', { class: 'hint' }, order), blocks]);
+  return section(env.ctx, 'stack', t('card.stacktrace'), [h('p', { class: 'hint' }, order), blocks]);
 }
 
-export function tagsSection(ev) {
+export function tagsSection(env, ev) {
   if (!ev.tags?.length) {
     return null;
   }
   return section(
+    env.ctx,
     'tags',
     t('card.tags'),
     h(
@@ -185,7 +193,7 @@ export function tagsSection(ev) {
   );
 }
 
-export function crumbsSection(ev) {
+export function crumbsSection(env, ev) {
   const list = ev.breadcrumbs ?? [];
   if (list.length === 0) {
     return null;
@@ -193,6 +201,7 @@ export function crumbsSection(ev) {
   const cut = ev.truncated?.breadcrumbs;
   const rows = list.slice().reverse().map(crumbRow);
   return section(
+    env.ctx,
     'crumbs',
     t('card.breadcrumbs'),
     [
@@ -220,13 +229,13 @@ export function crumbsSection(ev) {
 
 const pairsText = (v) => (Array.isArray(v) ? v.map(([k, x]) => `${k}=${x ?? ''}`).join('&') : v);
 
-export function requestSection(ev) {
+export function requestSection(env, ev) {
   const r = ev.request;
   if (!r || !(r.url || r.method)) {
     return null;
   }
   const data = r.data == null ? null : typeof r.data === 'string' ? r.data : JSON.stringify(r.data, null, 2);
-  return section('request', t('card.request'), [
+  return section(env.ctx, 'request', t('card.request'), [
     h('div', { class: 'req-line mono' }, r.method && h('b', null, r.method), ' ', r.url),
     kvRows([
       [t('card.query'), pairsText(r.query)],
@@ -240,7 +249,7 @@ export function requestSection(ev) {
   ]);
 }
 
-export function contextSection(ev) {
+export function contextSection(env, ev) {
   const c = ev.contexts ?? {};
   const nv = (x) => (x?.name ? [x.name, x.version].filter(Boolean).join(' ') : null);
   const u = ev.user;
@@ -254,5 +263,5 @@ export function contextSection(ev) {
     [t('card.device'), nv(c.device)],
     [t('card.platform'), ev.platform],
   ]);
-  return rows ? section('context', t('card.context'), rows) : null;
+  return rows ? section(env.ctx, 'context', t('card.context'), rows) : null;
 }

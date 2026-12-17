@@ -1,4 +1,5 @@
-// Шапка страницы (ADR 0014 п. 6): не знает экранов — кнопку обновления и «инструменты раскладки» ей дают снаружи.
+// Шапка страницы (ADR 0014 п. 6): не знает экранов — кнопку обновления берёт из ui.refreshKeys (экран пишет туда ключи
+// своих запросов под имя слота), «инструменты раскладки» и кнопку для ещё не переведённых вьюх ей дают снаружи.
 import { Component } from '../../kit/panel/component.js';
 import { t } from '../i18n.js';
 import { append, clear, h, icon } from '../core/dom.js';
@@ -6,9 +7,9 @@ import { router } from '../core/router.js';
 import { state } from '../core/state.js';
 
 /**
- * props: { tools: () => Node | null, refresh: () => { run(), busy(): boolean } | null }.
- * redraw() зовут после смены экрана и ответа ping — пока состояние живёт в core/state.js; с ui.refreshKeys (ORC-28+)
- * шапка станет подписчиком, и redraw уйдёт.
+ * props: { tools: () => Node | null, refresh: () => { run(), busy(): boolean } | null } — refresh для экранов без
+ * ui.refreshKeys (список, до ORC-29). redraw() зовут после смены экрана и ответа ping — пока подключение и версия
+ * живут в core/state.js; ключи обновления шапка читает из store сама.
  */
 export class Header extends Component {
   render() {
@@ -16,14 +17,51 @@ export class Header extends Component {
   }
 
   mounted() {
+    this.fetching = 0;
+    this.watch(
+      this.ctx.stores.ui,
+      (s) => s.refreshKeys,
+      () => this.redraw(),
+    );
+    this.track(() => this.stopFetching?.());
     this.redraw();
+  }
+
+  /** Ключи слота main, если они есть, иначе всех слотов: в табе на карточке обновляется карточка, на подсказке — список. */
+  refreshPrefixes() {
+    const { refreshKeys } = this.ctx.stores.ui.get();
+    return refreshKeys.main?.length ? refreshKeys.main : Object.values(refreshKeys).flat();
+  }
+
+  /** Кнопка обновления: по ключам запросов экрана (крутится, пока они идут), иначе — прежний refresh() вьюхи. */
+  refreshTarget() {
+    const prefixes = this.refreshPrefixes();
+    if (prefixes.length === 0) {
+      this.watchFetching(null);
+      return this.props.refresh();
+    }
+    this.watchFetching(prefixes);
+    return { run: () => this.ctx.query.refetch(...prefixes), busy: () => this.fetching > 0 };
+  }
+
+  watchFetching(prefixes) {
+    this.stopFetching?.();
+    this.stopFetching = null;
+    if (!prefixes) {
+      this.fetching = 0;
+      return;
+    }
+    this.stopFetching = this.ctx.query.fetching(prefixes, (n) => {
+      this.fetching = n;
+      this.$('.refresh-btn')?.classList.toggle('spin', n > 0);
+    });
   }
 
   redraw() {
     if (this.destroyed) {
       return;
     }
-    const refresh = this.props.refresh();
+    const refresh = this.refreshTarget();
     // append(), не Element.append: условные кнопки дают false/null — нативный append вывел бы их текстом.
     append(clear(this.root), [
       icon('bug', 16),
@@ -38,7 +76,7 @@ export class Header extends Component {
           'button',
           {
             id: 'refresh-btn',
-            class: `icon-btn${refresh.busy() ? ' spin' : ''}`,
+            class: `icon-btn refresh-btn${refresh.busy() ? ' spin' : ''}`,
             title: t('common.refresh'),
             'aria-label': t('common.refresh'),
             onClick: () => refresh.run(),

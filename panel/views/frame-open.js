@@ -1,22 +1,21 @@
 import { t } from '../i18n.js';
 import { h } from '../core/dom.js';
 import { errText } from '../core/errors.js';
-import { toast } from '../core/overlays.js';
-import { card } from '../core/state.js';
-import { REQ, request } from '../core/transport.js';
+import { REQ } from '../core/transport.js';
 
 // Воркер ищет файл stat'ами и ждёт CLI Orca (до 15 с) — запас сверху.
 const FRAME_OPEN_TIMEOUT_MS = 20000;
 
 const frameHasPath = (f) => Boolean(f.absPath || f.filename);
 
-async function openFrameInEditor(f, btn) {
+async function openFrameInEditor({ ctx, connectionId }, f, btn) {
+  const toast = ctx.overlays.toast;
   btn.disabled = true;
   try {
-    const r = await request(
+    const r = await ctx.request(
       REQ.frameOpen,
       {
-        connectionId: card.connId,
+        connectionId,
         filename: f.filename,
         absPath: f.absPath,
         module: f.module,
@@ -35,8 +34,11 @@ async function openFrameInEditor(f, btn) {
   }
 }
 
-/** Имя файла кадра: с путём — кнопка «открыть в редакторе» (клик не сворачивает кадр), без пути — текст. */
-export function frameFile(f, file) {
+/**
+ * Имя файла кадра: с путём — кнопка «открыть в редакторе» (клик не сворачивает кадр), без пути — текст.
+ * env: { ctx, connectionId } — подключение карточки, запрос и тост берутся из ctx.
+ */
+export function frameFile(env, f, file) {
   if (!frameHasPath(f)) {
     return h('span', { class: 'frame-file ellipsis' }, file);
   }
@@ -49,7 +51,7 @@ export function frameFile(f, file) {
       onClick: (e) => {
         e.preventDefault();
         e.stopPropagation();
-        openFrameInEditor(f, e.currentTarget);
+        openFrameInEditor(env, f, e.currentTarget);
       },
     },
     file,

@@ -1,12 +1,10 @@
 import { t, fmtNumber } from '../i18n.js';
-import { $, clear, h, icon } from '../core/dom.js';
-import { card } from '../core/state.js';
-import { REQ, request } from '../core/transport.js';
+import { Component } from '../../kit/panel/component.js';
+import { h, icon } from '../core/dom.js';
+import { keys } from '../core/queries.js';
 import { errText } from '../core/errors.js';
 import { section } from './issue-sections.js';
 
-// Теги — вторичная секция: запрос идёт параллельно карточке, не блокирует её и не показывает тост.
-const TAGS_TIMEOUT_MS = 20000;
 const COLLAPSED_TAGS = 6;
 // Порядок тегов задаёт воркер (worker/issues.mjs): панель рисует как пришло.
 // Классы целиком, не шаблоном: оттенки r0…r4 живут в CSS, а build/тест стилей ищет имена в литералах.
@@ -31,10 +29,6 @@ export function fmtPct(pct) {
   }
   return fmtNumber((pct >= 100 ? 100 : Math.min(r, 99)) / 100, PERCENT);
 }
-
-// Данные карточки живут, пока открыта та же issue: возврат из списка не перезапрашивает, обновление — перезапрашивает.
-const dist = { key: null, tags: null, error: null, seq: 0 };
-const cardKey = () => `${card.connId}|${card.issueId}`;
 
 function barSegment(share, i) {
   const el = h('span', { class: `tagdist-seg ${SEG_CLASS[Math.min(i, SEG_CLASS.length - 1)]}` });
@@ -131,57 +125,39 @@ function body(tags) {
   return [rows.slice(0, COLLAPSED_TAGS), rest, more];
 }
 
-// Ошибка самой issue уже на экране — вторую строку про теги не показываем.
-function tagDistView() {
-  if (dist.key !== cardKey() || card.issueError) {
-    return null;
+/**
+ * Распределение значений тегов issue — вторичная секция: запрос keys.tags идёт параллельно карточке, не блокирует её
+ * и не показывает тост. props: { connectionId, issueId, failed: () => boolean } — failed(): ошибка самой issue уже на
+ * экране, вторую строку про теги не показываем.
+ */
+export class TagDist extends Component {
+  render() {
+    return h('div', { class: 'slot-root' });
   }
-  if (dist.error) {
-    const msg = h('p', { class: 'hint', role: 'status' }, t('card.tagDistFailed', { error: errText(dist.error) }));
-    return section('tagdist', t('card.tagDist'), msg);
-  }
-  const tags = (dist.tags ?? []).filter((tg) => tg.top?.length > 0);
-  return tags.length > 0 ? section('tagdist', t('card.tagDist'), body(tags), tags.length) : null;
-}
 
-export function renderTagDist() {
-  const el = $('.tagdist-slot');
-  if (el) {
-    clear(el);
-    el.append(...[tagDistView()].filter(Boolean));
+  mounted() {
+    const { connectionId, issueId } = this.props;
+    this.tags = this.query({ key: keys.tags(connectionId, issueId) }, () => this.draw());
+    this.draw();
   }
-}
 
-/** Слот секции в карточке: рисуется из состояния модуля, перерисовывается по приходу ответа. */
-export function tagDistSlot() {
-  const el = h('div', { class: 'tagdist-slot' });
-  const view = tagDistView();
-  if (view) {
-    el.append(view);
-  }
-  return el;
-}
-
-/** Грузит распределение тегов текущей issue (вызов — при открытии и обновлении карточки). Устаревший ответ отбрасывается. */
-export async function loadTagDist() {
-  const key = cardKey();
-  const seq = ++dist.seq;
-  // Обновление той же issue оставляет старые данные на экране, пока идёт запрос; другая issue — чистый лист.
-  if (dist.key !== key) {
-    Object.assign(dist, { key, tags: null, error: null });
-  }
-  renderTagDist();
-  try {
-    const r = await request(REQ.issuesTags, { connectionId: card.connId, issueId: card.issueId }, TAGS_TIMEOUT_MS);
-    if (seq === dist.seq) {
-      Object.assign(dist, { tags: r.tags, error: null });
+  draw() {
+    if (this.destroyed) {
+      return;
     }
-  } catch (e) {
-    if (seq === dist.seq) {
-      Object.assign(dist, { tags: null, error: e });
-    }
+    this.root.replaceChildren(...[this.view()].filter(Boolean));
   }
-  if (seq === dist.seq) {
-    renderTagDist();
+
+  view() {
+    if (this.props.failed()) {
+      return null;
+    }
+    const { status, data, error } = this.tags.result;
+    if (status === 'error') {
+      const msg = h('p', { class: 'hint', role: 'status' }, t('card.tagDistFailed', { error: errText(error) }));
+      return section(this.ctx, 'tagdist', t('card.tagDist'), msg);
+    }
+    const tags = (data?.tags ?? []).filter((tg) => tg.top?.length > 0);
+    return tags.length > 0 ? section(this.ctx, 'tagdist', t('card.tagDist'), body(tags), tags.length) : null;
   }
 }

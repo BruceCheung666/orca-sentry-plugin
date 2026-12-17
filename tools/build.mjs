@@ -28,6 +28,7 @@ export const MODULES = [
   'core/errors.js',
   'core/overlays.js',
   'core/transport.js',
+  'core/queries.js',
   'core/external.js',
   'core/theme.js',
   'core/router.js',

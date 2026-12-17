@@ -8,8 +8,9 @@ import { router } from './core/router.js';
 import { iss, notif, state } from './core/state.js';
 import { REQ, hasOrca, request } from './core/transport.js';
 import { errCode, errText } from './core/errors.js';
+import { timeoutOf } from './core/queries.js';
 import { toast } from './core/overlays.js';
-import { refreshChanged } from './views/actions.js';
+import { bindKit, refreshChanged } from './views/actions.js';
 import { FOCUS_REFRESH_MS, refreshAll } from './views/issues.js';
 import { renderNotifyBar } from './views/notify-bar.js';
 import { SidebarLayout } from './layouts/sidebar.js';
@@ -40,15 +41,22 @@ const query = createQueryKit({
   request,
   on: hasOrca ? (name, fn) => window.orca.plugin?.on?.(name, fn) : undefined,
   retry: retryByCode({ codeOf: errCode, codes: RETRY_CODES, max: 1 }),
+  timeoutOf,
   focus: { window, document },
   log,
 });
+// ui.refreshKeys — { [слот]: префиксы ключей }: экран пишет свои, шапка по ним крутит и обновляет кнопку. card.closed — свёрнутые
+// секции карточки: переживают переход между событиями и issues.
 const ui = createStore({ refreshKeys: {} }, { name: 'ui' });
+const cardStore = createStore({ closed: [] }, { name: 'card' });
 log.attachStore(ui);
+log.attachStore(cardStore);
+bindKit(query);
 log.attachQuery(query);
 connectDevtools(ui);
+connectDevtools(cardStore);
 connectQueryDevtools(query);
-const ctx = Object.freeze({ query, log, stores: { ui }, router, request, t, overlays: { toast } });
+const ctx = Object.freeze({ query, log, stores: { ui, card: cardStore }, router, request, t, overlays: { toast } });
 
 layout = IN_TAB ? new TabLayout(ctx) : new SidebarLayout(ctx);
 if (IN_TAB) {
