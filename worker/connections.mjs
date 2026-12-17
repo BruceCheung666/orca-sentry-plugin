@@ -1,0 +1,230 @@
+// Подключения к Sentry: метаданные — storage `connections.v1`, токен — только orca.secrets `token:<id>` (guardrail 2).
+import { randomUUID } from 'node:crypto';
+import { SentryError } from './errors.mjs';
+import { EVENTS, REQUESTS } from './protocol.mjs';
+import { orgPath, request } from './sentry-api.mjs';
+
+export const STORAGE_KEY = 'connections.v1';
+export const tokenKey = (id) => `token:${id}`;
+export const REQUIRED_SCOPES = ['event:read', 'event:write'];
+export const ORG_TOKEN_WARNING = 'organization token has only org:ci scope';
+const NO_SECRETS = 'Хранилище секретов недоступно (нет OS keyring) — токен сохранить нельзя';
+
+/** URL хоста: trim, схема http(s) обязательна, без завершающего `/`, `/api/0`, query и учётки в URL. */
+export function normalizeUrl(raw) {
+  const s = String(raw ?? '').trim();
+  if (!/^https?:\/\//i.test(s)) {
+    throw new SentryError('URL Sentry должен начинаться с https:// или http://');
+  }
+  let u;
+  try {
+    u = new URL(s);
+  } catch {
+    throw new SentryError('Неверный URL Sentry');
+  }
+  if (u.username || u.password) {
+    throw new SentryError('URL не должен содержать логин и пароль — токен вводится отдельно');
+  }
+  const path = u.pathname.replace(/\/+$/, '').replace(/\/api\/0$/, '');
+  return `${u.origin}${path}`;
+}
+
+function normalizeOrg(raw) {
+  const org = String(raw ?? '').trim();
+  if (!org || /[\s/?#]/.test(org)) {
+    throw new SentryError('Укажите slug организации (как в URL Sentry: …/organizations/<slug>/)');
+  }
+  return org;
+}
+
+const isConn = (c) => c && typeof c.id === 'string' && typeof c.url === 'string' && typeof c.org === 'string';
+
+// Из storage берём только известные поля: что бы туда ни попало, наружу и обратно уходит { id, name, url, org }.
+function sanitize(value) {
+  const connections = (Array.isArray(value?.connections) ? value.connections : [])
+    .filter(isConn)
+    .map(({ id, name, url, org }) => ({ id, name: typeof name === 'string' ? name : org, url, org }));
+  const activeId = connections.some((c) => c.id === value?.activeId) ? value.activeId : null;
+  return { connections, activeId };
+}
+
+export function createConnections(orca) {
+  const load = async () => sanitize(await orca.storage.get(STORAGE_KEY));
+  const store = (state) => orca.storage.set(STORAGE_KEY, sanitize(state));
+  const changed = () => {
+    try {
+      orca.panels.post(EVENTS.connectionsChanged);
+    } catch (e) {
+      orca.log(`panels.post ${EVENTS.connectionsChanged}: ${e?.message || e}`);
+    }
+  };
+  const getToken = async (id) => {
+    try {
+      return (await orca.secrets.get(tokenKey(id))) || null;
+    } catch {
+      return null;
+    }
+  };
+  // Изменения — по очереди: read-modify-write storage из параллельных запросов иначе теряет записи.
+  let queue = Promise.resolve();
+  const exclusive = (fn) => {
+    const run = queue.then(fn, fn);
+    queue = run.catch(() => {});
+    return run;
+  };
+
+  const find = (state, id) => {
+    const conn = state.connections.find((c) => c.id === id);
+    if (!conn) {
+      throw new SentryError('Подключение не найдено — обновите список');
+    }
+    return conn;
+  };
+
+  async function list() {
+    const { connections, activeId } = await load();
+    const out = [];
+    for (const c of connections) {
+      out.push({ ...c, hasToken: !!(await getToken(c.id)) });
+    }
+    return { connections: out, activeId };
+  }
+
+  async function setToken(id, token) {
+    if (orca.host?.has?.('secrets.protection')) {
+      const p = await orca.host.call('secrets.protection', {}).catch(() => null);
+      if (p?.status === 'unavailable') {
+        throw new SentryError(NO_SECRETS);
+      }
+    }
+    try {
+      await orca.secrets.set(tokenKey(id), token);
+    } catch (e) {
+      // Текст ошибки хоста — без токена; токен в сообщение не подставляем.
+      throw new SentryError(`${NO_SECRETS}: ${e?.message || e}`);
+    }
+  }
+
+  const save = (input = {}) =>
+    exclusive(async () => {
+      const state = await load();
+      const existing = input.id ? find(state, input.id) : null;
+      const url = normalizeUrl(input.url ?? existing?.url);
+      const org = normalizeOrg(input.org ?? existing?.org);
+      const name = String(input.name ?? '').trim() || existing?.name || `${org} · ${new URL(url).host}`;
+      const token = typeof input.token === 'string' ? input.token.trim() : '';
+      if (!existing && !token) {
+        throw new SentryError('Укажите токен Sentry');
+      }
+      const id = existing?.id || randomUUID();
+      // Сначала секрет: при недоступном keyring метаданные без токена не сохраняются.
+      if (token) {
+        await setToken(id, token);
+      }
+      const conn = { id, name, url, org };
+      const next = existing
+        ? { ...state, connections: state.connections.map((c) => (c.id === id ? conn : c)) }
+        : { connections: [...state.connections, conn], activeId: state.activeId ?? id };
+      try {
+        await store(next);
+      } catch (e) {
+        if (!existing) {
+          await orca.secrets.delete(tokenKey(id)).catch(() => {});
+        }
+        throw e;
+      }
+      changed();
+      return { id, ...(await list()) };
+    });
+
+  const remove = ({ id } = {}) =>
+    exclusive(async () => {
+      const state = await load();
+      find(state, id);
+      const connections = state.connections.filter((c) => c.id !== id);
+      const activeId = state.activeId === id ? (connections[0]?.id ?? null) : state.activeId;
+      await store({ connections, activeId });
+      try {
+        await orca.secrets.delete(tokenKey(id));
+      } catch (e) {
+        orca.log(`secrets.delete: ${e?.message || e}`);
+      }
+      changed();
+      return list();
+    });
+
+  const setActive = ({ id } = {}) =>
+    exclusive(async () => {
+      const state = await load();
+      find(state, id);
+      await store({ ...state, activeId: id });
+      changed();
+      return list();
+    });
+
+  /** Без id — по переданным url/org/token (до сохранения); с id — токен из secrets, переданный token приоритетнее. */
+  async function test(input = {}) {
+    const stored = input.id ? find(await load(), input.id) : null;
+    const url = normalizeUrl(input.url ?? stored?.url);
+    const org = normalizeOrg(input.org ?? stored?.org);
+    const token = (typeof input.token === 'string' && input.token.trim()) || (stored && (await getToken(stored.id)));
+    if (!token) {
+      throw new SentryError('Нет токена: введите токен Sentry');
+    }
+    const conn = { url, org, token };
+    const orgToken = token.startsWith('sntrys_');
+
+    const root = (await request(conn, '')).data;
+    if (!root || typeof root !== 'object' || Array.isArray(root)) {
+      throw new SentryError('Ответ не похож на Sentry API — проверьте URL');
+    }
+    const scopes = Array.isArray(root.auth?.scopes) ? root.auth.scopes.filter((s) => typeof s === 'string') : [];
+    const u = root.user;
+    const user =
+      u && typeof u === 'object' ? { id: String(u.id ?? ''), name: u.name || u.username || u.email || '' } : null;
+
+    const warnings = orgToken
+      ? [ORG_TOKEN_WARNING]
+      : REQUIRED_SCOPES.filter((s) => !scopes.includes(s)).map((s) => `missing scope ${s}`);
+
+    let orgInfo = null;
+    try {
+      const o = (await request(conn, orgPath(org), { query: { detailed: 0 } })).data;
+      orgInfo = { slug: String(o?.slug ?? org), name: String(o?.name ?? o?.slug ?? org) };
+    } catch (e) {
+      // Org-токен (только org:ci) до данных org не пускают — это уже объяснено предупреждением.
+      if (!(orgToken && e?.status === 403)) {
+        throw e;
+      }
+    }
+    return { ok: !!orgInfo, user, scopes, org: orgInfo, warnings };
+  }
+
+  /** Для issues.*-хендлеров: input.connectionId ?? activeId → { id, name, url, org, token }. */
+  async function resolveConnection(input = {}) {
+    const state = await load();
+    const id = input?.connectionId ?? state.activeId;
+    if (!id) {
+      throw new SentryError('Нет активного подключения к Sentry');
+    }
+    const conn = find(state, id);
+    const token = await getToken(id);
+    if (!token) {
+      throw new SentryError(`Нет токена для подключения «${conn.name}» — измените подключение`);
+    }
+    return { ...conn, token };
+  }
+
+  return { list, save, delete: remove, setActive, test, resolveConnection };
+}
+
+/** Регистрирует connections.* хендлеры; возвращает API подключений (resolveConnection — для следующих хендлеров). */
+export function registerConnections(orca, handle) {
+  const c = createConnections(orca);
+  handle(REQUESTS.connectionsList, () => c.list());
+  handle(REQUESTS.connectionsSave, (input) => c.save(input ?? {}));
+  handle(REQUESTS.connectionsDelete, (input) => c.delete(input ?? {}));
+  handle(REQUESTS.connectionsSetActive, (input) => c.setActive(input ?? {}));
+  handle(REQUESTS.connectionsTest, (input) => c.test(input ?? {}));
+  return c;
+}

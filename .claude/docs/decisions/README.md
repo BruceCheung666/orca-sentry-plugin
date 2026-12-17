@@ -10,3 +10,4 @@
 | [0002-release-model.md](0002-release-model.md) | Changesets без npm: тикет кладёт `.changeset/<slug>.md`, релиз — `node tools/release.mjs` (бамп `version`, CHANGELOG), тег — по слову владельца |
 | [0003-ui-plain-js.md](0003-ui-plain-js.md) | UI — чистый HTML/JS с `h()`, без React и сборщика; свои DOM-обвязки (мини-jQuery) заводить по прецеденту повторов |
 | [0004-biome.md](0004-biome.md) | Biome — форматтер + линтер (`useBlockStatements`), единственная dev-зависимость; гейт `bun run format && bun run check`, pre-commit хук |
+| [0005-sentry-client-errors.md](0005-sentry-client-errors.md) | Клиент Sentry: `SentryError.code` — host-код Orca, код Sentry в `detail.code`; `request()` → `{ status, data, next, previous }`, `resetAt` в мс; подключения — `worker/connections.mjs` + `resolveConnection` |

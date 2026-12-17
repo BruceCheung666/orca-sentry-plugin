@@ -2,4 +2,14 @@
 export const REQUESTS = Object.freeze({
   ping: 'ping',
   answerPart: 'answer.part',
+  connectionsList: 'connections.list',
+  connectionsSave: 'connections.save',
+  connectionsDelete: 'connections.delete',
+  connectionsSetActive: 'connections.setActive',
+  connectionsTest: 'connections.test',
+});
+
+// События воркер → панель (panels.post). Build их не инлайнит — панель держит имена у подписки.
+export const EVENTS = Object.freeze({
+  connectionsChanged: 'connections.changed',
 });

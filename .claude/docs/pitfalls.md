@@ -73,6 +73,8 @@ Git Control v0.17.1; docs.sentry.io). Новый камень — отдельн
 - В панели: `window.orca.plugin.request(name, input, { timeoutMs })`; запасной —
   `window.orca.host.call('plugin.request', …)`. В табе доступен
   `window.orca.document.get()` (содержимое файла-маркера).
+- (2026-12-17, ORC-3) События воркера (`panels.post`) панель слушает через
+  `window.orca.plugin.on(name, fn)` — не `window.orca.on` (там frame-события вроде `theme`).
 - `shell.openExternal` — только по клику/нажатию в фрейме, desktop; для чужого
   хоста Orca спросит пользователя (`opened: false` при отказе).
 - Иконки панелей/status bar — фиксированный enum (`bug`, `bell`, `layers`…) или

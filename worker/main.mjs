@@ -1,6 +1,7 @@
-// Воркер Orca Sentry: хендлеры панели, команды, status bar. Sentry API — следующие тикеты.
+// Воркер Orca Sentry: хендлеры панели, команды, status bar; Sentry API — через sentry-api.mjs.
 import { readFileSync } from 'node:fs';
 import { createAnswers, wrapHandle } from './chunk.mjs';
+import { registerConnections } from './connections.mjs';
 import { REQUESTS } from './protocol.mjs';
 
 const VERSION = JSON.parse(readFileSync(new URL('../orca-plugin.json', import.meta.url), 'utf8')).version;
@@ -16,6 +17,8 @@ export default function activate(orca) {
 
   handle(REQUESTS.answerPart, (input) => answers.part(input));
   handle(REQUESTS.ping, () => ({ ok: true, version: VERSION }));
+  // Возвращает { resolveConnection, … } — issues.*-хендлеры берут подключение оттуда.
+  registerConnections(orca, handle);
 
   orca.commands.register('openTab', async () => 'Таб появится в следующей версии');
 
