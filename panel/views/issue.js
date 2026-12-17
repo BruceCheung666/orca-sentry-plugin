@@ -20,6 +20,7 @@ import {
   when,
 } from './issue-sections.js';
 import { issuesMessage, viewIssues } from './issues.js';
+import { loadTagDist, renderTagDist, tagDistSlot } from './tag-dist.js';
 
 // Событие приходит урезанным воркером (worker/trim-event.mjs) — до 900 KiB, разбор может занять время.
 export const CARD_TIMEOUT_MS = 40000;
@@ -98,6 +99,7 @@ async function loadCardEvent(eventId) {
 
 export function reloadCard() {
   loadCardIssue();
+  loadTagDist();
   loadCardEvent(router.current.params.event || 'latest');
 }
 
@@ -231,6 +233,7 @@ export function renderCardHead() {
     renderCardBar();
     // Ссылки шапки события зависят от project.slug issue, а он может прийти позже события.
     $('.event-head')?.replaceWith(eventHead());
+    renderTagDist();
   }
 }
 
@@ -283,6 +286,7 @@ export async function viewIssue() {
     { class: 'view card-view' },
     cardBar(),
     h('div', { class: 'card-head-slot' }, cardHead()),
+    tagDistSlot(),
     h('div', { class: 'card-event-slot' }, cardEvent()),
   );
   node.onMount = () => {

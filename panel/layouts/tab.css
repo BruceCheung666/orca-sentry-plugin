@@ -54,3 +54,32 @@ body {
     transition: none;
   }
 }
+
+/* Широкий таб: теги issue (views/tag-dist.js) — правая колонка рядом с шапкой и событием; в узком — секция по потоку.
+   Контейнер — #main, а не окно: ширину карточки отнимает ещё и список слева. */
+body.wide #main {
+  container-type: inline-size;
+}
+@container (min-width: 760px) {
+  .card-view:has(.tagdist-slot > *) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+
+    & > .card-bar {
+      grid-area: 1 / 1 / 2 / -1;
+    }
+    & > .card-head-slot {
+      grid-area: 2 / 1;
+    }
+    & > .card-event-slot {
+      grid-area: 3 / 1;
+    }
+    & > .tagdist-slot {
+      grid-area: 2 / 2 / 4 / 3;
+      align-self: stretch;
+      border-left: 1px solid var(--line);
+    }
+  }
+}

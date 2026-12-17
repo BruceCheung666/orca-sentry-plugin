@@ -1,4 +1,4 @@
-// Список issues, карточка (issues.get, issues.event) и справочники фильтров; подключение — через resolveConnection.
+// Список issues, карточка (issues.get, issues.event, issues.tags) и справочники фильтров; подключение — через resolveConnection.
 import { SentryError } from './errors.mjs';
 import { REQUESTS } from './protocol.mjs';
 import { orgPath, request } from './sentry-api.mjs';
@@ -13,6 +13,10 @@ export const SORTS = ['date', 'new', 'freq', 'user'];
 const MAX_PROJECT_PAGES = 10;
 export const EVENT_ALIASES = ['latest', 'oldest', 'recommended'];
 const MAX_ISSUE_TAGS = 100;
+// Урезание issues.tags: сотни ключей и значений карточке не нужны, а строки значений (url, user) бывают длинными.
+export const MAX_TAG_DIST_TAGS = 20;
+export const MAX_TAG_DIST_VALUES = 10;
+export const MAX_TAG_DIST_STRING = 200;
 // id и eventId идут в путь запроса — только безопасный алфавит (числовой id/shortId, hex-id события).
 // Сплошные точки ('.', '..') new URL схлопнул бы как сегмент пути — запрещены.
 const ISSUE_ID = /^(?!\.+$)[\w.-]{1,64}$/;
@@ -79,6 +83,46 @@ export function toIssueDetails(it, conn) {
       totalValues: Number(t?.totalValues) || 0,
     })),
   };
+}
+
+// Обрезка не рвёт суррогатную пару: оборванный старший суррогат невалиден в JSON/UTF-8.
+function cut(v) {
+  const s = str(v).slice(0, MAX_TAG_DIST_STRING);
+  return /[\uD800-\uDBFF]$/.test(s) ? s.slice(0, -1) : s;
+}
+
+// Порядок показа как в веб-Sentry; browser.name/os.name — те же теги в новых SDK. Остальные — по охвату.
+// Порядок задаёт воркер до среза по MAX_TAG_DIST_TAGS: у issue с 30+ тегами важные не выпадают; панель рисует как пришло.
+const TAG_RANK = new Map(
+  [['environment'], ['release'], ['browser', 'browser.name'], ['os', 'os.name'], ['url'], ['user']].flatMap((keys, i) =>
+    keys.map((k) => [k, i]),
+  ),
+);
+const tagRank = (key) => TAG_RANK.get(key) ?? TAG_RANK.size;
+
+/** Ответ `…/issues/{id}/tags/` → { tags: [{ key, name, totalValues, top: [{ value, count }] }] }: без пустых, в порядке показа. */
+export function toTagDistribution(data) {
+  const tags = [];
+  for (const tg of Array.isArray(data) ? data : []) {
+    const top = (Array.isArray(tg?.topValues) ? tg.topValues : [])
+      .map((v) => ({ value: cut(v?.name || v?.value), count: Number(v?.count) || 0 }))
+      .filter((v) => v.count > 0)
+      .sort((a, b) => b.count - a.count)
+      .slice(0, MAX_TAG_DIST_VALUES);
+    if (top.length === 0 || !tg?.key) {
+      continue;
+    }
+    const sum = top.reduce((n, v) => n + v.count, 0);
+    tags.push({
+      key: cut(tg.key),
+      name: cut(tg.name || tg.key),
+      // totalValues — события с тегом; без него (или меньше суммы топа) доли считаем от суммы топа.
+      totalValues: Math.max(Number(tg.totalValues) || 0, sum),
+      top,
+    });
+  }
+  tags.sort((a, b) => tagRank(a.key) - tagRank(b.key) || b.totalValues - a.totalValues);
+  return { tags: tags.slice(0, MAX_TAG_DIST_TAGS) };
 }
 
 function issueId(id) {
@@ -181,7 +225,14 @@ export function createIssues(connections, { now = Date.now } = {}) {
     return trimEvent(res.data);
   }
 
-  return { issues, projects, environments, issue, event };
+  async function tags(input = {}) {
+    const id = issueId(input.issueId);
+    const conn = await connections.resolveConnection(input);
+    const res = await request(conn, orgPath(conn.org, `issues/${encodeURIComponent(id)}/tags/`));
+    return toTagDistribution(res.data);
+  }
+
+  return { issues, projects, environments, issue, event, tags };
 }
 
 /** Регистрирует issues.list/get/event, projects.list, environments.list поверх API подключений (registerConnections). */
@@ -192,5 +243,6 @@ export function registerIssues(_orca, handle, connections, options) {
   handle(REQUESTS.environmentsList, (input) => s.environments(input ?? {}));
   handle(REQUESTS.issuesGet, (input) => s.issue(input ?? {}));
   handle(REQUESTS.issuesEvent, (input) => s.event(input ?? {}));
+  handle(REQUESTS.issuesTags, (input) => s.tags(input ?? {}));
   return s;
 }

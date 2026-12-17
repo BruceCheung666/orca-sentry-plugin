@@ -4,13 +4,14 @@ import activate, { deactivate } from '../worker/main.mjs';
 import { REQUESTS } from '../worker/protocol.mjs';
 import { crumbParts } from '../panel/core/format.js';
 import { MAX_EVENT_BYTES } from '../worker/trim-event.mjs';
-import { eventFixture, issueFixture, startFakeSentry } from './helpers/fake-sentry.mjs';
+import { eventFixture, issueFixture, startFakeSentry, tagFixture } from './helpers/fake-sentry.mjs';
 
 const TOKEN = 'sntryu_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
 const ISSUE = '/api/0/organizations/acme/issues/1001/';
 const EVENTS = `${ISSUE}events/`;
 const BIG_ID = 'c'.repeat(32);
 const RICH_ID = 'e'.repeat(32);
+const TAGS = `${ISSUE}tags/`;
 
 let sentry;
 before(async () => {
@@ -25,6 +26,31 @@ before(async () => {
         { key: 'environment', name: 'Environment', totalValues: '3' },
       ],
     }),
+  }));
+  sentry.route(`GET ${TAGS}`, () => ({
+    body: [
+      tagFixture(
+        'browser',
+        [
+          ['Chrome', 6],
+          ['Firefox', 2],
+        ],
+        { name: 'Browser', totalValues: 10 },
+      ),
+      tagFixture('user', [['id:7', 3, 'ann@example.com']], { name: 'User' }),
+      tagFixture('empty', [], { totalValues: 99 }),
+      tagFixture('url', [[`https://x/${'a'.repeat(500)}`, 1]]),
+      tagFixture('environment', [['prod', 9]], { totalValues: 12 }),
+    ],
+  }));
+  sentry.route('GET /api/0/organizations/acme/issues/1002/tags/', () => ({
+    body: Array.from({ length: 30 }, (_, i) =>
+      tagFixture(
+        `tag${i}`,
+        Array.from({ length: 25 }, (_, j) => [`v${j}`, 100 - j]),
+        { totalValues: 1000 + i },
+      ),
+    ),
   }));
   sentry.route(`GET ${EVENTS}latest/`, () => ({ body: eventFixture() }));
   sentry.route(`GET ${EVENTS}${BIG_ID}/`, () => ({
@@ -168,4 +194,113 @@ test('issues.event: JSON в message и console-crumb с data.arguments дохо�
   assert.deepEqual(apiErr.data, { url: '/api/x', status: 429 });
   assert.equal(consoleCrumb.summary, '[{"user":7,"ok":true}]');
   assert.equal(consoleCrumb.messageJson, null);
+});
+
+test('issues.tags: форма ответа, org-scoped путь, теги без значений отброшены, порядок показа', async () => {
+  const { call, id } = await setup();
+  const r = await call(REQUESTS.issuesTags, { connectionId: id, issueId: '1001' });
+  assert.equal(sentry.requests.at(-1).path, TAGS, 'org-scoped путь');
+  assert.deepEqual(Object.keys(r), ['tags']);
+  assert.deepEqual(
+    r.tags.map((x) => x.key),
+    ['environment', 'browser', 'url', 'user'],
+  );
+  assert.deepEqual(r.tags[1], {
+    key: 'browser',
+    name: 'Browser',
+    totalValues: 10,
+    top: [
+      { value: 'Chrome', count: 6 },
+      { value: 'Firefox', count: 2 },
+    ],
+  });
+  assert.equal(r.tags[3].top[0].value, 'ann@example.com', 'для user — name, а не id:7');
+  assert.equal(r.tags[2].top[0].value.length, 200, 'длинное значение урезано');
+});
+
+test('issues.tags: ≤ 20 тегов и ≤ 10 значений', async () => {
+  const { call, id } = await setup();
+  const r = await call(REQUESTS.issuesTags, { connectionId: id, issueId: '1002' });
+  assert.equal(r.tags.length, 20);
+  assert.ok(r.tags.every((x) => x.top.length === 10));
+  assert.equal(r.tags[0].key, 'tag29', 'без приоритетных — по охвату');
+  assert.deepEqual(
+    r.tags[0].top.map((v) => v.count),
+    [100, 99, 98, 97, 96, 95, 94, 93, 92, 91],
+  );
+});
+
+test('issues.tags: пустой ответ, 404, issueId валидируется до запроса', async () => {
+  const { call, id } = await setup();
+  sentry.route('GET /api/0/organizations/acme/issues/1003/tags/', () => ({ body: [] }));
+  assert.deepEqual(await call(REQUESTS.issuesTags, { connectionId: id, issueId: '1003' }), { tags: [] });
+  await assert.rejects(call(REQUESTS.issuesTags, { connectionId: id, issueId: '999' }), {
+    errorCode: 'sentry_not_found',
+  });
+  const before = sentry.requests.length;
+  await assert.rejects(call(REQUESTS.issuesTags, { connectionId: id, issueId: '../x' }), /Invalid issue id/);
+  await assert.rejects(call(REQUESTS.issuesTags, { connectionId: id }), /Invalid issue id/);
+  assert.equal(sentry.requests.length, before, 'в Sentry ничего не ушло');
+});
+
+test('issues.tags: приоритетные теги переживают срез 20 и идут первыми, даже с малым охватом', async () => {
+  const { call, id } = await setup();
+  const wide = Array.from({ length: 23 }, (_, i) => tagFixture(`wide${i}`, [['v', 5000 + i]]));
+  sentry.route('GET /api/0/organizations/acme/issues/1004/tags/', () => ({
+    body: [
+      ...wide,
+      tagFixture('user', [['id:1', 2]], { totalValues: 2 }),
+      tagFixture('url', [['/a', 3]], { totalValues: 3 }),
+      tagFixture('os.name', [['mac', 4]], { totalValues: 4 }),
+      tagFixture('release', [['1.0', 1]], { totalValues: 1 }),
+      tagFixture('browser', [['Chrome', 6]], { totalValues: 6 }),
+      tagFixture('environment', [['prod', 1]], { totalValues: 1 }),
+    ],
+  }));
+  const r = await call(REQUESTS.issuesTags, { connectionId: id, issueId: '1004' });
+  assert.equal(r.tags.length, 20);
+  assert.deepEqual(
+    r.tags.slice(0, 6).map((x) => x.key),
+    ['environment', 'release', 'browser', 'os.name', 'url', 'user'],
+  );
+  assert.equal(r.tags[6].key, 'wide22', 'остальные — по убыванию охвата');
+});
+
+test('issues.tags: худший случай (30 тегов × 25 значений по 500 символов) — ответ < 64 KiB', async () => {
+  const { call, id } = await setup();
+  const long = (c) => c.repeat(500);
+  sentry.route('GET /api/0/organizations/acme/issues/1005/tags/', () => ({
+    body: Array.from({ length: 30 }, (_, i) =>
+      tagFixture(
+        long('k'),
+        Array.from({ length: 25 }, (_, j) => [long(String(j % 10)) + j, 100 - j]),
+        {
+          name: long('n') + i,
+          totalValues: 1000 + i,
+        },
+      ),
+    ),
+  }));
+  const r = await call(REQUESTS.issuesTags, { connectionId: id, issueId: '1005' });
+  assert.equal(r.tags.length, 20);
+  assert.ok(r.tags.every((x) => x.key.length === 200 && x.name.length === 200));
+  assert.ok(r.tags.every((x) => x.top.length === 10 && x.top.every((v) => v.value.length <= 200)));
+  assert.ok(Buffer.byteLength(JSON.stringify(r)) < 64 * 1024);
+});
+
+test('issues.tags: обрезка не рвёт суррогатную пару на границе 200 символов', async () => {
+  const { call, id } = await setup();
+  sentry.route('GET /api/0/organizations/acme/issues/1006/tags/', () => ({
+    body: [
+      tagFixture('url', [
+        [`${'a'.repeat(199)}😀`, 3],
+        [`${'b'.repeat(198)}😀`, 2],
+      ]),
+    ],
+  }));
+  const r = await call(REQUESTS.issuesTags, { connectionId: id, issueId: '1006' });
+  const [cut, whole] = r.tags[0].top.map((v) => v.value);
+  assert.equal(cut, 'a'.repeat(199), 'старший суррогат на границе отброшен');
+  assert.equal(whole, `${'b'.repeat(198)}😀`, 'целая пара помещается');
+  assert.doesNotMatch(JSON.stringify(r), /\\ud83d"/i, 'в JSON нет оборванного суррогата');
 });

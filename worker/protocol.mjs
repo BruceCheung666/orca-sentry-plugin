@@ -10,6 +10,7 @@ export const REQUESTS = Object.freeze({
   issuesList: 'issues.list',
   issuesGet: 'issues.get',
   issuesEvent: 'issues.event',
+  issuesTags: 'issues.tags',
   projectsList: 'projects.list',
   environmentsList: 'environments.list',
   notifyCheck: 'notify.check',

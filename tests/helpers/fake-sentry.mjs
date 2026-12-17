@@ -242,6 +242,28 @@ export function eventFixture({
   };
 }
 
+/**
+ * Ответ `GET organizations/{org}/issues/{id}/tags/` как его отдаёт Sentry: topValues с name/key/даты, totalValues —
+ * события с тегом (больше суммы топа). values: [[value, count]…]; name значения (user) — третьим элементом.
+ */
+export function tagFixture(key, values, { name = key, totalValues } = {}) {
+  const sum = values.reduce((n, [, c]) => n + c, 0);
+  return {
+    key,
+    name,
+    uniqueValues: values.length,
+    totalValues: totalValues ?? sum,
+    topValues: values.map(([value, count, label]) => ({
+      key,
+      name: label ?? value,
+      value,
+      count,
+      lastSeen: '2026-12-16T10:00:00Z',
+      firstSeen: '2026-12-01T10:00:00Z',
+    })),
+  };
+}
+
 /** Участник org как в `GET organizations/{org}/members/`: `user.id` — то, что нужно для assignedTo. */
 export function memberFixture(n, overrides = {}) {
   const id = String(40 + n);
