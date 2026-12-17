@@ -8,8 +8,6 @@ import { installFakePage } from './helpers/fake-page.mjs';
 const { doc, slots } = installFakePage();
 // Каталоги переводов в исходниках пустые — t() предупреждает о ключах.
 console.warn = () => {};
-// notify-bar ищет #notify-bar по документу.
-doc.querySelector = () => null;
 
 const { REQ } = await import('../panel/core/transport.js');
 Object.assign(REQ, REQUESTS);
@@ -17,21 +15,28 @@ const { Header } = await import('../panel/layouts/header.js');
 const { LegacyView } = await import('../panel/layouts/legacy-view.js');
 const { SidebarLayout } = await import('../panel/layouts/sidebar.js');
 const { TabLayout } = await import('../panel/layouts/tab.js');
-const { listState } = await import('../panel/core/queries.js');
+const { cardState, keys, listState, notifyState } = await import('../panel/core/queries.js');
+const { connState } = await import('../panel/core/conn.js');
 const { router } = await import('../panel/core/router.js');
 const { state } = await import('../panel/core/state.js');
 const { h } = await import('../panel/core/dom.js');
 const { IssueList } = await import('../panel/views/issues.js');
+const { ConnectionsScreen, viewConnections } = await import('../panel/views/connections.js');
 
 // После импортов: transport.js вычисляет hasOrca при загрузке, а раскладке таба нужна ширина окна (compact/drawer).
 globalThis.window = { innerWidth: 1200 };
 
 const ui = createStore({ refreshKeys: {} }, { name: 'ui' });
+// Что отвечает воркер на connections.list (собственный запрос шапки идёт параллельно чтению раскладки).
+let connsReply = { connections: [], activeId: null };
 const requests = [];
 // Список и справочники — настоящие запросы kit к подменённому транспорту; прочее — пустой ответ.
 const query = createQueryKit({
   request: async (name, input) => {
     requests.push([name, input]);
+    if (name === REQ.connectionsList) {
+      return connsReply;
+    }
     if (name === REQ.issuesList) {
       return { items: [{ id: '1', title: 'T', project: { slug: 'web' } }], next: null };
     }
@@ -43,18 +48,36 @@ after(() => query.destroy());
 const ctx = Object.freeze({
   query,
   router,
-  stores: { ui, card: createStore({ closed: [] }, { name: 'card' }), list: createStore(listState(), { name: 'list' }) },
+  stores: {
+    ui,
+    card: createStore(cardState(), { name: 'card' }),
+    list: createStore(listState(), { name: 'list' }),
+    conn: createStore(connState(), { name: 'conn' }),
+    notify: createStore(notifyState(), { name: 'notify' }),
+  },
   overlays: { toast: () => {} },
 });
 // Запросы списка подключения: хвост запроса предыдущего теста (другое подключение) в счёт не идёт.
 const listRequests = (connectionId = 'c1') =>
   requests.filter(([name, input]) => name === REQ.issuesList && input.connectionId === connectionId).length;
+const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+// Чтение подключений раскладкой таба: результат ложится в кеш kit, как у настоящего ctx.query.fetch.
+const read = (data) => {
+  seedConns(data);
+  return data;
+};
 const deferred = () => {
   let resolve;
   const promise = new Promise((r) => {
     resolve = r;
   });
   return { promise, resolve };
+};
+const SELF = { connections: [{ id: 'c1', name: 'Self' }], activeId: 'c1' };
+// Список подключений в кеше kit — оттуда его берёт шапка (currentConn); null — подключений нет.
+const seedConns = (data) => {
+  connsReply = data ?? { connections: [], activeId: null };
+  query.client.setQueryData(keys.connections(), connsReply);
 };
 const view = (text, log = []) => {
   const node = h('div', { class: 'view' }, text);
@@ -67,8 +90,10 @@ const reset = () => {
     el.scrollTop = 0;
   }
   doc.body.cls = '';
-  Object.assign(state, { conn: null, version: null, pinConn: false, pinnedId: null });
+  state.version = null;
+  connsReply = { connections: [], activeId: null };
   ui.set({ refreshKeys: {} });
+  ctx.stores.conn.set(connState(), 'test/reset', { replace: true });
   ctx.stores.list.set(listState(), 'test/reset', { replace: true });
   requests.length = 0;
   query.client.clear();
@@ -132,9 +157,9 @@ test('LegacyView: view получает компонент; keep лежит в �
   assert.deepEqual(failing.root.children, [kept], 'ошибка вьюхи — прежний экран на месте');
 });
 
-test('Header: кнопка обновления — по ui.refreshKeys; без ключей её нет; подключения и «к списку» по маршруту', () => {
+test('Header: кнопка обновления — по ui.refreshKeys; без ключей её нет; подключения и «к списку» по маршруту', async () => {
   reset();
-  state.conn = { id: 'c1', name: 'Self' };
+  seedConns(SELF);
   router.current = { name: 'issues', params: {} };
   const tools = () => h('span', { class: 'tool' });
   const header = new Header(ctx, { tools }).mount(slots.header);
@@ -150,14 +175,14 @@ test('Header: кнопка обновления — по ui.refreshKeys; без 
   router.current = { name: 'connections', params: {} };
   ui.set({ refreshKeys: {} });
   assert.equal(header.$$('.icon-btn').length, 1, 'на подключениях — «к списку»');
-  state.conn = null;
-  header.redraw();
-  assert.equal(header.$$('.icon-btn').length, 0, 'без подключения кнопок нет');
+  seedConns(null);
+  await tick();
+  assert.equal(header.$$('.icon-btn').length, 0, 'без подключения кнопок нет: шапка следит за списком в кеше');
 });
 
 test('Header: на экране подключений кнопки обновления нет, даже если список слева (таб) публикует свои ключи', () => {
   reset();
-  state.conn = { id: 'c1', name: 'Self' };
+  seedConns(SELF);
   ui.set({ refreshKeys: { side: [['list']] } });
   router.current = { name: 'issues', params: {} };
   const header = new Header(ctx, { tools: () => null }).mount(slots.header);
@@ -186,7 +211,7 @@ test('SidebarLayout: слоты → Outlet с именами, шапка смо�
     doc,
     screens: {
       issues: async () => {
-        state.conn = { id: 'c1', name: 'Self' };
+        seedConns(SELF);
         return view('list', log);
       },
     },
@@ -312,12 +337,11 @@ const tabData = {
   ],
   activeId: 'c1',
 };
-const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
-
 test('TabLayout: подключение есть — IssueList в side, no-side снят, справа подсказка «выберите issue»; повторный show список не пересоздаёт', async () => {
   reset();
   doc.body.classList.add('no-side');
-  const layout = new TabLayout(ctx, { doc, readConnections: async () => tabData });
+  connsReply = tabData; // собственный запрос шапки стартует вместе с раскладкой и получает тот же список
+  const layout = new TabLayout(ctx, { doc, readConnections: async () => read(tabData) });
   await layout.show(router.current);
   await tick();
   assert.ok(!doc.body.classList.contains('no-side'));
@@ -339,15 +363,14 @@ test('TabLayout: смена подключения — новый IssueList со
   reset();
   const gates = [deferred(), deferred()];
   let n = 0;
-  const layout = new TabLayout(ctx, { doc, readConnections: () => gates[n++].promise });
+  const layout = new TabLayout(ctx, { doc, readConnections: () => gates[n++].promise.then(read) });
   const first = layout.show(router.current);
   gates[0].resolve(tabData);
   await first;
   await tick();
   const before = layout.outlets.side.current;
   ctx.stores.list.set({ selectedId: '1', filters: { ...ctx.stores.list.get().filters, query: 'level:fatal' } });
-  state.pinConn = true;
-  state.pinnedId = 'c2';
+  ctx.stores.conn.set({ pinConn: true, pinnedId: 'c2' });
   const second = layout.show(router.current);
   await tick();
   assert.equal(layout.outlets.side.current, before, 'до ответа connections.list прежний список на месте');
@@ -362,8 +385,6 @@ test('TabLayout: смена подключения — новый IssueList со
     [null, 'is:unresolved'],
     'другое подключение — другая org: фильтры и выбор сброшены',
   );
-  state.pinConn = false;
-  state.pinnedId = null;
 });
 
 test('TabLayout: два быстрых show — устаревший не ложится поверх нового и не строит список', async () => {
@@ -372,7 +393,7 @@ test('TabLayout: два быстрых show — устаревший не лож
   let n = 0;
   const layout = new TabLayout(ctx, {
     doc,
-    readConnections: () => gates[n++].promise,
+    readConnections: () => gates[n++].promise.then(read),
     screens: { connections: async () => view('connections') },
   });
   const first = layout.show(router.current);
@@ -390,4 +411,58 @@ test('TabLayout: два быстрых show — устаревший не лож
     slots.main.querySelectorAll('.view').map((v) => v.text),
     ['connections'],
   );
+});
+
+test('SidebarLayout: экран подключений — ConnectionsScreen в main, шапка с подписью и «к списку»; список подключений читается один раз', async () => {
+  reset();
+  connsReply = { connections: [{ id: 'c1', name: 'Self', org: 'acme', url: 'https://s.example' }], activeId: 'c1' };
+  router.current = { name: 'connections', params: {} };
+  const layout = new SidebarLayout(ctx, { doc, screens: { connections: viewConnections } });
+  await layout.show(router.current);
+  await tick();
+  assert.ok(layout.outlets.main.current instanceof ConnectionsScreen);
+  assert.equal(layout.outlets.main.current.slotName, 'main');
+  assert.equal(slots.main.querySelectorAll('.conn').length, 1);
+  assert.equal(layout.header.$('.conn-label').text, 'Self', 'подпись шапки — из того же запроса connections.list');
+  assert.equal(
+    layout.header.$$('.icon-btn').length,
+    2,
+    'открыть таб и «к списку»; кнопки обновления на подключениях нет',
+  );
+  assert.equal(
+    requests.filter(([name]) => name === REQ.connectionsList).length,
+    1,
+    'шапка, экран и раскладка делят один запрос',
+  );
+});
+
+test('TabLayout: без подключений — ConnectionsScreen во всю ширину (no-side) с приглашением; с подключением и маршрутом connections — экран справа, список слева', async () => {
+  reset();
+  const empty = { connections: [], activeId: null };
+  const layout = new TabLayout(ctx, {
+    doc,
+    readConnections: async () => read(empty),
+    screens: { connections: viewConnections },
+  });
+  await layout.show(router.current);
+  await tick();
+  assert.ok(doc.body.classList.contains('no-side'));
+  assert.equal(router.current.name, 'connections');
+  assert.ok(layout.outlets.main.current instanceof ConnectionsScreen);
+  assert.ok(slots.main.querySelector('.empty'), 'приглашение добавить подключение');
+
+  connsReply = tabData;
+  const withConn = new TabLayout(ctx, {
+    doc,
+    readConnections: async () => read(tabData),
+    screens: { connections: viewConnections },
+  });
+  router.current = { name: 'connections', params: {} };
+  await withConn.show(router.current);
+  await tick();
+  assert.ok(!doc.body.classList.contains('no-side'));
+  assert.ok(withConn.outlets.side.current instanceof IssueList);
+  assert.ok(withConn.outlets.main.current instanceof ConnectionsScreen);
+  assert.equal(slots.main.querySelectorAll('.conn').length, 2);
+  assert.equal(slots.main.querySelectorAll('.conn').filter((c) => c.cls.includes('active')).length, 1);
 });

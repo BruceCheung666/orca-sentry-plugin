@@ -5,7 +5,7 @@ import { h, icon } from './core/dom.js';
 import { errText } from './core/errors.js';
 import { toast } from './core/overlays.js';
 import { router } from './core/router.js';
-import { state } from './core/state.js';
+import { currentConn } from './core/conn.js';
 import { REQ, request } from './core/transport.js';
 import { Outlet } from '../kit/panel/component.js';
 import { Header } from './layouts/header.js';
@@ -13,12 +13,33 @@ import { LegacyView } from './layouts/legacy-view.js';
 import { viewConnections } from './views/connections.js';
 import { viewIssue } from './views/issue.js';
 import { viewIssues } from './views/issues.js';
+import { refreshChanged } from './views/actions.js';
+import { applyPoll } from './views/notify-bar.js';
+import { keys } from './core/queries.js';
+
+// Имена событий воркера (worker/protocol.mjs EVENTS) — build инлайнит только REQUESTS.
+const EV_CONNECTIONS_CHANGED = 'connections.changed';
+const EV_ISSUES_CHANGED = 'issues.changed';
+
+// Подписки на события воркера (app.js и тесты зовут её). connections.changed — инвалидация и рендер одним обработчиком:
+// порядок подписок у Orca не гарантирован. issues.changed: { ids } — кеш, { fresh } поллера (ORC-8) — только store notify.
+export function wireEvents(ctx) {
+  const { query, router: nav, stores } = ctx;
+  query.onEvent(EV_CONNECTIONS_CHANGED, (_p, kit) => {
+    kit.invalidate(keys.connections());
+    nav.render();
+  });
+  query.onEvent(EV_ISSUES_CHANGED, (p) => {
+    applyPoll(stores.notify, p);
+    return refreshChanged(p, ctx);
+  });
+}
 
 // Экран маршрута → вьюха (async: запросы к воркеру); вызывается как (ctx, данные connections.list, если раскладка их уже
-// читала). Список и карточка отдают описание { Cls, props } — компонент ставит showMain. Новый экран — модуль в views/,
+// читала). Список, карточка и подключения отдают описание { Cls, props } — компонент ставит showMain. Новый экран — модуль в views/,
 // маршрут в core/router.js и строка тут.
 export const SCREENS = {
-  connections: (_ctx, data) => viewConnections(data),
+  connections: viewConnections,
   issues: viewIssues,
   issue: viewIssue,
 };
@@ -57,11 +78,11 @@ export async function showMain(main, ctx, view) {
 export const showHeader = (outlets, ctx, tools) => outlets.header.show(Header, ctx, { tools });
 
 /** Сайдбар → полноэкранный таб с тем же подключением и открытой issue (tab.open пишет файл-маркер). */
-export function openTabButton() {
+export function openTabButton(ctx) {
   const open = async () => {
     const issueId = router.current.name === 'issue' ? router.current.params.id : null;
     try {
-      await request(REQ.tabOpen, { connectionId: state.conn?.id ?? null, issueId });
+      await request(REQ.tabOpen, { connectionId: currentConn(ctx)?.id ?? null, issueId });
     } catch (e) {
       toast(errText(e), 'error');
     }

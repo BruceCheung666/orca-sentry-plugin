@@ -5,13 +5,13 @@
 import { LOCALE, t } from './i18n.js';
 import { initTheme } from './core/theme.js';
 import { router } from './core/router.js';
-import { notif, state } from './core/state.js';
+import { state } from './core/state.js';
+import { connState } from './core/conn.js';
 import { REQ, hasOrca, request } from './core/transport.js';
 import { errCode, errText } from './core/errors.js';
-import { listState, timeoutOf } from './core/queries.js';
+import { cardState, listState, notifyState, timeoutOf } from './core/queries.js';
 import { toast } from './core/overlays.js';
-import { refreshChanged } from './views/actions.js';
-import { renderNotifyBar } from './views/notify-bar.js';
+import { wireEvents } from './shell.js';
 import { SidebarLayout } from './layouts/sidebar.js';
 import { TabLayout } from './layouts/tab.js';
 import { connectDevtools, connectQueryDevtools } from '../kit/panel/devtools.js';
@@ -19,9 +19,6 @@ import { createLogger } from '../kit/panel/logger.js';
 import { createQueryKit, retryByCode } from '../kit/panel/query.js';
 import { createStore } from '../kit/panel/store.js';
 
-// Имя события воркера (worker/protocol.mjs EVENTS) — build инлайнит только REQUESTS.
-const EV_CONNECTIONS_CHANGED = 'connections.changed';
-const EV_ISSUES_CHANGED = 'issues.changed';
 // Коды ошибок воркера (ERROR_CODES), после которых запрос стоит повторить один раз (ADR 0014 п. 5).
 const RETRY_CODES = ['network_error', 'sentry_unavailable', 'timeout'];
 
@@ -34,7 +31,7 @@ const IN_TAB = hasOrca && !!window.orca.document;
 document.documentElement.lang = LOCALE;
 initTheme();
 
-// ctx — общий объект зависимостей для компонентов kit (ADR 0014 п. 3); stores/query-ключи добавляют тикеты миграции.
+// ctx — общий объект зависимостей для компонентов kit (ADR 0014 п. 3).
 // Фокус окна и показ панели будят список через kit (refetchOnFocus + staleTime), своих обработчиков у страницы нет.
 const log = createLogger();
 const query = createQueryKit({
@@ -45,13 +42,13 @@ const query = createQueryKit({
   focus: { window, document },
   log,
 });
-// ui.refreshKeys — { [слот]: префиксы ключей }: экран пишет свои, шапка по ним крутит и обновляет кнопку. card.closed — свёрнутые
-// секции карточки: переживают переход между событиями и issues. list — фильтры, выбор и прокрутка списка: переживают уход
-// в карточку и «Назад».
+// Stores — только состояние интерфейса (ui.refreshKeys по слотам, card, list, conn, notify); данные воркера — в кеше query-core.
 const ui = createStore({ refreshKeys: {} }, { name: 'ui' });
-const cardStore = createStore({ closed: [] }, { name: 'card' });
+const cardStore = createStore(cardState(), { name: 'card' });
 const listStore = createStore(listState(), { name: 'list' });
-for (const store of [ui, cardStore, listStore]) {
+const connStore = createStore(connState(), { name: 'conn' });
+const notifyStore = createStore(notifyState(), { name: 'notify' });
+for (const store of [ui, cardStore, listStore, connStore, notifyStore]) {
   log.attachStore(store);
   connectDevtools(store);
 }
@@ -60,7 +57,7 @@ connectQueryDevtools(query);
 const ctx = Object.freeze({
   query,
   log,
-  stores: { ui, card: cardStore, list: listStore },
+  stores: { ui, card: cardStore, list: listStore, conn: connStore, notify: notifyStore },
   router,
   request,
   t,
@@ -74,18 +71,10 @@ if (IN_TAB) {
   router.render();
 }
 if (hasOrca) {
-  // Подключения меняет и другая открытая панель (сайдбар ↔ таб) — воркер шлёт событие всем.
-  // На списке смена активного сбрасывает фильтры и перезагружает его (IssueList под другим подключением — новый).
-  window.orca.plugin?.on?.(EV_CONNECTIONS_CHANGED, () => router.render());
-  window.orca.plugin?.on?.(EV_ISSUES_CHANGED, (p) => {
-    notif.unseen += Number(p?.fresh) || 0;
-    notif.checkedAt = Number(p?.checkedAt) || notif.checkedAt;
-    renderNotifyBar();
-  });
+  // Подключения и issues меняет и другая панель (сайдбар ↔ таб) — воркер шлёт события всем.
+  wireEvents(ctx);
   // Воркер локали не знает: уведомления отдаём на языке панели (ADR 0009).
   request(REQ.notifyLocale, { locale: LOCALE }).catch(() => {});
-  // То же событие шлёт поллер ORC-8 с { fresh } — здесь только апдейты issues ({ ids }).
-  query.onEvent(EV_ISSUES_CHANGED, (p, kit) => refreshChanged(p, kit));
   request(REQ.ping)
     .then((r) => {
       state.version = r?.version || null;

@@ -13,15 +13,19 @@ console.warn = () => {};
 const { REQ } = await import('../panel/core/transport.js');
 // В исходнике REQ пуст — build подставляет протокол; в тестах — то же самое руками.
 Object.assign(REQ, REQUESTS);
-const { cardRefreshKeys, keys, listState, timeoutOf } = await import('../panel/core/queries.js');
+const { cardRefreshKeys, cardState, keys, listState, notifyState, timeoutOf } = await import(
+  '../panel/core/queries.js'
+);
+const { connState, currentConn } = await import('../panel/core/conn.js');
 const { createRouter } = await import('../panel/core/router.js');
-const { card, state } = await import('../panel/core/state.js');
+const { state } = await import('../panel/core/state.js');
 const { Header } = await import('../panel/layouts/header.js');
 const { SidebarLayout } = await import('../panel/layouts/sidebar.js');
 const { TabLayout } = await import('../panel/layouts/tab.js');
 const { router: tabRouter } = await import('../panel/core/router.js');
 const { IssueCard, viewIssue } = await import('../panel/views/issue.js');
 const { IssueList } = await import('../panel/views/issues.js');
+const { ConnectionsScreen } = await import('../panel/views/connections.js');
 const { h } = await import('../panel/core/dom.js');
 
 globalThis.window = { innerWidth: 1200 };
@@ -101,8 +105,11 @@ function setup(handlers) {
     request,
     stores: {
       ui,
-      card: createStore({ closed: [] }, { name: 'card' }),
+      // Карточку открывали из списка под подключением c1 (его запоминает openIssue).
+      card: createStore({ ...cardState(), connectionId: 'c1' }, { name: 'card' }),
       list: createStore(listState(), { name: 'list' }),
+      conn: createStore(connState(), { name: 'conn' }),
+      notify: createStore(notifyState(), { name: 'notify' }),
     },
     overlays: { toast: (msg, kind) => toasts.push([msg, kind]) },
   });
@@ -127,8 +134,7 @@ const props = (over = {}) => ({ connectionId: 'c1', issueId: '1', eventId: 'late
 const reset = () => {
   slots.main.replaceChildren();
   slots.header.replaceChildren();
-  Object.assign(state, { conn: CONN, version: null, pinConn: false, pinnedId: null });
-  Object.assign(card, { connId: 'c1' });
+  state.version = null;
 };
 const callsOf = (calls, name) => calls.filter((c) => c[0] === name);
 
@@ -333,14 +339,14 @@ test('IssueCard: свёрнутая секция пишется в store card и
   );
 });
 
-test('viewIssue: подключение совпало — описание карточки и state.conn; запрос connections.list идёт через кеш kit', async () => {
+test('viewIssue: подключение совпало — описание карточки и currentConn; запрос connections.list идёт через кеш kit', async () => {
   reset();
   const { ctx, calls } = setup(standard());
   ctx.router.go('issue/1?event=abc');
   const out = await viewIssue(ctx);
   assert.equal(out.Cls, IssueCard);
   assert.deepEqual(out.props, { connectionId: 'c1', issueId: '1', eventId: 'abc', conn: CONN });
-  assert.equal(state.conn, CONN);
+  assert.deepEqual(currentConn(ctx), CONN);
   assert.equal(callsOf(calls, REQ.connectionsList).length, 1);
   const again = await viewIssue(ctx, { connections: [CONN], activeId: 'c1' });
   assert.equal(again.props.issueId, '1');
@@ -351,13 +357,17 @@ test('viewIssue: подключение карточки сменили или �
   reset();
   const { ctx } = setup(standard());
   ctx.router.go('issue/1');
-  card.connId = 'other';
+  ctx.stores.card.set({ connectionId: 'other' });
   const out = await viewIssue(ctx, { connections: [CONN], activeId: 'c1' });
   assert.equal(ctx.router.current.name, 'issues');
   assert.equal(out.Cls, IssueList, 'вместо карточки — описание списка');
   ctx.router.go('issue/1');
-  card.connId = 'c1';
-  assert.equal((await viewIssue(ctx, { connections: [], activeId: null })).Cls, undefined, 'подключение удалено');
+  ctx.stores.card.set({ connectionId: 'c1' });
+  assert.equal(
+    (await viewIssue(ctx, { connections: [], activeId: null })).Cls,
+    ConnectionsScreen,
+    'подключение удалено',
+  );
   assert.equal(ctx.router.current.name, 'connections', 'подключений нет — экран подключений (как у списка)');
 });
 
@@ -495,7 +505,11 @@ test('TabLayout: карточка — mainView отдаёт описание, sh
   await layout.showTarget({ connectionId: 'c1', issueId: '1' });
   await tick();
   assert.deepEqual(seen, [[true, data]], 'раскладка передала ctx и свои данные connections.list');
-  assert.equal(callsOf(calls, REQ.connectionsList).length, 0, 'повторного запроса подключений нет');
+  assert.equal(
+    callsOf(calls, REQ.connectionsList).length,
+    1,
+    'свой запрос только у шапки (наблюдатель), раскладка не читает',
+  );
   assert.ok(layout.outlets.main.current instanceof IssueCard);
   assert.equal(layout.outlets.main.current.slotName, 'main');
   assert.equal(slots.main.querySelector('.card-title').text, 'Title 1');
@@ -506,9 +520,9 @@ test('TabLayout: карточка — mainView отдаёт описание, sh
   assert.equal(ctx.stores.list.get().selectedId, '1', 'markSelected');
   assert.ok(slots.side.querySelector('.issue').classList.contains('selected'), 'строка отмечена своей подпиской');
   assert.equal(slots.side.querySelectorAll('.selected').length, 1);
-  assert.equal(state.conn, CONN, 'подключение раскладки (прежде его ставил viewIssues)');
+  assert.deepEqual(currentConn(ctx), CONN, 'подключение раскладки — из кеша connections.list');
   assert.ok(!doc.body.classList.contains('drawer-open'));
-  assert.equal(card.connId, 'c1');
+  assert.equal(ctx.stores.card.get().connectionId, 'c1');
   assert.ok(layout.header.$('.refresh-btn'), 'шапка: ключи карточки');
 
   tabRouter.go('connections');

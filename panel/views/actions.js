@@ -4,7 +4,7 @@ import { h, icon } from '../core/dom.js';
 import { confirmBox, menu, toast } from '../core/overlays.js';
 import { LIST_TIMEOUT_MS, keys, listItems, mapListRows } from '../core/queries.js';
 import { can, scopeHint } from '../core/scopes.js';
-import { state } from '../core/state.js';
+import { currentConn } from '../core/conn.js';
 import { REQ, request } from '../core/transport.js';
 import { errCode, errText } from '../core/errors.js';
 import { openInSentry } from '../core/external.js';
@@ -105,10 +105,11 @@ async function rereadIssues(kit, ids, connectionId) {
  * ошибка — откат и тост. connectionId фиксируется при рисовании кнопки/меню: сменили подключение, пока открыт confirm
  * или меню, — ничего не шлём.
  */
-async function updateIssues(kit, ids, patch, { connectionId, done, assignee } = {}) {
-  if (!connectionId || state.conn?.id !== connectionId || ids.some(isBusy)) {
+async function updateIssues(ctx, ids, patch, { connectionId, done, assignee } = {}) {
+  if (!connectionId || currentConn(ctx)?.id !== connectionId || ids.some(isBusy)) {
     return;
   }
+  const kit = ctx.query;
   const fields = optimisticFields(patch, assignee);
   for (const id of ids) {
     pendingAct.add(id);
@@ -180,19 +181,19 @@ const ARCHIVE_FOR = [
 
 /**
  * Именованные действия (контракт ORC-7): единственное место, где собирается patch для issues.update.
- * actionsFor(kit).<name>(ids, arg, connectionId) — connectionId подключения, на котором нарисованы кнопка или меню.
- * Набор на kit один (WeakMap): строки списка и карточка берут его из ctx.query.
+ * actionsFor(ctx).<name>(ids, arg, connectionId) — connectionId подключения, на котором нарисованы кнопка или меню.
+ * Набор на ctx один (WeakMap): строки списка и карточка берут его из своего ctx.
  */
 const actionSets = new WeakMap();
-export function actionsFor(kit) {
-  if (!actionSets.has(kit)) {
-    actionSets.set(kit, makeActions(kit));
+export function actionsFor(ctx) {
+  if (!actionSets.has(ctx)) {
+    actionSets.set(ctx, makeActions(ctx));
   }
-  return actionSets.get(kit);
+  return actionSets.get(ctx);
 }
 
-function makeActions(kit) {
-  const update = (ids, patch, opts) => updateIssues(kit, ids, patch, opts);
+function makeActions(ctx) {
+  const update = (ids, patch, opts) => updateIssues(ctx, ids, patch, opts);
   return {
     resolve: (ids, _arg, connectionId) =>
       update(ids, { status: 'resolved' }, { connectionId, done: t('actions.done.resolved') }),
@@ -254,7 +255,7 @@ function makeActions(kit) {
 }
 
 /** Неактивность по scopes (can() из ORC-10): null — не проверено, действие разрешено; 403 всё равно ловим. */
-const deniedBy = (scope) => (can(state.conn, scope) === false ? { disabled: true, title: scopeHint(scope) } : {});
+const deniedBy = (conn, scope) => (can(conn, scope) === false ? { disabled: true, title: scopeHint(scope) } : {});
 
 function archiveItems(actions, ids, connectionId) {
   return [
@@ -277,13 +278,13 @@ function archiveItems(actions, ids, connectionId) {
 
 /** Контекстное меню строки (ПКМ и «⋯»); подменю Archive и Assign открываются на месте того же якоря. */
 export function issueMenu(ctx, anchor, it) {
-  const actions = actionsFor(ctx.query);
+  const actions = actionsFor(ctx);
   const ids = [it.id];
-  const conn = state.conn;
+  const conn = currentConn(ctx);
   const connectionId = conn?.id;
   const run = (name, arg) => () => actions[name](ids, arg, connectionId);
   // Пока по issue идёт действие — пункты неактивны (без подсказки scopes: дело не в правах).
-  const w = isBusy(it.id) ? { disabled: true } : deniedBy('event:write');
+  const w = isBusy(it.id) ? { disabled: true } : deniedBy(conn, 'event:write');
   const open = it.status === 'unresolved';
   const perUser = perUserToken(conn);
   menu(anchor, [
@@ -313,8 +314,8 @@ export function issueMenu(ctx, anchor, it) {
 
 /** Assign: «Мне» (если users.me не null), «Снять», участники с поиском, команды. Справочники кэширует воркер. */
 async function assignMenu(ctx, anchor, it) {
-  const actions = actionsFor(ctx.query);
-  const conn = state.conn;
+  const actions = actionsFor(ctx);
+  const conn = currentConn(ctx);
   const connectionId = conn?.id;
   const loading = menu(anchor, [{ label: t('actions.loading'), disabled: true }]);
   const ask = (name, scope) =>
@@ -326,7 +327,7 @@ async function assignMenu(ctx, anchor, it) {
     perUserToken(conn) ? request(REQ.usersMe, { connectionId }, LIST_TIMEOUT_MS) : Promise.resolve(null),
   ]);
   // Меню закрыли, пока грузились справочники, или сменилось подключение — не открывать заново.
-  if (!loading.isConnected || state.conn?.id !== connectionId) {
+  if (!loading.isConnected || currentConn(ctx)?.id !== connectionId) {
     return;
   }
   const ids = [it.id];
@@ -382,9 +383,9 @@ export class CardActions extends Component {
   render() {
     const it = this.props.issue;
     const { connectionId } = this.props;
-    const actions = actionsFor(this.ctx.query);
+    const actions = actionsFor(this.ctx);
     const ids = [it.id];
-    const denied = deniedBy('event:write');
+    const denied = deniedBy(currentConn(this.ctx), 'event:write');
     // locked — кнопка недоступна по правам независимо от «занят».
     this.buttons = [];
     const track = (el, locked) => {
@@ -453,13 +454,14 @@ export class CardActions extends Component {
 
 /**
  * issues.changed { ids, connectionId } из другой панели (сайдбар ↔ таб) — перечитать затронутые строки и карточку
- * (kit.onEvent, ADR 0014 п. 5). Событие поллера { fresh } сюда тоже приходит: без ids оно не наше.
+ * (kit.onEvent, ADR 0014 п. 5); ctx — подключение панели берётся из него (currentConn). Событие поллера { fresh } сюда тоже приходит: без ids оно не наше.
  */
-export async function refreshChanged(payload, kit) {
+export async function refreshChanged(payload, ctx) {
   const { connectionId } = payload ?? {};
-  if (!Array.isArray(payload?.ids) || !connectionId || state.conn?.id !== connectionId) {
+  if (!Array.isArray(payload?.ids) || !connectionId || currentConn(ctx)?.id !== connectionId) {
     return;
   }
+  const kit = ctx.query;
   const now = Date.now();
   const foreign = payload.ids.map(String).filter((id) => {
     const own = ownUpdates.get(id);

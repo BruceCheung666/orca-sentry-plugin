@@ -19,19 +19,20 @@ globalThis.setTimeout = (fn, ms, ...rest) => {
 };
 // Каталоги переводов в исходниках пустые — t() предупреждает о ключах (и возвращает ключ).
 console.warn = () => {};
-// notify-bar ищет #notify-bar по документу.
 const toastsEl = new FakeEl('div');
 doc.querySelector = (sel) => (sel === '#toasts' ? toastsEl : null);
 
 const { REQ } = await import('../panel/core/transport.js');
 Object.assign(REQ, REQUESTS);
-const { DEFAULT_FILTERS, keys, listItems, listState, mapListRows, timeoutOf } = await import(
+const { DEFAULT_FILTERS, cardState, keys, listItems, listState, mapListRows, notifyState, timeoutOf } = await import(
   '../panel/core/queries.js'
 );
 const { createRouter } = await import('../panel/core/router.js');
-const { card, notif, state } = await import('../panel/core/state.js');
+const { state } = await import('../panel/core/state.js');
+const { connState, currentConn } = await import('../panel/core/conn.js');
+const { wireEvents } = await import('../panel/shell.js');
 const { Header } = await import('../panel/layouts/header.js');
-const { actionsFor, refreshChanged } = await import('../panel/views/actions.js');
+const { actionsFor } = await import('../panel/views/actions.js');
 const { IssueList, viewIssues } = await import('../panel/views/issues.js');
 
 globalThis.window = { innerWidth: 1200 };
@@ -114,21 +115,24 @@ function setup(handlers = {}, kitOptions = {}) {
     router: createRouter('issues'),
     stores: {
       ui: createStore({ refreshKeys: {} }, { name: 'ui' }),
-      card: createStore({ closed: [] }, { name: 'card' }),
+      card: createStore(cardState(), { name: 'card' }),
       list: createStore(listState(), { name: 'list' }),
+      conn: createStore(connState(), { name: 'conn' }),
+      notify: createStore(notifyState(), { name: 'notify' }),
     },
     overlays: { toast: (msg, kind) => toasts.push([msg, kind]) },
   });
   return { ctx, calls, toasts, query, bus };
 }
 
+// Подключение панели — из кеша connections.list (currentConn): события и действия сверяют с ним connectionId.
+const seedConns = (ctx) => ctx.query.client.setQueryData(keys.connections(), { connections: [CONN], activeId: 'c1' });
+
 const reset = () => {
   slots.main.replaceChildren();
   slots.main.scrollTop = 0;
   slots.header.replaceChildren();
-  Object.assign(state, { conn: CONN, version: null, pinConn: false, pinnedId: null });
-  Object.assign(card, { connId: null });
-  Object.assign(notif, { checking: false, checkedAt: 0, unseen: 0 });
+  state.version = null;
 };
 const show = (ctx, connectionId = 'c1', outlet = new Outlet(slots.main, 'main')) => {
   const view = outlet.show(IssueList, ctx, { connectionId });
@@ -422,7 +426,7 @@ test('IssueList: клик по строке — selectedId и прокрутка
   view.$('.issue').emit('click');
   assert.equal(ctx.router.current.name, 'issue');
   assert.equal(ctx.router.current.params.id, '1');
-  assert.equal(card.connId, 'c1');
+  assert.equal(ctx.stores.card.get().connectionId, 'c1');
   assert.deepEqual([ctx.stores.list.get().selectedId, ctx.stores.list.get().scroll], ['1', 240]);
   assert.equal(view.$('.issue').classList.contains('selected'), true, 'строка отмечена');
   assert.equal(view.$$('.selected').length, 1);
@@ -453,17 +457,17 @@ test('IssueList: другое подключение — фильтры, выб�
   reset();
   const { ctx } = setup();
   ctx.stores.list.set({ connectionId: 'c1', selectedId: '2', scroll: 50, filters: { ...DEFAULT_FILTERS, query: 'q' } });
-  notif.unseen = 3;
+  ctx.stores.notify.set({ unseen: 3 });
   show(ctx, 'c1').destroy();
   assert.deepEqual(
-    [ctx.stores.list.get().selectedId, ctx.stores.list.get().filters.query, notif.unseen],
+    [ctx.stores.list.get().selectedId, ctx.stores.list.get().filters.query, ctx.stores.notify.get().unseen],
     ['2', 'q', 3],
     'то же подключение — как было',
   );
   show(ctx, 'c2').destroy();
   const s = ctx.stores.list.get();
   assert.deepEqual(
-    [s.connectionId, s.selectedId, s.scroll, s.filters.query, notif.unseen],
+    [s.connectionId, s.selectedId, s.scroll, s.filters.query, ctx.stores.notify.get().unseen],
     ['c2', null, 0, 'is:unresolved', 0],
   );
 });
@@ -507,12 +511,12 @@ test('IssueList: «N new» — клик перезапрашивает спис�
     [REQ.issuesList]: (_i, n) => page(n === 1 ? ['1'] : ['9', '1']),
   });
   ctx.stores.list.set({ connectionId: 'c1' }); // то же подключение — счётчик при монтировании не сбрасывается
-  notif.unseen = 2;
+  ctx.stores.notify.set({ unseen: 2 });
   const view = show(ctx);
   const badge = view.$('.badge');
   assert.ok(badge, 'бейдж «N new» нарисован баром');
   await tick();
-  assert.equal(notif.unseen, 0, 'первая загрузка списка учла «N new»');
+  assert.equal(ctx.stores.notify.get().unseen, 0, 'первая загрузка списка учла «N new»');
   assert.equal(listCalls(calls).length, 1);
   badge.emit('click');
   await tick();
@@ -526,23 +530,24 @@ test('IssueList: свежая загрузка при открытом спис�
   ctx.stores.list.set({ connectionId: 'c1' });
   show(ctx);
   await tick();
-  notif.unseen = 4; // пришло от поллера, пока список открыт
+  ctx.stores.notify.set({ unseen: 4 }); // пришло от поллера, пока список открыт
   await ctx.query.refetch(keys.issuesOf('c1'));
   await tick();
-  assert.equal(notif.unseen, 0);
-  notif.unseen = 4;
+  assert.equal(ctx.stores.notify.get().unseen, 0);
+  ctx.stores.notify.set({ unseen: 4 });
   show(ctx); // кеш свежий (staleTime) — данных новее нет
   await tick();
-  assert.equal(notif.unseen, 4, 'кеш при монтировании «N new» не сбрасывает');
+  assert.equal(ctx.stores.notify.get().unseen, 4, 'кеш при монтировании «N new» не сбрасывает');
 });
 
 test('issues.changed через kit.onEvent: чужие правки подменяют поля действий в строках списка; свои id и занятые пропускаются', async () => {
   reset();
-  const { ctx, calls, query, bus } = setup({
+  const { ctx, calls, bus } = setup({
     [REQ.issuesGet]: ({ id }) => issueOf(id, { status: 'resolved', substatus: null, title: 'Not a list field' }),
     [REQ.issuesUpdate]: () => new Promise(() => {}),
   });
-  query.onEvent('issues.changed', (p, kit) => refreshChanged(p, kit));
+  seedConns(ctx);
+  wireEvents(ctx);
   const view = show(ctx);
   await tick();
   bus.emit('issues.changed', { ids: ['2'], connectionId: 'c1' });
@@ -550,12 +555,15 @@ test('issues.changed через kit.onEvent: чужие правки подме�
   assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 1);
   assert.equal(view.$$('.issue')[1].cls.includes('closed'), true, 'строка 2 обновлена');
   assert.equal(view.$$('.issue')[0].cls.includes('closed'), false);
+  const listBefore = calls.filter((c) => c[0] === REQ.issuesList).length;
   bus.emit('issues.changed', { fresh: 2, checkedAt: 5 });
   bus.emit('issues.changed', { ids: ['3'], connectionId: 'other' });
   await tick();
   assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 1, 'поллер и чужое подключение — без чтения');
+  assert.equal(calls.filter((c) => c[0] === REQ.issuesList).length, listBefore, 'поллер список не перезапрашивает');
+  assert.deepEqual(ctx.stores.notify.get(), { checkedAt: 5, unseen: 2 }, '{ fresh } меняет только store notify');
 
-  actionsFor(query).resolve(['3'], null, 'c1'); // зависает: id занят, и событие с ним пропускается
+  actionsFor(ctx).resolve(['3'], null, 'c1'); // зависает: id занят, и событие с ним пропускается
   await tick();
   bus.emit('issues.changed', { ids: ['3'], connectionId: 'c1' });
   bus.emit('issues.changed', { ids: ['3'], connectionId: 'c1' });
@@ -568,7 +576,7 @@ test('viewIssues: описание списка для подключения; �
   const { ctx } = setup({ [REQ.connectionsList]: () => ({ connections: [CONN], activeId: 'c1' }) });
   const out = await viewIssues(ctx);
   assert.deepEqual([out.Cls, out.props], [IssueList, { connectionId: 'c1' }]);
-  assert.equal(state.conn, CONN);
+  assert.deepEqual(currentConn(ctx), CONN);
   const fresh = await viewIssues(ctx, { connections: [CONN], activeId: 'c1' });
   assert.equal(fresh.props.connectionId, 'c1', 'данные раскладки (таб) принимаются как есть');
 
@@ -587,18 +595,19 @@ test('«N new»: правки кеша (действие, откат, issues.cha
         ? Promise.reject(fail('sentry_unavailable', 'down'))
         : { updated: [issueOf('1', { status: 'resolved' })] },
   });
-  query.onEvent('issues.changed', (p, kit) => refreshChanged(p, kit));
+  seedConns(ctx);
+  wireEvents(ctx);
   ctx.stores.list.set({ connectionId: 'c1' });
   show(ctx);
   await tick();
   const loadedAt = query.client.getQueryState(keys.issues('c1', DEFAULT_FILTERS)).dataUpdatedAt;
-  notif.unseen = 3;
-  await actionsFor(query).resolve(['1'], null, 'c1'); // оптимистичная правка и onSuccess
-  await actionsFor(query).resolve(['3'], null, 'c1'); // правка и откат
+  ctx.stores.notify.set({ unseen: 3 });
+  await actionsFor(ctx).resolve(['1'], null, 'c1'); // оптимистичная правка и onSuccess
+  await actionsFor(ctx).resolve(['3'], null, 'c1'); // правка и откат
   bus.emit('issues.changed', { ids: ['2'], connectionId: 'c1' }); // чужая правка строки
   bus.emit('issues.changed', { ids: ['999'], connectionId: 'c1' }); // без копий — кеш не трогается
   await tick(40);
-  assert.equal(notif.unseen, 3, 'правки кеша — не загрузка списка');
+  assert.equal(ctx.stores.notify.get().unseen, 3, 'правки кеша — не загрузка списка');
   assert.equal(
     query.client.getQueryState(keys.issues('c1', DEFAULT_FILTERS)).dataUpdatedAt,
     loadedAt,
@@ -606,7 +615,7 @@ test('«N new»: правки кеша (действие, откат, issues.cha
   );
   await ctx.query.refetch(keys.issuesOf('c1'));
   await tick();
-  assert.equal(notif.unseen, 0, 'настоящая загрузка сбрасывает');
+  assert.equal(ctx.stores.notify.get().unseen, 0, 'настоящая загрузка сбрасывает');
 });
 
 test('IssueList: focus окна и показ панели — свежий кеш (< 15 с) не перезапрашивается, устаревший перезапрашивается, скрытая панель — нет', async () => {

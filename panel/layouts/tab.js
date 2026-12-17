@@ -5,8 +5,8 @@
 import { t } from '../i18n.js';
 import { h, icon } from '../core/dom.js';
 import { router } from '../core/router.js';
-import { card, pickConn, state } from '../core/state.js';
-import { REQ, request } from '../core/transport.js';
+import { CONNECTIONS_OPTS, keys } from '../core/queries.js';
+import { currentConn, pinTo, settleConn } from '../core/conn.js';
 import { SCREENS, createOutlets, showHeader, showMain } from '../shell.js';
 import { IssueList, issuesMessage, openIssue } from '../views/issues.js';
 
@@ -43,7 +43,14 @@ const isCompact = () => window.innerWidth <= TAB_COMPACT_PX;
 export class TabLayout {
   /** @param {object} ctx  @param {{ doc?: Document, screens?: object, readConnections?: () => Promise<object> }} [o]
    *  doc/screens/readConnections — подмена в тестах */
-  constructor(ctx, { doc = document, screens = SCREENS, readConnections = () => request(REQ.connectionsList) } = {}) {
+  constructor(
+    ctx,
+    {
+      doc = document,
+      screens = SCREENS,
+      readConnections = () => ctx.query.fetch(keys.connections(), CONNECTIONS_OPTS),
+    } = {},
+  ) {
     this.ctx = ctx;
     this.doc = doc;
     this.screens = screens;
@@ -111,7 +118,7 @@ export class TabLayout {
     if (self.destroyed) {
       return null;
     }
-    const conn = data && pickConn(data);
+    const conn = data && settleConn(this.ctx, data);
     let node;
     if (!conn) {
       // Нет подключения или список не прочитан: экран подключений во всю ширину (ошибку и «Повторить» рисует он сам).
@@ -121,7 +128,6 @@ export class TabLayout {
       router.replace('connections');
       node = await this.screens.connections(this.ctx, data ?? undefined);
     } else {
-      state.conn = conn;
       // Прежний список остаётся, пока подключения не прочитаны (await выше); другое подключение — новый список.
       if (this.sideConnId !== conn.id || !side.current) {
         side.show(IssueList, this.ctx, { connectionId: conn.id });
@@ -129,7 +135,7 @@ export class TabLayout {
         this.doc.body.classList.remove('no-side');
       }
       // Карточка осталась от прежнего подключения (issue другой org) — закрыть.
-      if (router.current.name === 'issue' && card.connId !== conn.id) {
+      if (router.current.name === 'issue' && this.ctx.stores.card.get().connectionId !== conn.id) {
         router.replace('issues');
       }
       const name = router.current.name;
@@ -159,9 +165,9 @@ export class TabLayout {
 
   /** Открыть в табе { connectionId, issueId } из маркера/tab.open — это всегда действие пользователя (ORC-6). */
   async showTarget({ connectionId, issueId }) {
-    const switchConn = connectionId && connectionId !== state.conn?.id;
+    const switchConn = connectionId && connectionId !== currentConn(this.ctx)?.id;
     if (switchConn) {
-      state.pinnedId = connectionId;
+      pinTo(this.ctx, connectionId);
     }
     if (switchConn || !this.sideConnId) {
       await router.render();
@@ -172,7 +178,11 @@ export class TabLayout {
       return;
     }
     this.markSelected(issueId);
-    if (router.current.name === 'issue' && router.current.params.id === issueId && card.connId === listConn) {
+    if (
+      router.current.name === 'issue' &&
+      router.current.params.id === issueId &&
+      this.ctx.stores.card.get().connectionId === listConn
+    ) {
       this.setDrawer(false);
       return;
     }
@@ -181,7 +191,7 @@ export class TabLayout {
 
   /** Вход таба (app.js при IN_TAB): старт из маркера, затем его изменения и tab.show. */
   async start() {
-    state.pinConn = true;
+    this.ctx.stores.conn.set({ pinConn: true }, 'conn/pinMode');
     this.syncCompact();
     window.addEventListener('resize', () => this.syncCompact());
     this.doc.getElementById('drawer-backdrop')?.addEventListener('click', () => this.setDrawer(false));
@@ -205,7 +215,7 @@ export class TabLayout {
     });
     let last = docText(await window.orca.document.get().catch(() => null));
     const start = parseMarker(last);
-    state.pinnedId = start.connectionId;
+    pinTo(this.ctx, start.connectionId);
     this.enqueue(start);
     // onDidChange сначала повторяет текущий документ — его уже показали.
     window.orca.document.onDidChange?.((doc) => {

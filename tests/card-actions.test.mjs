@@ -23,9 +23,9 @@ doc.querySelectorAll = () => [];
 
 const { REQ } = await import('../panel/core/transport.js');
 Object.assign(REQ, REQUESTS);
-const { keys, listItems, listState, timeoutOf } = await import('../panel/core/queries.js');
+const { cardState, keys, listItems, listState, notifyState, timeoutOf } = await import('../panel/core/queries.js');
+const { connState } = await import('../panel/core/conn.js');
 const { createRouter } = await import('../panel/core/router.js');
-const { card, state } = await import('../panel/core/state.js');
 const { actionsFor, refreshChanged } = await import('../panel/views/actions.js');
 const { IssueCard } = await import('../panel/views/issue.js');
 
@@ -75,12 +75,16 @@ function setup(handlers) {
     router: createRouter('issues'),
     stores: {
       ui: createStore({ refreshKeys: {} }, { name: 'ui' }),
-      card: createStore({ closed: [] }, { name: 'card' }),
+      card: createStore({ ...cardState(), connectionId: 'c1' }, { name: 'card' }),
       list: createStore(listState(), { name: 'list' }),
+      conn: createStore(connState(), { name: 'conn' }),
+      notify: createStore(notifyState(), { name: 'notify' }),
     },
     overlays: { toast: () => {} },
   });
-  actions = actionsFor(query);
+  // Подключение панели — из кеша connections.list (currentConn): действие на чужом подключении не уходит.
+  query.client.setQueryData(keys.connections(), { connections: [CONN], activeId: 'c1' });
+  actions = actionsFor(ctx);
   return { ctx, calls, query };
 }
 
@@ -101,10 +105,8 @@ const props = { connectionId: 'c1', issueId: '1', eventId: 'latest', conn: CONN 
 const reset = () => {
   slots.main.replaceChildren();
   toastsEl.replaceChildren();
-  Object.assign(state, { conn: CONN });
-  Object.assign(card, { connId: 'c1' });
 };
-const changed = (ctx, ids, connectionId) => refreshChanged({ ids, connectionId }, ctx.query);
+const changed = (ctx, ids, connectionId) => refreshChanged({ ids, connectionId }, ctx);
 const updates = (calls) => calls.filter((c) => c[0] === REQ.issuesUpdate);
 const toastTexts = () => toastsEl.children.map((t) => t.text);
 const buttons = (main) => main.current.$('.card-actions').querySelectorAll('.btn');
@@ -239,7 +241,7 @@ test('issues.update: другое подключение (сменили, пок
   const { ctx, calls } = setup(base({ [REQ.issuesUpdate]: () => ({ updated: [] }) }));
   new Outlet(slots.main, 'main').show(IssueCard, ctx, props);
   await tick();
-  state.conn = { ...CONN, id: 'c2' };
+  ctx.query.client.setQueryData(keys.connections(), { connections: [CONN, { ...CONN, id: 'c2' }], activeId: 'c2' });
   await actions.resolve(['1'], null, 'c1');
   assert.equal(updates(calls).length, 0);
 });
@@ -264,7 +266,7 @@ test('issues.changed из другой панели: затронутая отк
   assert.equal(main.current.$('.card-title').text, 'Changed elsewhere');
   await changed(ctx, ['7'], 'other-conn');
   assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 2, 'событие другого подключения игнорируется');
-  await refreshChanged({ fresh: 3, checkedAt: 1 }, ctx.query);
+  await refreshChanged({ fresh: 3, checkedAt: 1 }, ctx);
   assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 2, 'событие поллера { fresh } — не наше');
 });
 

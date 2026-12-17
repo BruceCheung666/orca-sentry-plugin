@@ -31,7 +31,7 @@ const SCOPE_MAP = [
 const scopeInfo = (scope) => SCOPE_MAP.find((s) => s.scope === scope);
 
 /**
- * Контракт для действий над issue (ORC-7). conn — элемент connections.list (как state.conn).
+ * Контракт для действий над issue (ORC-7). conn — элемент connections.list (currentConn).
  * can(conn, scope) → true | false | null; null — scopes не проверялись: действие считать разрешённым.
  * Неактивны при can(...) === false: Resolve/Archive/Unresolve/Bookmark/Mark as seen — 'event:write',
  * «Assign → участник» — 'member:read', «Assign → команда» — 'team:read'; «Assign to me» — только tokenKind 'user'.

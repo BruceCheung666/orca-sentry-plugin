@@ -11,6 +11,9 @@ const STATS_TIMEOUT_MS = 20000;
 const TAGS_TIMEOUT_MS = 20000;
 // Список и справочники (участники, команды, «Мне») ходят в Sentry постранично — таймаут воркера 15 с.
 export const LIST_TIMEOUT_MS = 20000;
+// Проверка подключения — два запроса к Sentry по 15 с; проверка новых issues — один проход поллера по подключениям.
+const TEST_TIMEOUT_MS = 40000;
+const CHECK_TIMEOUT_MS = 40000;
 
 const withoutEmpty = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v !== ''));
 
@@ -22,7 +25,15 @@ const TIMEOUTS = [
   ['issuesStats', STATS_TIMEOUT_MS],
   ['issuesTags', TAGS_TIMEOUT_MS],
   ['issuesList', LIST_TIMEOUT_MS],
+  ['connectionsTest', TEST_TIMEOUT_MS],
+  ['notifyCheck', CHECK_TIMEOUT_MS],
 ];
+
+/**
+ * connections.list — один запрос на страницу (ADR 0014 п. 5): свежим остаётся, пока его не инвалидируют (событие
+ * connections.changed, мутации подключений); gcTime бесконечный — currentConn читает кеш и без наблюдателей.
+ */
+export const CONNECTIONS_OPTS = Object.freeze({ staleTime: Infinity, gcTime: Infinity });
 
 /** Таймаут запроса по имени хендлера (createQueryKit.timeoutOf); нет в списке — умолчание транспорта. */
 export const timeoutOf = (name) => TIMEOUTS.find(([key]) => REQ[key] === name)?.[1];
@@ -68,6 +79,12 @@ export const DEFAULT_FILTERS = Object.freeze({
 
 /** Начальное состояние store `list`; connectionId — подключение, для которого оно набрано (другое — сброс). */
 export const listState = () => ({ connectionId: null, filters: { ...DEFAULT_FILTERS }, selectedId: null, scroll: 0 });
+
+/** Начальное состояние store `card`: свёрнутые секции и подключение, с которым открыта карточка (в маршруте его нет). */
+export const cardState = () => ({ closed: [], connectionId: null });
+
+/** Начальное состояние store `notify` (опрос новых issues, ORC-8): время проверки и счётчик «N new». */
+export const notifyState = () => ({ checkedAt: 0, unseen: 0 });
 
 /** getNextPageParam списка: курсор следующей страницы; нет его (null/undefined) — страниц больше нет. */
 export const listCursor = (page) => page?.next?.cursor;

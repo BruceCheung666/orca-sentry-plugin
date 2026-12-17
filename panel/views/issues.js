@@ -2,12 +2,12 @@ import { t } from '../i18n.js';
 import { Component } from '../../kit/panel/component.js';
 import { clear, h, icon } from '../core/dom.js';
 import { errCode, errText } from '../core/errors.js';
-import { keys, listCursor, listItems, listState } from '../core/queries.js';
+import { CONNECTIONS_OPTS, keys, listCursor, listItems, listState, notifyState } from '../core/queries.js';
+import { settleConn } from '../core/conn.js';
 import { route } from '../core/router.js';
-import { card, notif, pickConn, state } from '../core/state.js';
 import { viewConnections } from './connections.js';
 import { IssueRow } from './issue-row.js';
-import { notifyBar, renderNotifyBar } from './notify-bar.js';
+import { NotifyBar } from './notify-bar.js';
 
 const PERIODS = [
   ['1h', t('periods.h1')],
@@ -79,9 +79,9 @@ export function publishRefresh(view, prefixes) {
   view.track(() => put([]));
 }
 
-/** Из списка в карточку: подключение, с которым она открыта, запоминает мост card (в маршруте его нет). */
+/** Из списка в карточку: подключение, с которым она открыта, запоминает store `card` (в маршруте его нет). */
 export function openIssue(ctx, connectionId, id) {
-  card.connId = connectionId;
+  ctx.stores.card.set({ connectionId }, 'card/open');
   ctx.router.go(route('issue', { id, event: 'latest' }));
 }
 
@@ -96,7 +96,7 @@ export class IssueList extends Component {
     // Другое подключение — другая org: фильтры, выбор, прокрутка и счётчик «N new» прежнего не переносятся.
     if (ctx.stores.list.get().connectionId !== props.connectionId) {
       ctx.stores.list.set({ ...listState(), connectionId: props.connectionId }, 'list/reset');
-      Object.assign(notif, { checkedAt: 0, unseen: 0 });
+      ctx.stores.notify.set(notifyState(), 'notify/reset');
     }
   }
 
@@ -166,7 +166,7 @@ export class IssueList extends Component {
           select('statsPeriod', PERIODS, t('issues.period')),
           select('sort', SORTS, t('issues.sort')),
         ),
-        notifyBar(this.ctx, this.props.connectionId),
+        h('div', { class: 'slot-root notify-slot' }),
       ),
       h('div', { class: 'issue-list' }),
     );
@@ -210,6 +210,7 @@ export class IssueList extends Component {
       (s) => s.filters,
       (filters) => this.onFilters(filters),
     );
+    this.child(NotifyBar, { connectionId }, this.$('.notify-slot'));
     this.draw();
     this.drawLookups();
   }
@@ -254,10 +255,7 @@ export class IssueList extends Component {
     } else if (r.status === 'success' && r.updatedAt > this.clearedAt) {
       // Свежая загрузка списка — «N new» учтены (поллер считает от прошлой проверки).
       this.clearedAt = r.updatedAt;
-      if (notif.unseen) {
-        notif.unseen = 0;
-        renderNotifyBar();
-      }
+      this.ctx.stores.notify.set({ unseen: 0 }, 'notify/seen');
     }
     if (items.length === 0) {
       this.dropRows();
@@ -367,7 +365,7 @@ export class IssueList extends Component {
  */
 export async function viewIssues(ctx, data) {
   try {
-    data ??= await ctx.query.fetch(keys.connections(), { staleTime: 0 });
+    data ??= await ctx.query.fetch(keys.connections(), CONNECTIONS_OPTS);
   } catch (e) {
     return h(
       'div',
@@ -380,11 +378,10 @@ export async function viewIssues(ctx, data) {
       ),
     );
   }
-  const conn = pickConn(data);
+  const conn = settleConn(ctx, data);
   if (!conn) {
     ctx.router.replace('connections');
-    return viewConnections(data);
+    return viewConnections(ctx, data);
   }
-  state.conn = conn;
   return { Cls: IssueList, props: { connectionId: conn.id } };
 }

@@ -29,6 +29,7 @@ export const MODULES = [
   'core/overlays.js',
   'core/transport.js',
   'core/queries.js',
+  'core/conn.js',
   'core/external.js',
   'core/theme.js',
   'core/router.js',

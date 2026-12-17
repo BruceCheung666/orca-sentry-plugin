@@ -3,12 +3,15 @@
 import { Component } from '../../kit/panel/component.js';
 import { t } from '../i18n.js';
 import { append, clear, h, icon } from '../core/dom.js';
+import { currentConn } from '../core/conn.js';
+import { CONNECTIONS_OPTS, keys } from '../core/queries.js';
 import { router } from '../core/router.js';
 import { state } from '../core/state.js';
 
 /**
  * props: { tools: () => Node | null }. redraw() зовут после смены экрана и ответа ping — пока подключение и версия
- * живут в core/state.js; ключи обновления шапка читает из store сама. Экран без ключей (подключения) — без кнопки.
+ * живёт в core/state.js (до ORC-31); подключение — запрос connections.list и store `conn` (шапка следит за обоими), ключи
+ * обновления шапка читает из store сама. Экран без ключей (подключения) — без кнопки.
  */
 export class Header extends Component {
   render() {
@@ -22,8 +25,24 @@ export class Header extends Component {
       (s) => s.refreshKeys,
       () => this.redraw(),
     );
+    // Подпись подключения — из кеша connections.list: наблюдатель держит его живым и перерисовывает шапку при смене.
+    this.shown = null;
+    this.conns = this.query({ key: keys.connections(), ...CONNECTIONS_OPTS }, () => this.onConns());
+    this.watch(
+      this.ctx.stores.conn,
+      (s) => s,
+      () => this.redraw(),
+    );
     this.track(() => this.stopFetching?.());
     this.redraw();
+  }
+
+  onConns() {
+    const r = this.conns.result;
+    if (!this.shown || ['data', 'status'].some((f) => this.shown[f] !== r[f])) {
+      this.shown = r;
+      this.redraw();
+    }
   }
 
   /** Ключи слота main, если они есть, иначе всех слотов: в табе на карточке обновляется карточка, на подсказке — список. */
@@ -65,12 +84,13 @@ export class Header extends Component {
       return;
     }
     const refresh = this.refreshTarget();
+    const conn = currentConn(this.ctx);
     // append(), не Element.append: условные кнопки дают false/null — нативный append вывел бы их текстом.
     append(clear(this.root), [
       icon('bug', 16),
       h('span', { class: 'title' }, 'Sentry'),
-      state.conn
-        ? h('span', { class: 'conn-label grow ellipsis', title: state.conn.name }, state.conn.name)
+      conn
+        ? h('span', { class: 'conn-label grow ellipsis', title: conn.name }, conn.name)
         : h('span', { class: 'grow' }),
       state.version && h('span', { class: 'version' }, `v${state.version}`),
       this.props.tools(),
@@ -86,14 +106,14 @@ export class Header extends Component {
           },
           icon('refresh'),
         ),
-      this.navButton(),
+      this.navButton(conn),
     ]);
   }
 
   /** «Подключения» на списке и карточке, «К списку» с экрана подключений (если подключение есть). */
-  navButton() {
+  navButton(conn) {
     const name = router.current.name;
-    if (state.conn && (name === 'issues' || name === 'issue')) {
+    if (conn && (name === 'issues' || name === 'issue')) {
       return h(
         'button',
         {
@@ -107,7 +127,7 @@ export class Header extends Component {
     }
     return (
       name === 'connections' &&
-      state.conn &&
+      conn &&
       h(
         'button',
         {

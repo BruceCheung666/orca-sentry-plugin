@@ -1,5 +1,5 @@
-// Раскладка сайдбара (ADR 0014 п. 6): шапка, баннер и экран маршрута в main; функции-вьюхи (подключения) — через
-// LegacyView до миграции, список и карточка issue — компоненты IssueList/IssueCard прямо в main.
+// Раскладка сайдбара (ADR 0014 п. 6): шапка, баннер и экран маршрута в main; функции-вьюхи — через
+// LegacyView до ORC-31, список, карточка и подключения — компоненты IssueList/IssueCard/ConnectionsScreen в main.
 import { SCREENS, createOutlets, openTabButton, showHeader, showMain } from '../shell.js';
 
 export class SidebarLayout {
@@ -8,7 +8,7 @@ export class SidebarLayout {
     this.ctx = ctx;
     this.screens = screens;
     this.outlets = createOutlets(doc, ['header', 'banner', 'main']);
-    this.header = showHeader(this.outlets, ctx, openTabButton);
+    this.header = showHeader(this.outlets, ctx, () => openTabButton(ctx));
   }
 
   /** Единственная точка смены экрана: резолвится, когда экран показан (или вытеснен более новым). */

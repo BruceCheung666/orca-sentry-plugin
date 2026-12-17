@@ -2,8 +2,8 @@ import { t } from '../i18n.js';
 import { Component } from '../../kit/panel/component.js';
 import { h, icon } from '../core/dom.js';
 import { absTime, fmtCount } from '../core/format.js';
-import { cardRefreshKeys, keys } from '../core/queries.js';
-import { card, pickConn, state } from '../core/state.js';
+import { CONNECTIONS_OPTS, cardRefreshKeys, keys } from '../core/queries.js';
+import { settleConn } from '../core/conn.js';
 import { errText } from '../core/errors.js';
 import { openInSentry } from '../core/external.js';
 import { CardActions } from './actions.js';
@@ -263,7 +263,7 @@ export class IssueCard extends Component {
  */
 export async function viewIssue(ctx, data) {
   try {
-    data ??= await ctx.query.fetch(keys.connections(), { staleTime: 0 });
+    data ??= await ctx.query.fetch(keys.connections(), CONNECTIONS_OPTS);
   } catch (e) {
     return h(
       'div',
@@ -272,13 +272,12 @@ export async function viewIssue(ctx, data) {
       issuesMessage('alert', t('connections.loadFailed'), errText(e)),
     );
   }
-  const conn = pickConn(data);
+  const conn = settleConn(ctx, data);
   const { id, event } = ctx.router.current.params;
   // Подключение сменили или удалили, пока открыта карточка, — её issue из другой org: назад к списку.
-  if (!conn || conn.id !== card.connId || !id) {
+  if (!conn || conn.id !== ctx.stores.card.get().connectionId || !id) {
     ctx.router.replace('issues');
     return viewIssues(ctx, data);
   }
-  state.conn = conn;
   return { Cls: IssueCard, props: { connectionId: conn.id, issueId: id, eventId: event || 'latest', conn } };
 }
