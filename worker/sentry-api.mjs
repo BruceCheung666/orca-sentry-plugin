@@ -51,12 +51,17 @@ export function detailText(detail) {
 }
 
 const STATUS_TEXT = {
-  400: 'Неверный запрос',
-  401: 'Токен отклонён',
-  403: 'Нет доступа',
-  404: 'Не найдено',
-  429: 'Слишком много запросов',
+  400: 'Bad request',
+  401: 'Token rejected',
+  403: 'Access denied',
+  404: 'Not found',
+  429: 'Too many requests',
 };
+// Стабильные коды для перевода в панели (protocol.mjs ERROR_CODES); прочие статусы (400…) — без кода.
+const statusCode = (status) =>
+  ({ 401: 'sentry_unauthorized', 403: 'sentry_forbidden', 404: 'sentry_not_found', 429: 'sentry_rate_limited' })[
+    status
+  ] || (status >= 500 ? 'sentry_unavailable' : undefined);
 
 // Токен не должен попасть в текст ошибки даже если сервер (или прокси) эхом вернул заголовок.
 const scrub = (text, token) => (token && token.length >= 8 ? text.split(token).join('***') : text);
@@ -70,7 +75,7 @@ export async function request(conn, path, { method = 'GET', query, body, timeout
   try {
     url = apiUrl(conn.url, path, query);
   } catch {
-    throw new SentryError('Неверный URL Sentry', { status: 0 });
+    throw new SentryError('Invalid Sentry URL', { status: 0, errorCode: 'invalid_url' });
   }
   const host = new URL(url).host;
   const headers = { Accept: 'application/json', 'User-Agent': 'orca-sentry' };
@@ -94,9 +99,9 @@ export async function request(conn, path, { method = 'GET', query, body, timeout
   } catch (e) {
     const timedOut = e?.name === 'TimeoutError' || e?.cause?.name === 'TimeoutError';
     const msg = timedOut
-      ? `${host} не ответил за ${Math.round(timeoutMs / 1000)} с`
-      : `${host} недоступен: ${e?.cause?.message || e?.message || e}`;
-    throw new SentryError(scrub(msg, conn.token), { status: 0 });
+      ? `${host} did not respond within ${Math.round(timeoutMs / 1000)} s`
+      : `${host} is unreachable: ${e?.cause?.message || e?.message || e}`;
+    throw new SentryError(scrub(msg, conn.token), { status: 0, errorCode: timedOut ? 'timeout' : 'network_error' });
   }
 
   let json = null;
@@ -121,7 +126,7 @@ export async function request(conn, path, { method = 'GET', query, body, timeout
         extra.resetAt = reset * 1000;
       }
     }
-    const head = `${STATUS_TEXT[res.status] || 'Ошибка Sentry'} (${res.status})`;
+    const head = `${STATUS_TEXT[res.status] || 'Sentry error'} (${res.status})`;
     // Объектный detail ужимаем до { code, message }: `extra` бывает большим, а ошибка уходит в панель.
     const safeDetail =
       typeof detail === 'string'
@@ -129,10 +134,18 @@ export async function request(conn, path, { method = 'GET', query, body, timeout
         : detail && typeof detail === 'object'
           ? { code: String(detail.code ?? ''), message: d }
           : undefined;
-    throw new SentryError(d ? `${head}: ${d}` : head, { status: res.status, detail: safeDetail, ...extra });
+    throw new SentryError(d ? `${head}: ${d}` : head, {
+      status: res.status,
+      detail: safeDetail,
+      errorCode: statusCode(res.status),
+      ...extra,
+    });
   }
   if (text && !parsed) {
-    throw new SentryError(`${host}: ответ не похож на Sentry API (не JSON)`, { status: res.status });
+    throw new SentryError(`The response from ${host} does not look like the Sentry API (not JSON)`, {
+      status: res.status,
+      errorCode: 'bad_response',
+    });
   }
   return { status: res.status, data: json, ...parseLink(res.headers.get('link')) };
 }

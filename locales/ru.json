@@ -1,0 +1,161 @@
+{
+  "common": {
+    "cancel": "Отмена",
+    "confirm": "Подтвердить",
+    "ok": "OK",
+    "save": "Сохранить",
+    "add": "Добавить",
+    "check": "Проверить",
+    "edit": "Изменить",
+    "delete": "Удалить",
+    "retry": "Повторить",
+    "reload": "Перезагрузить",
+    "refresh": "Обновить",
+    "actions": "Действия",
+    "openInSentry": "Открыть в Sentry"
+  },
+  "app": {
+    "openInOrca": "Откройте панель внутри Orca"
+  },
+  "update": {
+    "message": "Плагин Sentry обновлён. Перезагрузите панель (если Orca попросит — сначала одобрите)."
+  },
+  "time": {
+    "justNow": "только что"
+  },
+  "toast": {
+    "connectionAdded": "Подключение добавлено",
+    "connectionSaved": "Подключение сохранено",
+    "connectionDeleted": "Подключение удалено",
+    "workerNoReply": "Воркер не отвечает: {{error}}"
+  },
+  "scopes": {
+    "eventRead": {
+      "gives": "список issues, события, стектрейсы, теги, breadcrumbs"
+    },
+    "eventWrite": {
+      "gives": "Resolve, Archive, Unresolve, Assign, Bookmark, Mark as seen"
+    },
+    "orgRead": {
+      "gives": "проверка подключения, данные организации"
+    },
+    "projectRead": {
+      "gives": "фильтр и имена проектов"
+    },
+    "memberRead": {
+      "gives": "список участников для Assign"
+    },
+    "teamRead": {
+      "gives": "Assign на команду"
+    },
+    "hint": "Нужно право {{section}}: {{level}} ({{scope}}) — {{gives}}",
+    "hintUnknown": "Нужен scope {{scope}}",
+    "notChecked": "не проверено",
+    "notCheckedHint": "Права токена не проверены — «Проверить» в меню подключения",
+    "missing": "нет прав: {{list}}",
+    "required": " (обязательно)",
+    "sectionNeeds": "{{section}}: нужен {{level}}{{required}} — {{gives}}",
+    "warning": {
+      "orgToken": "Organization Token (sntrys_) имеет только scope org:ci — для issues нужен Personal Token (sntryu_).",
+      "missingScope": "У токена нет scope {{scope}}"
+    },
+    "helpSummary": "Какие права выбрать при создании токена",
+    "colSection": "Раздел формы",
+    "colChoose": "Выбрать",
+    "colGives": "Что даёт в плагине",
+    "helpNote": "* обязательно — без них issues не загрузятся; остальное включает отдельные действия. «Assign to me» — только Personal Token."
+  },
+  "connections": {
+    "title": "Подключения",
+    "empty": "Нет подключений",
+    "emptyText": "Подключите self-hosted Sentry или sentry.io, чтобы видеть issues.",
+    "loadFailed": "Не удалось загрузить подключения",
+    "newTitle": "Новое подключение",
+    "editTitle": "Изменить подключение",
+    "fieldName": "Название",
+    "fieldUrl": "URL Sentry",
+    "urlHint": "sentry.io — https://sentry.io (регион: https://de.sentry.io); self-hosted — адрес вашего сервера",
+    "fieldOrg": "Организация (slug)",
+    "fieldToken": "Токен",
+    "fieldTokenNew": "Новый токен",
+    "tokenKeep": "Пусто — оставить текущий",
+    "tokenHint": "Personal Token (sntryu_). Хранится в системной связке ключей.",
+    "testing": "Проверяю подключение…",
+    "testOrg": "Организация: {{name}} ({{slug}})",
+    "testUser": "Пользователь: {{name}}",
+    "testNoUser": "Токен без пользователя (internal integration)",
+    "testScopes": "Scopes: {{list}}",
+    "testWarn": "Подключено, но есть предупреждения",
+    "testBad": "Токен не подходит",
+    "testOk": "Подключение работает",
+    "working": "{{name}}: подключение работает",
+    "workingOrg": "{{name}}: подключение работает ({{org}})",
+    "deleteTitle": "Удалить подключение?",
+    "deleteMessage": "«{{name}}» и его токен будут удалены.",
+    "makeActive": "Сделать активным",
+    "activeTitle": "Активное подключение",
+    "noToken": "нет токена",
+    "noTokenHint": "Токен не найден — измените подключение"
+  },
+  "periods": {
+    "h1": "1 час",
+    "h24": "24 часа",
+    "d7": "7 дней",
+    "d14": "14 дней",
+    "d30": "30 дней",
+    "d90": "90 дней"
+  },
+  "sorts": {
+    "date": "Последние",
+    "new": "Новые",
+    "freq": "Частые",
+    "user": "По пользователям"
+  },
+  "issues": {
+    "allProjects": "Все проекты",
+    "allEnvironments": "Все окружения",
+    "project": "Проект",
+    "environment": "Окружение",
+    "period": "Период",
+    "sort": "Сортировка",
+    "lookupFailed": "Справочник не загружен: {{error}}",
+    "untitled": "(без заголовка)",
+    "lastEvent": "Последнее событие: {{date}}",
+    "assignedTo": "Назначено: {{name}}",
+    "eventsTitle": "Событий: {{count, number}}",
+    "usersTitle": "Пользователей: {{count, number}}",
+    "eventsIn24h_one": "{{count, number}} событие за 24 ч",
+    "eventsIn24h_few": "{{count, number}} события за 24 ч",
+    "eventsIn24h_many": "{{count, number}} событий за 24 ч",
+    "eventsIn24h_other": "{{count, number}} события за 24 ч",
+    "noLink": "Нет ссылки на issue",
+    "openCancelled": "Открытие отменено",
+    "loadFailed": "Не удалось загрузить issues",
+    "scopesHint": "Проверьте scopes токена: для списка issues нужен event:read.",
+    "empty": "Issues не найдены",
+    "emptyHint": "Измените запрос, фильтры или период.",
+    "loadMore": "Ещё",
+    "loadingMore": "Загрузка…",
+    "search": "Поиск issues",
+    "searchHint": "Синтаксис поиска Sentry: is:unresolved, level:error, assigned:me, release:latest, свободный текст",
+    "backToList": "К списку issues"
+  },
+  "error": {
+    "connection_not_found": "Подключение не найдено — обновите список",
+    "no_active_connection": "Нет активного подключения к Sentry",
+    "invalid_url": "Неверный URL Sentry: он должен начинаться с https:// или http:// и не содержать логин и пароль",
+    "invalid_org": "Укажите slug организации (как в URL Sentry: …/organizations/<slug>/)",
+    "invalid_token": "Токен не указан или не подходит — введите его в настройках подключения",
+    "secrets_unavailable": "Хранилище секретов недоступно (нет OS keyring) — токен сохранить нельзя",
+    "sentry_unauthorized": "Sentry отклонил токен — он неверный или истёк",
+    "sentry_forbidden": "Нет доступа — у токена не хватает прав. Проверьте scopes (таблица прав — в форме подключения)",
+    "sentry_not_found": "Не найдено — проверьте URL и slug организации",
+    "sentry_rate_limited": "Слишком много запросов к Sentry — повторите через минуту",
+    "sentry_unavailable": "Ошибка сервера Sentry — повторите позже",
+    "network_error": "Sentry недоступен — проверьте URL и сеть",
+    "timeout": "Sentry не ответил вовремя",
+    "bad_response": "Ответ не похож на Sentry API — проверьте URL",
+    "answer_too_large": "Ответ слишком большой, чтобы его показать",
+    "answer_expired": "Ответ больше недоступен — обновите"
+  }
+}

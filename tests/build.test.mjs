@@ -48,3 +48,15 @@ test('build: падает, если в исходнике нет ожидаем�
   assert.throws(() => inlinePage('<html><head></head></html>', '', '', 'bad.html'), /bad\.html/);
   assert.throws(() => prepareAssets('', 'const R = {}'), /плейсхолдера/);
 });
+
+test('build: i18n.js и оба каталога переводов заинлайнены в каждую собранную страницу', () => {
+  const catalogs = JSON.parse(readFileSync(new URL('../locales/ru.json', import.meta.url), 'utf8'));
+  for (const [out, html] of Object.entries(build())) {
+    assert.doesNotMatch(html, /src="i18n\.js"/, `${out}: внешнего i18n.js нет`);
+    assert.match(html, /function pickLocale\(/, `${out}: i18n.js внутри`);
+    assert.doesNotMatch(html, /^export /m, `${out}: export срезан`);
+    assert.ok(html.includes(`"connections":{"title":${JSON.stringify(catalogs.connections.title)}`), `${out}: ru`);
+    assert.match(html, /"connections":\{"title":"Connections"/, `${out}: en`);
+    assert.ok(html.indexOf('function pickLocale(') < html.indexOf('const REQ ='), `${out}: i18n.js раньше app.js`);
+  }
+});

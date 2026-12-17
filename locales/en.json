@@ -1,0 +1,159 @@
+{
+  "common": {
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "ok": "OK",
+    "save": "Save",
+    "add": "Add",
+    "check": "Test",
+    "edit": "Edit",
+    "delete": "Delete",
+    "retry": "Retry",
+    "reload": "Reload",
+    "refresh": "Refresh",
+    "actions": "Actions",
+    "openInSentry": "Open in Sentry"
+  },
+  "app": {
+    "openInOrca": "Open the panel inside Orca"
+  },
+  "update": {
+    "message": "The Sentry plugin was updated. Reload the panel (if Orca asks, approve it first)."
+  },
+  "time": {
+    "justNow": "just now"
+  },
+  "toast": {
+    "connectionAdded": "Connection added",
+    "connectionSaved": "Connection saved",
+    "connectionDeleted": "Connection deleted",
+    "workerNoReply": "The worker is not responding: {{error}}"
+  },
+  "scopes": {
+    "eventRead": {
+      "gives": "issue list, events, stack traces, tags, breadcrumbs"
+    },
+    "eventWrite": {
+      "gives": "Resolve, Archive, Unresolve, Assign, Bookmark, Mark as seen"
+    },
+    "orgRead": {
+      "gives": "connection check, organization data"
+    },
+    "projectRead": {
+      "gives": "project filter and names"
+    },
+    "memberRead": {
+      "gives": "member list for Assign"
+    },
+    "teamRead": {
+      "gives": "Assign to a team"
+    },
+    "hint": "Permission needed: {{section}}: {{level}} ({{scope}}) — {{gives}}",
+    "hintUnknown": "Scope {{scope}} is required",
+    "notChecked": "not checked",
+    "notCheckedHint": "Token permissions are not checked — use “Test” in the connection menu",
+    "missing": "missing: {{list}}",
+    "required": " (required)",
+    "sectionNeeds": "{{section}}: {{level}} needed{{required}} — {{gives}}",
+    "warning": {
+      "orgToken": "An Organization Token (sntrys_) only has the org:ci scope — issues need a Personal Token (sntryu_).",
+      "missingScope": "The token lacks the {{scope}} scope"
+    },
+    "helpSummary": "Which permissions to pick when creating the token",
+    "colSection": "Form section",
+    "colChoose": "Choose",
+    "colGives": "What it gives the plugin",
+    "helpNote": "* required — without them issues will not load; the rest enable individual actions. “Assign to me” works with a Personal Token only."
+  },
+  "connections": {
+    "title": "Connections",
+    "empty": "No connections",
+    "emptyText": "Connect a self-hosted Sentry or sentry.io to see issues.",
+    "loadFailed": "Could not load connections",
+    "newTitle": "New connection",
+    "editTitle": "Edit connection",
+    "fieldName": "Name",
+    "fieldUrl": "Sentry URL",
+    "urlHint": "sentry.io — https://sentry.io (region: https://de.sentry.io); self-hosted — your server address",
+    "fieldOrg": "Organization (slug)",
+    "fieldToken": "Token",
+    "fieldTokenNew": "New token",
+    "tokenKeep": "Leave empty to keep the current one",
+    "tokenHint": "Personal Token (sntryu_). Stored in the system keychain.",
+    "testing": "Testing the connection…",
+    "testOrg": "Organization: {{name}} ({{slug}})",
+    "testUser": "User: {{name}}",
+    "testNoUser": "Token without a user (internal integration)",
+    "testScopes": "Scopes: {{list}}",
+    "testWarn": "Connected, but there are warnings",
+    "testBad": "The token does not fit",
+    "testOk": "The connection works",
+    "working": "{{name}}: the connection works",
+    "workingOrg": "{{name}}: the connection works ({{org}})",
+    "deleteTitle": "Delete the connection?",
+    "deleteMessage": "“{{name}}” and its token will be deleted.",
+    "makeActive": "Make active",
+    "activeTitle": "Active connection",
+    "noToken": "no token",
+    "noTokenHint": "Token not found — edit the connection"
+  },
+  "periods": {
+    "h1": "1 hour",
+    "h24": "24 hours",
+    "d7": "7 days",
+    "d14": "14 days",
+    "d30": "30 days",
+    "d90": "90 days"
+  },
+  "sorts": {
+    "date": "Latest",
+    "new": "Newest",
+    "freq": "Most frequent",
+    "user": "Most users"
+  },
+  "issues": {
+    "allProjects": "All projects",
+    "allEnvironments": "All environments",
+    "project": "Project",
+    "environment": "Environment",
+    "period": "Period",
+    "sort": "Sort",
+    "lookupFailed": "Lookup not loaded: {{error}}",
+    "untitled": "(untitled)",
+    "lastEvent": "Last event: {{date}}",
+    "assignedTo": "Assigned to: {{name}}",
+    "eventsTitle": "Events: {{count, number}}",
+    "usersTitle": "Users: {{count, number}}",
+    "eventsIn24h_one": "{{count, number}} event in 24 h",
+    "eventsIn24h_other": "{{count, number}} events in 24 h",
+    "noLink": "No link to the issue",
+    "openCancelled": "Opening cancelled",
+    "loadFailed": "Could not load issues",
+    "scopesHint": "Check the token scopes: the issue list needs event:read.",
+    "empty": "No issues found",
+    "emptyHint": "Change the query, filters or period.",
+    "loadMore": "More",
+    "loadingMore": "Loading…",
+    "search": "Search issues",
+    "searchHint": "Sentry search syntax: is:unresolved, level:error, assigned:me, release:latest, free text",
+    "backToList": "Back to issues"
+  },
+  "error": {
+    "connection_not_found": "Connection not found — refresh the list",
+    "no_active_connection": "No active Sentry connection",
+    "invalid_url": "Invalid Sentry URL: it must start with https:// or http:// and contain no username or password",
+    "invalid_org": "Enter the organization slug (as in the Sentry URL: …/organizations/<slug>/)",
+    "invalid_token": "The token is missing or invalid — enter it in the connection settings",
+    "secrets_unavailable": "Secret storage is unavailable (no OS keyring) — the token cannot be saved",
+    "sentry_unauthorized": "Sentry rejected the token — it is invalid or expired",
+    "sentry_forbidden": "Access denied — the token lacks permissions. Check its scopes (the permissions table is in the connection form)",
+    "sentry_not_found": "Not found — check the URL and the organization slug",
+    "sentry_rate_limited": "Too many requests to Sentry — try again in a minute",
+    "sentry_unavailable": "Sentry server error — try again later",
+    "network_error": "Sentry is unreachable — check the URL and your network",
+    "timeout": "Sentry did not respond in time",
+    "bad_response": "The response does not look like the Sentry API — check the URL",
+    "answer_too_large": "The response is too large to show",
+    "answer_expired": "The response is no longer available — refresh"
+  }
+}

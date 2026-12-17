@@ -37,13 +37,13 @@ test('chunk: непрочитанные части истекают через P
   const a = createAnswers({ now: () => t });
   const first = a.pack(big(1.5 * 1024 * 1024));
   t += PART_TTL_MS + 1;
-  assert.throws(() => a.part({ id: first.__parts.id, index: 1 }), /недоступен/);
+  assert.throws(() => a.part({ id: first.__parts.id, index: 1 }), { errorCode: 'answer_expired' });
   assert.equal(a.pending, 0);
 });
 
 test('chunk: ответ больше MAX_TOTAL — ошибка, а не части', () => {
   const a = createAnswers({ maxTotal: 2 * 1024 * 1024 });
-  assert.throws(() => a.pack(big(3 * 1024 * 1024)), { code: 'action_failed', message: /слишком большой/ });
+  assert.throws(() => a.pack(big(3 * 1024 * 1024)), { code: 'action_failed', errorCode: 'answer_too_large' });
 });
 
 test('chunk: wrapHandle прогоняет ответ через pack и передаёт input/context', async () => {

@@ -120,22 +120,47 @@ test('request: не-JSON ответ — ошибка, не HTML в тексте'
     assert.doesNotMatch(e.message, /<html>/);
   });
   sentry.route('GET /api/0/page/', () => ({ status: 200, raw: '<html>login</html>' }));
-  await rejects(request(conn, 'page/'), (e) => assert.match(e.message, /не похож на Sentry/));
+  await rejects(request(conn, 'page/'), (e) => {
+    assert.match(e.message, /does not look like the Sentry API/);
+    assert.equal(e.errorCode, 'bad_response');
+  });
 });
 
 test('request: таймаут и недоступный хост → status 0 с читаемым текстом', async () => {
   sentry.route('GET /api/0/slow/', () => ({ delayMs: 500, body: {} }));
   await rejects(request(conn, 'slow/', { timeoutMs: 50 }), (e) => {
     assert.equal(e.status, 0);
-    assert.match(e.message, /не ответил за/);
+    assert.match(e.message, /did not respond within/);
+    assert.equal(e.errorCode, 'timeout');
   });
   await rejects(request({ url: 'http://127.0.0.1:1', token: TOKEN }, ''), (e) => {
     assert.equal(e.status, 0);
-    assert.match(e.message, /недоступен/);
+    assert.match(e.message, /is unreachable/);
+    assert.equal(e.errorCode, 'network_error');
   });
 });
 
 test('request: ошибка с эхом токена в detail — токен вырезан', async () => {
   sentry.route('GET /api/0/echo/', () => ({ status: 400, body: { detail: `bad header Bearer ${TOKEN}` } }));
   await rejects(request(conn, 'echo/'), (e) => assert.ok(!String(e.detail).includes(TOKEN)));
+});
+
+test('request: статус → стабильный errorCode в префиксе message; code остаётся host-кодом', async () => {
+  const cases = [
+    [401, 'sentry_unauthorized'],
+    [403, 'sentry_forbidden'],
+    [404, 'sentry_not_found'],
+    [429, 'sentry_rate_limited'],
+    [500, 'sentry_unavailable'],
+    [503, 'sentry_unavailable'],
+    [400, undefined],
+  ];
+  for (const [status, errorCode] of cases) {
+    sentry.route('GET /api/0/codes/', () => ({ status, body: { detail: 'Why' } }));
+    await rejects(request(conn, 'codes/'), (e) => {
+      assert.equal(e.errorCode, errorCode, String(status));
+      assert.equal(e.message.startsWith('[') ? e.message.slice(1, e.message.indexOf(']')) : undefined, errorCode);
+      assert.match(e.message, /\(\d{3}\): Why$/, 'detail Sentry — после первого «: »');
+    });
+  }
 });

@@ -85,7 +85,7 @@ const _IN_TAB = hasOrca && !!window.orca.document;
 
 async function request(name, input, timeoutMs = 30000) {
   if (!hasOrca) {
-    throw new Error('Откройте панель внутри Orca');
+    throw new Error(t('app.openInOrca'));
   }
   input = JSON.parse(JSON.stringify(input ?? {})); // Orca отклоняет undefined во входе как invalid input
   const send = async (name, input) => {
@@ -115,6 +115,24 @@ async function request(name, input, timeoutMs = 30000) {
   }
 }
 
+/**
+ * Текст ошибки для пользователя. Воркер кладёт стабильный код префиксом message: `[sentry_forbidden] Access denied
+ * (403): detail` (ADR 0007). Известный код → перевод, `detail` Sentry (после первого ': ') — как есть;
+ * неизвестный или без кода — message целиком.
+ */
+const ERROR_PREFIX = /^\[([a-z_]+)\] /;
+function errText(e) {
+  const raw = e?.message || String(e);
+  const m = ERROR_PREFIX.exec(raw);
+  if (!m || !tExists(`error.${m[1]}`)) {
+    return raw;
+  }
+  const rest = raw.slice(m[0].length);
+  const i = rest.indexOf(': ');
+  return i >= 0 ? `${t(`error.${m[1]}`)}: ${rest.slice(i + 2)}` : t(`error.${m[1]}`);
+}
+const errCode = (e) => ERROR_PREFIX.exec(e?.message || '')?.[1];
+
 /** Плагин обновлён (или ждёт повторного одобрения): эта страница — старая, предложить перезагрузку. */
 let updateShown = false;
 function pluginUpdated() {
@@ -127,12 +145,8 @@ function pluginUpdated() {
       'div',
       { class: 'update-bar' },
       icon('refresh', 13),
-      h(
-        'span',
-        { class: 'grow' },
-        'Плагин Sentry обновлён. Перезагрузите панель (если Orca попросит — сначала одобрите).',
-      ),
-      h('button', { class: 'btn sm primary', onClick: () => location.reload() }, 'Перезагрузить'),
+      h('span', { class: 'grow' }, t('update.message')),
+      h('button', { class: 'btn sm primary', onClick: () => location.reload() }, t('common.reload')),
     ),
   );
 }
@@ -192,9 +206,9 @@ function dialog({
   title,
   message,
   fields = [],
-  ok = 'OK',
+  ok = t('common.ok'),
   danger = false,
-  cancel = 'Отмена',
+  cancel = t('common.cancel'),
   stack = false,
   actions = [],
   submit,
@@ -253,7 +267,7 @@ function dialog({
       try {
         return { value: await fn(values(), status) };
       } catch (e) {
-        status.show('error', e?.message || String(e));
+        status.show('error', errText(e));
         return null;
       } finally {
         busy(false);
@@ -342,7 +356,7 @@ function dialog({
 }
 
 /** Подтверждение поверх открытого диалога ставится стопкой: «Отмена» возвращает в диалог нетронутым. */
-const confirmBox = (title, message, ok = 'Подтвердить', danger = false) =>
+const confirmBox = (title, message, ok = t('common.confirm'), danger = false) =>
   dialog({ title, message, ok, danger, stack: !!document.querySelector('.overlay') }).then((r) => r !== null);
 
 /** items: { label, icon, onClick, danger, disabled, hint, badge } | '-' | { header }; anchor — элемент или { x, y }. */
@@ -459,25 +473,25 @@ const SCOPE_MAP = [
     scope: 'event:read',
     section: 'Issue & Event',
     level: 'Read',
-    gives: 'список issues, события, стектрейсы, теги, breadcrumbs',
+    gives: t('scopes.eventRead.gives'),
     required: true,
   },
   {
     scope: 'event:write',
     section: 'Issue & Event',
     level: 'Read & Write',
-    gives: 'Resolve, Archive, Unresolve, Assign, Bookmark, Mark as seen',
+    gives: t('scopes.eventWrite.gives'),
   },
   {
     scope: 'org:read',
     section: 'Organization',
     level: 'Read',
-    gives: 'проверка подключения, данные организации',
+    gives: t('scopes.orgRead.gives'),
     required: true,
   },
-  { scope: 'project:read', section: 'Project', level: 'Read', gives: 'фильтр и имена проектов', required: true },
-  { scope: 'member:read', section: 'Member', level: 'Read', gives: 'список участников для Assign' },
-  { scope: 'team:read', section: 'Team', level: 'Read', gives: 'Assign на команду' },
+  { scope: 'project:read', section: 'Project', level: 'Read', gives: t('scopes.projectRead.gives'), required: true },
+  { scope: 'member:read', section: 'Member', level: 'Read', gives: t('scopes.memberRead.gives') },
+  { scope: 'team:read', section: 'Team', level: 'Read', gives: t('scopes.teamRead.gives') },
 ];
 const scopeInfo = (scope) => SCOPE_MAP.find((s) => s.scope === scope);
 
@@ -493,7 +507,9 @@ function can(conn, scope) {
 }
 function scopeHint(scope) {
   const s = scopeInfo(scope);
-  return s ? `Нужно право ${s.section}: ${s.level} (${scope}) — ${s.gives}` : `Нужен scope ${scope}`;
+  return s
+    ? t('scopes.hint', { section: s.section, level: s.level, scope, gives: s.gives })
+    : t('scopes.hintUnknown', { scope });
 }
 /** Недостающие scopes карты; null — не проверено. */
 const missingScopes = (conn) =>
@@ -501,11 +517,7 @@ const missingScopes = (conn) =>
 function scopeBadge(conn) {
   const missing = missingScopes(conn);
   if (!missing) {
-    return h(
-      'span',
-      { class: 'badge', title: 'Права токена не проверены — «Проверить» в меню подключения' },
-      'не проверено',
-    );
+    return h('span', { class: 'badge', title: t('scopes.notCheckedHint') }, t('scopes.notChecked'));
   }
   if (missing.length === 0) {
     return null;
@@ -514,16 +526,17 @@ function scopeBadge(conn) {
   return h(
     'span',
     { class: `badge scopes${required ? ' warn' : ''}`, title: missing.map(scopeHint).join('\n') },
-    `нет прав: ${missing.join(', ')}`,
+    t('scopes.missing', { list: missing.join(', ') }),
   );
 }
 
-const WARNING_TEXT = {
-  'organization token has only org:ci scope':
-    'Organization Token (sntrys_) имеет только scope org:ci — для issues нужен Personal Token (sntryu_).',
-};
+// Тексты warnings воркера — английские коды-фразы (connections.mjs); панель переводит известные.
 const warningText = (w) =>
-  WARNING_TEXT[w] || (w.startsWith('missing scope ') ? `У токена нет scope ${w.slice(14)}` : w);
+  w === 'organization token has only org:ci scope'
+    ? t('scopes.warning.orgToken')
+    : w.startsWith('missing scope ')
+      ? t('scopes.warning.missingScope', { scope: w.slice(14) })
+      : w;
 /** warnings → строки; недостающие scopes — по разделам формы Sentry с наибольшим нужным уровнем. */
 function warningLines(warnings) {
   const missing = new Set(warnings.filter((w) => w.startsWith('missing scope ')).map((w) => w.slice(14)));
@@ -535,9 +548,13 @@ function warningLines(warnings) {
   }
   return [
     ...warnings.filter((w) => !(w.startsWith('missing scope ') && scopeInfo(w.slice(14)))).map(warningText),
-    ...[...sections].map(
-      ([section, list]) =>
-        `${section}: нужен ${list.at(-1).level}${list.some((s) => s.required) ? ' (обязательно)' : ''} — ${list.map((s) => s.gives).join('; ')}`,
+    ...[...sections].map(([section, list]) =>
+      t('scopes.sectionNeeds', {
+        section,
+        level: list.at(-1).level,
+        required: list.some((s) => s.required) ? t('scopes.required') : '',
+        gives: list.map((s) => s.gives).join('; '),
+      }),
     ),
   ];
 }
@@ -545,20 +562,22 @@ const scopeHelp = () =>
   h(
     'details',
     { class: 'scope-help' },
-    h('summary', null, 'Какие права выбрать при создании токена'),
+    h('summary', null, t('scopes.helpSummary')),
     h(
       'table',
       null,
-      h('tr', null, h('th', null, 'Раздел формы'), h('th', null, 'Выбрать'), h('th', null, 'Что даёт в плагине')),
+      h(
+        'tr',
+        null,
+        h('th', null, t('scopes.colSection')),
+        h('th', null, t('scopes.colChoose')),
+        h('th', null, t('scopes.colGives')),
+      ),
       SCOPE_MAP.map((s) =>
         h('tr', null, h('td', null, s.section), h('td', null, s.level, s.required && ' *'), h('td', null, s.gives)),
       ),
     ),
-    h(
-      'div',
-      null,
-      '* обязательно — без них issues не загрузятся; остальное включает отдельные действия. «Assign to me» — только Personal Token.',
-    ),
+    h('div', null, t('scopes.helpNote')),
   );
 const hostOf = (url) => {
   try {
@@ -568,19 +587,19 @@ const hostOf = (url) => {
   }
 };
 
-function showTestResult(status, t) {
+function showTestResult(status, res) {
   const lines = [
-    t.org && `Организация: ${t.org.name} (${t.org.slug})`,
-    t.user ? `Пользователь: ${t.user.name || t.user.id}` : 'Токен без пользователя (internal integration)',
-    t.scopes.length > 0 && `Scopes: ${t.scopes.join(', ')}`,
+    res.org && t('connections.testOrg', { name: res.org.name, slug: res.org.slug }),
+    res.user ? t('connections.testUser', { name: res.user.name || res.user.id }) : t('connections.testNoUser'),
+    res.scopes.length > 0 && t('connections.testScopes', { list: res.scopes.join(', ') }),
   ].filter(Boolean);
-  if (t.warnings.length > 0) {
-    status.show('warn', t.ok ? 'Подключено, но есть предупреждения' : 'Токен не подходит', [
-      ...warningLines(t.warnings),
+  if (res.warnings.length > 0) {
+    status.show('warn', res.ok ? t('connections.testWarn') : t('connections.testBad'), [
+      ...warningLines(res.warnings),
       ...lines,
     ]);
   } else {
-    status.show('ok', 'Подключение работает', lines);
+    status.show('ok', t('connections.testOk'), lines);
   }
 }
 
@@ -588,24 +607,24 @@ async function editConnection(conn) {
   const isNew = !conn;
   const input = (v) => ({ id: conn?.id, name: v.name, url: v.url, org: v.org, token: v.token.trim() || undefined });
   const saved = await dialog({
-    title: isNew ? 'Новое подключение' : 'Изменить подключение',
-    ok: 'Сохранить',
+    title: isNew ? t('connections.newTitle') : t('connections.editTitle'),
+    ok: t('common.save'),
     fields: [
-      { key: 'name', label: 'Название', value: conn?.name, placeholder: 'Prod' },
+      { key: 'name', label: t('connections.fieldName'), value: conn?.name, placeholder: 'Prod' },
       {
         key: 'url',
-        label: 'URL Sentry',
+        label: t('connections.fieldUrl'),
         value: conn?.url ?? 'https://sentry.io',
         placeholder: 'https://sentry.example.com',
-        hint: 'sentry.io — https://sentry.io (регион: https://de.sentry.io); self-hosted — адрес вашего сервера',
+        hint: t('connections.urlHint'),
       },
-      { key: 'org', label: 'Организация (slug)', value: conn?.org, placeholder: 'my-org' },
+      { key: 'org', label: t('connections.fieldOrg'), value: conn?.org, placeholder: 'my-org' },
       {
         key: 'token',
-        label: isNew ? 'Токен' : 'Новый токен',
+        label: isNew ? t('connections.fieldToken') : t('connections.fieldTokenNew'),
         type: 'password',
-        placeholder: isNew ? 'sntryu_…' : 'Пусто — оставить текущий',
-        hint: ['Personal Token (sntryu_). Хранится в системной связке ключей.', scopeHelp()],
+        placeholder: isNew ? 'sntryu_…' : t('connections.tokenKeep'),
+        hint: [t('connections.tokenHint'), scopeHelp()],
         onInput: (v, status) => {
           if (v.trim().startsWith('sntrys_')) {
             status.show('warn', warningText('organization token has only org:ci scope'));
@@ -617,9 +636,9 @@ async function editConnection(conn) {
     ],
     actions: [
       {
-        label: 'Проверить',
+        label: t('common.check'),
         run: async (v, status) => {
-          status.show('busy', 'Проверяю подключение…');
+          status.show('busy', t('connections.testing'));
           showTestResult(status, await request(REQ.connectionsTest, input(v), TEST_TIMEOUT_MS));
         },
       },
@@ -627,7 +646,7 @@ async function editConnection(conn) {
     submit: (v) => request(REQ.connectionsSave, input(v)),
   });
   if (saved) {
-    toast(isNew ? 'Подключение добавлено' : 'Подключение сохранено');
+    toast(isNew ? t('toast.connectionAdded') : t('toast.connectionSaved'));
     if (isNew && saved.connections.length === 1) {
       state.view = 'issues';
     }
@@ -637,26 +656,35 @@ async function editConnection(conn) {
 
 async function testConnection(conn) {
   try {
-    const t = await request(REQ.connectionsTest, { id: conn.id }, TEST_TIMEOUT_MS);
-    if (t.warnings.length > 0) {
-      toast(`${conn.name}: ${warningLines(t.warnings).join('. ')}`, 'warn', 9000);
+    const res = await request(REQ.connectionsTest, { id: conn.id }, TEST_TIMEOUT_MS);
+    if (res.warnings.length > 0) {
+      toast(`${conn.name}: ${warningLines(res.warnings).join('. ')}`, 'warn', 9000);
+    } else if (res.org) {
+      toast(t('connections.workingOrg', { name: conn.name, org: res.org.name }));
     } else {
-      toast(`${conn.name}: подключение работает${t.org ? ` (${t.org.name})` : ''}`);
+      toast(t('connections.working', { name: conn.name }));
     }
   } catch (e) {
-    toast(`${conn.name}: ${e?.message || e}`, 'error');
+    toast(`${conn.name}: ${errText(e)}`, 'error');
   }
 }
 
 async function deleteConnection(conn) {
-  if (!(await confirmBox('Удалить подключение?', `«${conn.name}» и его токен будут удалены.`, 'Удалить', true))) {
+  if (
+    !(await confirmBox(
+      t('connections.deleteTitle'),
+      t('connections.deleteMessage', { name: conn.name }),
+      t('common.delete'),
+      true,
+    ))
+  ) {
     return;
   }
   try {
     await request(REQ.connectionsDelete, { id: conn.id });
-    toast('Подключение удалено');
+    toast(t('toast.connectionDeleted'));
   } catch (e) {
-    toast(e?.message || String(e), 'error');
+    toast(errText(e), 'error');
   }
   render();
 }
@@ -665,7 +693,7 @@ async function setActiveConnection(conn) {
   try {
     await request(REQ.connectionsSetActive, { id: conn.id });
   } catch (e) {
-    toast(e?.message || String(e), 'error');
+    toast(errText(e), 'error');
   }
   render();
 }
@@ -675,16 +703,16 @@ function connectionRow(conn, active) {
     'button',
     {
       class: 'icon-btn',
-      title: 'Действия',
-      'aria-label': 'Действия',
+      title: t('common.actions'),
+      'aria-label': t('common.actions'),
       onClick: (e) => {
         e.stopPropagation();
         menu(more, [
-          !active && { label: 'Сделать активным', icon: 'check', onClick: () => setActiveConnection(conn) },
-          { label: 'Проверить', icon: 'plug', onClick: () => testConnection(conn) },
-          { label: 'Изменить', icon: 'edit', onClick: () => editConnection(conn) },
+          !active && { label: t('connections.makeActive'), icon: 'check', onClick: () => setActiveConnection(conn) },
+          { label: t('common.check'), icon: 'plug', onClick: () => testConnection(conn) },
+          { label: t('common.edit'), icon: 'edit', onClick: () => editConnection(conn) },
           '-',
-          { label: 'Удалить', icon: 'trash', danger: true, onClick: () => deleteConnection(conn) },
+          { label: t('common.delete'), icon: 'trash', danger: true, onClick: () => deleteConnection(conn) },
         ]);
       },
     },
@@ -696,7 +724,7 @@ function connectionRow(conn, active) {
       class: `conn${active ? ' active' : ''}`,
       role: 'button',
       tabindex: '0',
-      title: active ? 'Активное подключение' : 'Сделать активным',
+      title: active ? t('connections.activeTitle') : t('connections.makeActive'),
       onClick: () => !active && setActiveConnection(conn),
       onKeydown: (e) => {
         if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget && !active) {
@@ -712,7 +740,7 @@ function connectionRow(conn, active) {
       h('div', { class: 'conn-name ellipsis' }, conn.name),
       h('div', { class: 'conn-sub dim ellipsis' }, `${conn.org} · ${hostOf(conn.url)}`),
     ),
-    !conn.hasToken && h('span', { class: 'badge warn', title: 'Токен не найден — измените подключение' }, 'нет токена'),
+    !conn.hasToken && h('span', { class: 'badge warn', title: t('connections.noTokenHint') }, t('connections.noToken')),
     conn.hasToken && scopeBadge(conn),
     more,
   );
@@ -731,9 +759,9 @@ async function viewConnections(prefetched) {
         'div',
         { class: 'empty' },
         icon('alert', 28),
-        h('div', { class: 'empty-title' }, 'Не удалось загрузить подключения'),
-        h('p', null, e?.message || String(e)),
-        h('button', { class: 'btn', onClick: () => render() }, icon('refresh'), 'Повторить'),
+        h('div', { class: 'empty-title' }, t('connections.loadFailed')),
+        h('p', null, errText(e)),
+        h('button', { class: 'btn', onClick: () => render() }, icon('refresh'), t('common.retry')),
       ),
     );
   }
@@ -745,9 +773,9 @@ async function viewConnections(prefetched) {
         'div',
         { class: 'empty' },
         icon('bug', 28),
-        h('div', { class: 'empty-title' }, 'Нет подключений'),
-        h('p', null, 'Подключите self-hosted Sentry или sentry.io, чтобы видеть issues.'),
-        h('button', { class: 'btn primary', onClick: () => editConnection() }, icon('plus'), 'Добавить'),
+        h('div', { class: 'empty-title' }, t('connections.empty')),
+        h('p', null, t('connections.emptyText')),
+        h('button', { class: 'btn primary', onClick: () => editConnection() }, icon('plus'), t('common.add')),
       ),
     );
   }
@@ -757,8 +785,8 @@ async function viewConnections(prefetched) {
     h(
       'div',
       { class: 'section-head' },
-      h('span', { class: 'grow' }, 'Подключения'),
-      h('button', { class: 'btn sm', onClick: () => editConnection() }, icon('plus'), 'Добавить'),
+      h('span', { class: 'grow' }, t('connections.title')),
+      h('button', { class: 'btn sm', onClick: () => editConnection() }, icon('plus'), t('common.add')),
     ),
     h(
       'div',
@@ -769,18 +797,18 @@ async function viewConnections(prefetched) {
 }
 /* ---------- список issues ---------- */
 const PERIODS = [
-  ['1h', '1 час'],
-  ['24h', '24 часа'],
-  ['7d', '7 дней'],
-  ['14d', '14 дней'],
-  ['30d', '30 дней'],
-  ['90d', '90 дней'],
+  ['1h', t('periods.h1')],
+  ['24h', t('periods.h24')],
+  ['7d', t('periods.d7')],
+  ['14d', t('periods.d14')],
+  ['30d', t('periods.d30')],
+  ['90d', t('periods.d90')],
 ];
 const SORTS = [
-  ['date', 'Последние'],
-  ['new', 'Новые'],
-  ['freq', 'Частые'],
-  ['user', 'По пользователям'],
+  ['date', t('sorts.date')],
+  ['new', t('sorts.new')],
+  ['freq', t('sorts.freq')],
+  ['user', t('sorts.user')],
 ];
 const LEVELS = ['fatal', 'error', 'warning', 'info', 'debug'];
 const DEFAULT_FILTERS = Object.freeze({
@@ -905,7 +933,7 @@ async function loadMore() {
     iss.next = r.next;
   } catch (e) {
     if (connId === iss.connId && gen === iss.gen) {
-      toast(e?.message || String(e), 'error');
+      toast(errText(e), 'error');
     }
   } finally {
     if (connId === iss.connId && gen === iss.gen) {
@@ -938,10 +966,13 @@ async function loadLookups() {
 // Выбранное значение, которого (ещё) нет в справочнике, остаётся опцией — фильтр не сбрасывается молча.
 const withCurrent = (opts, value) => (value && !opts.some(([v]) => v === value) ? [...opts, [value, value]] : opts);
 const projectOptions = () =>
-  withCurrent([['', 'Все проекты'], ...iss.lookups.projects.map((p) => [p.id, p.slug || p.name])], iss.filters.project);
+  withCurrent(
+    [['', t('issues.allProjects')], ...iss.lookups.projects.map((p) => [p.id, p.slug || p.name])],
+    iss.filters.project,
+  );
 const environmentOptions = () =>
   withCurrent(
-    [['', 'Все окружения'], ...iss.lookups.environments.map((e) => [e.name, e.name])],
+    [['', t('issues.allEnvironments')], ...iss.lookups.environments.map((e) => [e.name, e.name])],
     iss.filters.environment,
   );
 
@@ -951,43 +982,17 @@ function fillSelect(el, options, error) {
   }
   const value = el.value;
   clear(el).append(...options.map(([v, l]) => h('option', { value: v, selected: v === value }, l)));
-  el.title = error ? `Справочник не загружен: ${error?.message || error}` : el.getAttribute('aria-label');
+  el.title = error ? t('issues.lookupFailed', { error: errText(error) }) : el.getAttribute('aria-label');
 }
 
 /* ---------- форматирование ---------- */
-function relTime(iso) {
-  const t = Date.parse(iso);
-  if (!Number.isFinite(t)) {
-    return '';
-  }
-  const s = Math.max(0, (Date.now() - t) / 1000);
-  if (s < 60) {
-    return 'только что';
-  }
-  const [v, unit] =
-    s < 3600
-      ? [s / 60, 'мин']
-      : s < 86400
-        ? [s / 3600, 'ч']
-        : s < 30 * 86400
-          ? [s / 86400, 'д']
-          : s < 365 * 86400
-            ? [s / (30 * 86400), 'мес']
-            : [s / (365 * 86400), 'г'];
-  return `${Math.floor(v)} ${unit} назад`;
-}
-const absTime = (iso) => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString();
-};
-function fmtCount(n) {
+// Время и числа — Intl.* из i18n.js (fmtRelative/fmtDate/fmtNumber) с языком Orca.
+const relTime = (iso) => fmtRelative(iso);
+const absTime = (iso) => fmtDate(iso);
+const fmtCount = (n) => {
   const v = Number(n) || 0;
-  if (v < 1000) {
-    return String(v);
-  }
-  const [d, suffix] = v < 1e6 ? [1e3, 'k'] : [1e6, 'M'];
-  return `${(v / d).toFixed(v / d < 10 ? 1 : 0).replace(/\.0$/, '')}${suffix}`;
-}
+  return v < 1000 ? fmtNumber(v) : fmtNumber(v, { notation: 'compact', maximumFractionDigits: 1 });
+};
 
 /** Sparkline из stats [[ts, n]…]: SVG через createElementNS, в атрибуты попадают только числа. */
 function sparkline(stats, w = 56, ht = 18) {
@@ -1016,7 +1021,7 @@ function sparkline(stats, w = 56, ht = 18) {
     svg.append(bars);
   }
   const title = document.createElementNS(SVG_NS, 'title');
-  title.textContent = `${values.reduce((a, b) => a + b, 0)} событий за 24 ч`;
+  title.textContent = t('issues.eventsIn24h', { count: values.reduce((a, b) => a + b, 0) });
   svg.append(title);
   return svg;
 }
@@ -1024,16 +1029,16 @@ function sparkline(stats, w = 56, ht = 18) {
 async function openInSentry(url) {
   // permalink приходит из Sentry — открываем только http(s).
   if (!hasOrca || typeof url !== 'string' || !/^https?:\/\//i.test(url)) {
-    toast('Нет ссылки на issue', 'error');
+    toast(t('issues.noLink'), 'error');
     return;
   }
   try {
     const r = await window.orca.host.call('shell.openExternal', { url });
     if (r?.opened === false) {
-      toast('Открытие отменено', 'warn');
+      toast(t('issues.openCancelled'), 'warn');
     }
   } catch (e) {
-    toast(e?.message || String(e), 'error');
+    toast(errText(e), 'error');
   }
 }
 
@@ -1069,16 +1074,22 @@ function issueRow(it) {
     h(
       'div',
       { class: 'issue-main grow' },
-      h('div', { class: 'issue-title ellipsis', title: it.title }, it.title || '(без заголовка)'),
+      h('div', { class: 'issue-title ellipsis', title: it.title }, it.title || t('issues.untitled')),
       it.culprit && h('div', { class: 'issue-culprit ellipsis', title: it.culprit }, it.culprit),
       h(
         'div',
         { class: 'issue-meta' },
-        h('button', { class: 'issue-short', title: 'Открыть в Sentry', onClick: open }, it.shortId || it.id),
+        h('button', { class: 'issue-short', title: t('common.openInSentry'), onClick: open }, it.shortId || it.id),
         it.project.slug && h('span', { class: 'ellipsis' }, it.project.slug),
-        it.lastSeen && h('span', { title: `Последнее событие: ${absTime(it.lastSeen)}` }, relTime(it.lastSeen)),
+        it.lastSeen &&
+          h('span', { title: t('issues.lastEvent', { date: absTime(it.lastSeen) }) }, relTime(it.lastSeen)),
         assignee &&
-          h('span', { class: 'issue-assignee ellipsis', title: `Назначено: ${assignee}` }, icon('user', 11), assignee),
+          h(
+            'span',
+            { class: 'issue-assignee ellipsis', title: t('issues.assignedTo', { name: assignee }) },
+            icon('user', 11),
+            assignee,
+          ),
       ),
     ),
     h(
@@ -1088,13 +1099,23 @@ function issueRow(it) {
       h(
         'div',
         { class: 'issue-counts' },
-        h('span', { title: `Событий: ${it.count}` }, fmtCount(it.count)),
-        h('span', { title: `Пользователей: ${it.userCount}` }, icon('user', 11), fmtCount(it.userCount)),
+        h('span', { title: t('issues.eventsTitle', { count: Number(it.count) || 0 }) }, fmtCount(it.count)),
+        h(
+          'span',
+          { title: t('issues.usersTitle', { count: Number(it.userCount) || 0 }) },
+          icon('user', 11),
+          fmtCount(it.userCount),
+        ),
       ),
     ),
     h(
       'button',
-      { class: 'icon-btn issue-open', title: 'Открыть в Sentry', 'aria-label': 'Открыть в Sentry', onClick: open },
+      {
+        class: 'icon-btn issue-open',
+        title: t('common.openInSentry'),
+        'aria-label': t('common.openInSentry'),
+        onClick: open,
+      },
       icon('external', 13),
     ),
   );
@@ -1124,20 +1145,20 @@ function renderIssueList(el = $('.issue-list')) {
   }
   if (iss.error) {
     const e = iss.error;
-    const denied = e?.status === 403 || /\(403\)/.test(e?.message || '');
+    const denied = e?.status === 403 || errCode(e) === 'sentry_forbidden';
     clear(el).append(
       issuesMessage(
         'alert',
-        'Не удалось загрузить issues',
-        e?.message || String(e),
-        denied && h('p', { class: 'hint' }, 'Проверьте scopes токена: для списка issues нужен event:read.'),
-        h('button', { class: 'btn', onClick: () => refreshAll() }, icon('refresh'), 'Повторить'),
+        t('issues.loadFailed'),
+        errText(e),
+        denied && h('p', { class: 'hint' }, t('issues.scopesHint')),
+        h('button', { class: 'btn', onClick: () => refreshAll() }, icon('refresh'), t('common.retry')),
       ),
     );
     return;
   }
   if (iss.items.length === 0) {
-    clear(el).append(issuesMessage('check', 'Issues не найдены', 'Измените запрос, фильтры или период.'));
+    clear(el).append(issuesMessage('check', t('issues.empty'), t('issues.emptyHint')));
     return;
   }
   // append(), не Element.append: массив строк разворачивается, `null` вместо «Ещё» пропускается.
@@ -1150,7 +1171,7 @@ function renderIssueList(el = $('.issue-list')) {
         h(
           'button',
           { class: 'btn sm', disabled: iss.loadingMore, onClick: () => loadMore() },
-          iss.loadingMore ? 'Загрузка…' : 'Ещё',
+          iss.loadingMore ? t('issues.loadingMore') : t('issues.loadMore'),
         ),
       ),
   ]);
@@ -1166,8 +1187,8 @@ function issuesToolbar() {
     placeholder: 'is:unresolved level:error …',
     spellcheck: 'false',
     autocomplete: 'off',
-    'aria-label': 'Поиск issues',
-    title: 'Синтаксис поиска Sentry: is:unresolved, level:error, assigned:me, release:latest, свободный текст',
+    'aria-label': t('issues.search'),
+    title: t('issues.searchHint'),
   });
   const apply = () => {
     clearTimeout(timer);
@@ -1211,10 +1232,10 @@ function issuesToolbar() {
     h(
       'div',
       { class: 'filters' },
-      select('project', projectOptions(), 'Проект'),
-      select('environment', environmentOptions(), 'Окружение'),
-      select('statsPeriod', PERIODS, 'Период'),
-      select('sort', SORTS, 'Сортировка'),
+      select('project', projectOptions(), t('issues.project')),
+      select('environment', environmentOptions(), t('issues.environment')),
+      select('statsPeriod', PERIODS, t('issues.period')),
+      select('sort', SORTS, t('issues.sort')),
     ),
   );
 }
@@ -1229,9 +1250,9 @@ async function viewIssues() {
       { class: 'view' },
       issuesMessage(
         'alert',
-        'Не удалось загрузить подключения',
-        e?.message || String(e),
-        h('button', { class: 'btn', onClick: () => render() }, icon('refresh'), 'Повторить'),
+        t('connections.loadFailed'),
+        errText(e),
+        h('button', { class: 'btn', onClick: () => render() }, icon('refresh'), t('common.retry')),
       ),
     );
   }
@@ -1276,8 +1297,8 @@ function renderHeader() {
         {
           id: 'refresh-btn',
           class: `icon-btn${iss.loading ? ' spin' : ''}`,
-          title: 'Обновить',
-          'aria-label': 'Обновить',
+          title: t('common.refresh'),
+          'aria-label': t('common.refresh'),
           onClick: () => refreshAll(),
         },
         icon('refresh'),
@@ -1285,7 +1306,12 @@ function renderHeader() {
     onIssues
       ? h(
           'button',
-          { class: 'icon-btn', title: 'Подключения', 'aria-label': 'Подключения', onClick: () => go('connections') },
+          {
+            class: 'icon-btn',
+            title: t('connections.title'),
+            'aria-label': t('connections.title'),
+            onClick: () => go('connections'),
+          },
           icon('plug'),
         )
       : state.view === 'connections' &&
@@ -1294,8 +1320,8 @@ function renderHeader() {
             'button',
             {
               class: 'icon-btn',
-              title: 'К списку issues',
-              'aria-label': 'К списку issues',
+              title: t('issues.backToList'),
+              'aria-label': t('issues.backToList'),
               onClick: () => go('issues'),
             },
             icon('list'),
@@ -1316,6 +1342,7 @@ async function render() {
 }
 
 /* ---------- старт ---------- */
+document.documentElement.lang = LOCALE;
 syncTheme();
 new MutationObserver(syncTheme).observe(document.documentElement, {
   attributes: true,
@@ -1342,5 +1369,5 @@ if (hasOrca) {
       state.version = r?.version || null;
       renderHeader();
     })
-    .catch((e) => toast(`Воркер не отвечает: ${e?.message || e}`, 'error'));
+    .catch((e) => toast(t('toast.workerNoReply', { error: errText(e) }), 'error'));
 }

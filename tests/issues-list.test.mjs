@@ -175,8 +175,8 @@ test('issues.list: фильтры — массивы повтором парам
   assert.equal(q.get('statsPeriod'), '14d');
   assert.equal(q.get('sort'), 'freq');
 
-  await assert.rejects(call(REQUESTS.issuesList, { sort: 'trends; drop' }), /сортировка/);
-  await assert.rejects(call(REQUESTS.issuesList, { statsPeriod: 'forever' }), /период/);
+  await assert.rejects(call(REQUESTS.issuesList, { sort: 'trends; drop' }), /Unknown sort/);
+  await assert.rejects(call(REQUESTS.issuesList, { statsPeriod: 'forever' }), /Invalid period/);
 });
 
 test('issues.list: 403 Sentry — SentryError со статусом, без токена', async () => {
@@ -184,7 +184,8 @@ test('issues.list: 403 Sentry — SentryError со статусом, без то
   await assert.rejects(call(REQUESTS.issuesList, {}), (e) => {
     assert.equal(e.name, 'SentryError');
     assert.equal(e.status, 403);
-    assert.match(e.message, /Нет доступа \(403\)/);
+    assert.match(e.message, /^\[sentry_forbidden\] Access denied \(403\)/);
+    assert.equal(e.errorCode, 'sentry_forbidden');
     assert.ok(!e.message.includes(TOKEN));
     return true;
   });
@@ -193,7 +194,7 @@ test('issues.list: 403 Sentry — SentryError со статусом, без то
 test('issues.list: без подключения — понятная ошибка', async () => {
   const { call, id } = await setup();
   await call(REQUESTS.connectionsDelete, { id });
-  await assert.rejects(call(REQUESTS.issuesList, {}), /Нет активного подключения/);
+  await assert.rejects(call(REQUESTS.issuesList, {}), { errorCode: 'no_active_connection' });
 });
 
 test('projects.list и environments.list: org-scoped пути, пагинация проектов, только поля контракта', async () => {

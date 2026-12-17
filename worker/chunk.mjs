@@ -57,7 +57,9 @@ export function createAnswers({
         return JSON.parse(text);
       }
       if (bytes > maxTotal) {
-        throw new SentryError(`Ответ слишком большой (${(bytes / 1048576).toFixed(1)} МБ)`);
+        throw new SentryError(`The response is too large (${(bytes / 1048576).toFixed(1)} MB)`, {
+          errorCode: 'answer_too_large',
+        });
       }
       const t = now();
       prune(t);
@@ -73,7 +75,7 @@ export function createAnswers({
       prune(t);
       const p = parts.get(id);
       if (!p || !Number.isInteger(index) || index < 1 || index >= p.chunks.length) {
-        throw new SentryError('Ответ больше недоступен — обновите');
+        throw new SentryError('The response is no longer available — refresh', { errorCode: 'answer_expired' });
       }
       p.at = t;
       const part = p.chunks[index];

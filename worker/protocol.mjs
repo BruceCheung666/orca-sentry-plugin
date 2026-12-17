@@ -16,3 +16,23 @@ export const REQUESTS = Object.freeze({
 export const EVENTS = Object.freeze({
   connectionsChanged: 'connections.changed',
 });
+
+// Стабильные коды ошибок воркера (SentryError.errorCode): панель переводит их как `error.<code>` (ADR 0007).
+export const ERROR_CODES = Object.freeze([
+  'connection_not_found',
+  'no_active_connection',
+  'invalid_url',
+  'invalid_org',
+  'invalid_token',
+  'secrets_unavailable',
+  'sentry_unauthorized',
+  'sentry_forbidden',
+  'sentry_not_found',
+  'sentry_rate_limited',
+  'sentry_unavailable',
+  'network_error',
+  'timeout',
+  'bad_response',
+  'answer_too_large',
+  'answer_expired',
+]);

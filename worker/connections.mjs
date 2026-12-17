@@ -12,22 +12,24 @@ export const OPTIONAL_SCOPES = ['event:write', 'member:read', 'team:read'];
 export const SCOPES = ['event:read', 'event:write', 'org:read', 'project:read', 'member:read', 'team:read'];
 export const TOKEN_KINDS = ['user', 'org', 'integration'];
 export const ORG_TOKEN_WARNING = 'organization token has only org:ci scope';
-const NO_SECRETS = 'Хранилище секретов недоступно (нет OS keyring) — токен сохранить нельзя';
+const NO_SECRETS = 'Secret storage is unavailable (no OS keyring) — the token cannot be saved';
 
 /** URL хоста: trim, схема http(s) обязательна, без завершающего `/`, `/api/0`, query и учётки в URL. */
 export function normalizeUrl(raw) {
   const s = String(raw ?? '').trim();
   if (!/^https?:\/\//i.test(s)) {
-    throw new SentryError('URL Sentry должен начинаться с https:// или http://');
+    throw new SentryError('Sentry URL must start with https:// or http://', { errorCode: 'invalid_url' });
   }
   let u;
   try {
     u = new URL(s);
   } catch {
-    throw new SentryError('Неверный URL Sentry');
+    throw new SentryError('Invalid Sentry URL', { errorCode: 'invalid_url' });
   }
   if (u.username || u.password) {
-    throw new SentryError('URL не должен содержать логин и пароль — токен вводится отдельно');
+    throw new SentryError('The URL must not contain a username or password — enter the token separately', {
+      errorCode: 'invalid_url',
+    });
   }
   const path = u.pathname.replace(/\/+$/, '').replace(/\/api\/0$/, '');
   return `${u.origin}${path}`;
@@ -36,7 +38,9 @@ export function normalizeUrl(raw) {
 function normalizeOrg(raw) {
   const org = String(raw ?? '').trim();
   if (!org || /[\s/?#]/.test(org)) {
-    throw new SentryError('Укажите slug организации (как в URL Sentry: …/organizations/<slug>/)');
+    throw new SentryError('Enter the organization slug (as in the Sentry URL: …/organizations/<slug>/)', {
+      errorCode: 'invalid_org',
+    });
   }
   return org;
 }
@@ -115,7 +119,7 @@ export function createConnections(orca) {
   const find = (state, id) => {
     const conn = state.connections.find((c) => c.id === id);
     if (!conn) {
-      throw new SentryError('Подключение не найдено — обновите список');
+      throw new SentryError('Connection not found — refresh the list', { errorCode: 'connection_not_found' });
     }
     return conn;
   };
@@ -133,14 +137,14 @@ export function createConnections(orca) {
     if (orca.host?.has?.('secrets.protection')) {
       const p = await orca.host.call('secrets.protection', {}).catch(() => null);
       if (p?.status === 'unavailable') {
-        throw new SentryError(NO_SECRETS);
+        throw new SentryError(NO_SECRETS, { errorCode: 'secrets_unavailable' });
       }
     }
     try {
       await orca.secrets.set(tokenKey(id), token);
     } catch (e) {
       // Текст ошибки хоста — без токена; токен в сообщение не подставляем.
-      throw new SentryError(`${NO_SECRETS}: ${e?.message || e}`);
+      throw new SentryError(`${NO_SECRETS}: ${e?.message || e}`, { errorCode: 'secrets_unavailable' });
     }
   }
 
@@ -153,7 +157,7 @@ export function createConnections(orca) {
       const name = String(input.name ?? '').trim() || existing?.name || `${org} · ${new URL(url).host}`;
       const token = typeof input.token === 'string' ? input.token.trim() : '';
       if (!existing && !token) {
-        throw new SentryError('Укажите токен Sentry');
+        throw new SentryError('Enter the Sentry token', { errorCode: 'invalid_token' });
       }
       const id = existing?.id || randomUUID();
       // Сначала секрет: при недоступном keyring метаданные без токена не сохраняются.
@@ -212,14 +216,16 @@ export function createConnections(orca) {
     const org = normalizeOrg(input.org ?? stored?.org);
     const token = (typeof input.token === 'string' && input.token.trim()) || (stored && (await getToken(stored.id)));
     if (!token) {
-      throw new SentryError('Нет токена: введите токен Sentry');
+      throw new SentryError('No token: enter the Sentry token', { errorCode: 'invalid_token' });
     }
     const conn = { url, org, token };
     const orgToken = token.startsWith('sntrys_');
 
     const root = (await request(conn, '')).data;
     if (!root || typeof root !== 'object' || Array.isArray(root)) {
-      throw new SentryError('Ответ не похож на Sentry API — проверьте URL');
+      throw new SentryError('The response does not look like the Sentry API — check the URL', {
+        errorCode: 'bad_response',
+      });
     }
     const scopes = Array.isArray(root.auth?.scopes) ? root.auth.scopes.filter((s) => typeof s === 'string') : [];
     const u = root.user;
@@ -271,12 +277,14 @@ export function createConnections(orca) {
     const state = await load();
     const id = input?.connectionId ?? state.activeId;
     if (!id) {
-      throw new SentryError('Нет активного подключения к Sentry');
+      throw new SentryError('No active Sentry connection', { errorCode: 'no_active_connection' });
     }
     const conn = find(state, id);
     const token = await getToken(id);
     if (!token) {
-      throw new SentryError(`Нет токена для подключения «${conn.name}» — измените подключение`);
+      throw new SentryError(`Connection "${conn.name}" has no token — edit the connection`, {
+        errorCode: 'invalid_token',
+      });
     }
     return { ...conn, token };
   }

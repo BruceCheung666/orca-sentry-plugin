@@ -163,18 +163,23 @@ test('connections.save: валидация URL/org/токена, неизвес�
   await noLeak(f.call(REQUESTS.connectionsSave, { url: 'sentry.io', org: 'acme', token: TOKEN }));
   await noLeak(f.call(REQUESTS.connectionsSave, { url: 'https://u:p@sentry.io', org: 'acme', token: TOKEN }));
   await noLeak(f.call(REQUESTS.connectionsSave, { url: 'https://sentry.io', org: 'a/b', token: TOKEN }));
-  await assert.rejects(f.call(REQUESTS.connectionsSave, { url: 'https://sentry.io', org: 'acme' }), /токен/);
-  await assert.rejects(f.call(REQUESTS.connectionsSetActive, { id: 'nope' }), /не найдено/);
+  await assert.rejects(f.call(REQUESTS.connectionsSave, { url: 'https://sentry.io', org: 'acme' }), {
+    errorCode: 'invalid_token',
+  });
+  await assert.rejects(f.call(REQUESTS.connectionsSetActive, { id: 'nope' }), {
+    errorCode: 'connection_not_found',
+    message: /^\[connection_not_found\] Connection not found/,
+  });
   assert.equal(f.journal.storage.length, 0);
   assert.equal(normalizeUrl(' https://h.example/sentry/api/0/ '), 'https://h.example/sentry');
 });
 
 test('connections.save: хранилище секретов недоступно → ошибка, метаданные не сохранены', async () => {
   const f = fakeOrca({ protection: 'unavailable' });
-  await assert.rejects(
-    f.call(REQUESTS.connectionsSave, { url: 'https://sentry.io', org: 'acme', token: TOKEN }),
-    /хранилище секретов недоступно/i,
-  );
+  await assert.rejects(f.call(REQUESTS.connectionsSave, { url: 'https://sentry.io', org: 'acme', token: TOKEN }), {
+    errorCode: 'secrets_unavailable',
+    message: /secret storage is unavailable/i,
+  });
   assert.equal(f.journal.storage.length, 0);
   assert.deepEqual(await f.call(REQUESTS.connectionsList), { connections: [], activeId: null });
 });

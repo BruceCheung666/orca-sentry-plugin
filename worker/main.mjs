@@ -6,7 +6,7 @@ import { registerIssues } from './issues.mjs';
 import { REQUESTS } from './protocol.mjs';
 
 const VERSION = JSON.parse(readFileSync(new URL('../orca-plugin.json', import.meta.url), 'utf8')).version;
-const STATUS_ITEM = { id: 'sentry', text: 'Sentry', tooltip: 'Sentry: открыть таб', visible: true };
+const STATUS_ITEM = { id: 'sentry', text: 'Sentry', tooltip: 'Sentry: open tab', visible: true };
 // Orca может потерять элементы status bar при перезагрузке окна — переотправляем периодически.
 const STATUS_REFRESH_MS = 60_000;
 
@@ -21,7 +21,7 @@ export default function activate(orca) {
   // Возвращает { resolveConnection, … } — issues.*-хендлеры берут подключение оттуда.
   registerIssues(orca, handle, registerConnections(orca, handle));
 
-  orca.commands.register('openTab', async () => 'Таб появится в следующей версии');
+  orca.commands.register('openTab', async () => 'The tab will appear in a future version');
 
   const updateStatus = async () => {
     try {

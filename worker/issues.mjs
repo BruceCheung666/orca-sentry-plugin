@@ -78,11 +78,11 @@ export function createIssues(connections, { now = Date.now } = {}) {
     const conn = await connections.resolveConnection(input);
     const sort = input.sort ?? 'date';
     if (!SORTS.includes(sort)) {
-      throw new SentryError(`Неизвестная сортировка: ${str(sort).slice(0, 40)}`);
+      throw new SentryError(`Unknown sort: ${str(sort).slice(0, 40)}`);
     }
     const statsPeriod = input.statsPeriod ?? DEFAULT_PERIOD;
     if (!/^\d{1,4}[mhdw]$/.test(statsPeriod)) {
-      throw new SentryError(`Неверный период: ${str(statsPeriod).slice(0, 40)}`);
+      throw new SentryError(`Invalid period: ${str(statsPeriod).slice(0, 40)}`);
     }
     const query = {
       // Пустая строка — «все issues», её передаём как есть; только отсутствие query → is:unresolved.

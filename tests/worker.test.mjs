@@ -39,7 +39,7 @@ test('worker: activate регистрирует хендлеры, команду
     assert.deepEqual(Object.keys(f.handlers).sort(), Object.values(REQUESTS).sort());
     assert.deepEqual(await f.handlers.ping(null), { ok: true, version: manifest.version });
 
-    assert.equal(await f.commands.openTab(), 'Таб появится в следующей версии');
+    assert.equal(await f.commands.openTab(), 'The tab will appear in a future version');
 
     const bar = f.calls.find((c) => c.method === 'statusBar.update');
     assert.ok(bar, 'statusBar.update при активации');

@@ -5,7 +5,7 @@
   "id": "orca-sentry",
   "name": "Sentry",
   "version": "0.1.0",
-  "description": "Issues Sentry в Orca: список, стектрейс, теги, breadcrumbs и действия как в Sentry (Resolve, Archive, Assign, Bookmark); несколько подключений (self-hosted и sentry.io), уведомления о новых issues. В правом сайдбаре и полноэкранном табе.",
+  "description": "Sentry issues in Orca: list, stack trace, tags, breadcrumbs and Sentry-style actions (Resolve, Archive, Assign, Bookmark); multiple connections (self-hosted and sentry.io), notifications about new issues. In the right sidebar and a full-screen tab.",
   "license": "MIT",
   "icon": "assets/icon.png",
   "engines": {
@@ -27,18 +27,18 @@
     "settings": [
       {
         "key": "notifyNewIssues",
-        "title": "Уведомления о новых issues",
-        "description": "Все: уведомлять о каждом новом нерешённом issue активного подключения. Выключены: без уведомлений.",
+        "title": "Notify about new issues",
+        "description": "All: notify about every new unresolved issue of the active connection. Off: no notifications.",
         "type": "string",
         "default": "all",
         "enum": ["all", "off"],
-        "enumLabels": ["Все новые issues", "Выключены"]
+        "enumLabels": ["All new issues", "Off"]
       }
     ],
     "commands": [
       {
         "id": "openTab",
-        "title": "Sentry: открыть таб"
+        "title": "Sentry: open tab"
       }
     ],
     "statusBarItems": [
@@ -46,7 +46,7 @@
         "id": "sentry",
         "text": "Sentry",
         "icon": "bug",
-        "tooltip": "Открыть Sentry",
+        "tooltip": "Open Sentry",
         "command": "openTab"
       }
     ]
