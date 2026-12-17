@@ -1,24 +1,32 @@
-// Панель Orca Sentry: plain JS без зависимостей, общий для сайдбара и таба. Точка входа — тема, роутер, раскладка,
-// подписки на события воркера; экраны — views/*.js, общее — core/*.js (ADR 0011), раскладка таба — layouts/tab.js
-// (ADR 0012). tools/build.mjs склеивает модули в один <script type="module">: порядок — MODULES в tools/build.mjs.
+// Панель Orca Sentry: plain JS без зависимостей, общий для сайдбара и таба. Точка входа — тема, роутер, ctx kit,
+// раскладка на слотах, подписки на события воркера; экраны — views/*.js, общее — core/*.js (ADR 0011), раскладки —
+// layouts/*.js (ADR 0012, 0014). tools/build.mjs склеивает модули в один <script type="module">: порядок — MODULES
+// в tools/build.mjs.
 import { LOCALE, t } from './i18n.js';
 import { initTheme } from './core/theme.js';
 import { router } from './core/router.js';
 import { iss, notif, state } from './core/state.js';
 import { REQ, hasOrca, request } from './core/transport.js';
-import { errText } from './core/errors.js';
+import { errCode, errText } from './core/errors.js';
 import { toast } from './core/overlays.js';
 import { refreshChanged } from './views/actions.js';
 import { FOCUS_REFRESH_MS, refreshAll } from './views/issues.js';
 import { renderNotifyBar } from './views/notify-bar.js';
-import { render, renderHeader } from './shell.js';
-import { mountTab } from './layouts/tab.js';
+import { SidebarLayout } from './layouts/sidebar.js';
+import { TabLayout } from './layouts/tab.js';
+import { connectDevtools, connectQueryDevtools } from '../kit/panel/devtools.js';
+import { createLogger } from '../kit/panel/logger.js';
+import { createQueryKit, retryByCode } from '../kit/panel/query.js';
+import { createStore } from '../kit/panel/store.js';
 
 // Имя события воркера (worker/protocol.mjs EVENTS) — build инлайнит только REQUESTS.
 const EV_CONNECTIONS_CHANGED = 'connections.changed';
 const EV_ISSUES_CHANGED = 'issues.changed';
+// Коды ошибок воркера (ERROR_CODES), после которых запрос стоит повторить один раз (ADR 0014 п. 5).
+const RETRY_CODES = ['network_error', 'sentry_unavailable', 'timeout'];
 
-router.mount(render);
+let layout; // создаётся ниже: роутер зовёт его только после старта
+router.mount(() => layout.show(router.current));
 
 // Полноэкранный таб — custom editor (есть document); ветвление сайдбар/таб — только здесь и в layouts/tab.js.
 const IN_TAB = hasOrca && !!window.orca.document;
@@ -26,11 +34,27 @@ const IN_TAB = hasOrca && !!window.orca.document;
 document.documentElement.lang = LOCALE;
 initTheme();
 
-renderHeader();
+// ctx — общий объект зависимостей для компонентов kit (ADR 0014 п. 3); stores/query-ключи добавляют тикеты миграции.
+const log = createLogger();
+const query = createQueryKit({
+  request,
+  on: hasOrca ? (name, fn) => window.orca.plugin?.on?.(name, fn) : undefined,
+  retry: retryByCode({ codeOf: errCode, codes: RETRY_CODES, max: 1 }),
+  focus: { window, document },
+  log,
+});
+const ui = createStore({ refreshKeys: {} }, { name: 'ui' });
+log.attachStore(ui);
+log.attachQuery(query);
+connectDevtools(ui);
+connectQueryDevtools(query);
+const ctx = Object.freeze({ query, log, stores: { ui }, router, request, t, overlays: { toast } });
+
+layout = IN_TAB ? new TabLayout(ctx) : new SidebarLayout(ctx);
 if (IN_TAB) {
-  mountTab();
+  layout.start();
 } else {
-  render();
+  router.render();
 }
 // При whenHidden: keep событий показа может не быть (pitfalls) — это страховка, основной рефреш по кнопке.
 // В табе список слева виден на любом маршруте, пока есть подключение (без него — body.no-side).
@@ -41,7 +65,7 @@ window.addEventListener('focus', () => issuesShown() && Date.now() - iss.loadedA
 if (hasOrca) {
   // Подключения меняет и другая открытая панель (сайдбар ↔ таб) — воркер шлёт событие всем.
   // На списке смена активного сбрасывает фильтры (viewIssues → resetIssues) и перезагружает его.
-  window.orca.plugin?.on?.(EV_CONNECTIONS_CHANGED, () => render());
+  window.orca.plugin?.on?.(EV_CONNECTIONS_CHANGED, () => router.render());
   window.orca.plugin?.on?.(EV_ISSUES_CHANGED, (p) => {
     notif.unseen += Number(p?.fresh) || 0;
     notif.checkedAt = Number(p?.checkedAt) || notif.checkedAt;
@@ -57,7 +81,7 @@ if (hasOrca) {
   request(REQ.ping)
     .then((r) => {
       state.version = r?.version || null;
-      renderHeader();
+      layout.header.redraw();
     })
     .catch((e) => toast(t('toast.workerNoReply', { error: errText(e) }), 'error'));
 }

@@ -47,6 +47,11 @@ svg {
   text-overflow: ellipsis;
 }
 
+/* корень компонента в слоте страницы (kit Outlet): без своего бокса, содержимое лежит как прямой потомок слота */
+.slot-root {
+  display: contents;
+}
+
 /* шапка */
 header {
   display: flex;

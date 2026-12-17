@@ -45,7 +45,10 @@ export const MODULES = [
   'views/issue-graph.js',
   'views/issue.js',
   'views/actions.js',
+  'layouts/legacy-view.js',
+  'layouts/header.js',
   'shell.js',
+  'layouts/sidebar.js',
   'layouts/tab.js',
   'app.js',
 ];

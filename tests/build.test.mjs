@@ -154,7 +154,7 @@ test('build: порядок склейки — код верхнего уров�
   // Циклы между функциями экранов допустимы; const одного модуля, нужный другому при вычислении, — нет. Выполняем всё до
   // старта в app.js (там уже DOM): top-level const и function тела не трогают document/window.
   const script = build()['sidebar.html'].match(/<script type="module">\n([\s\S]*)\n<\/script>/)[1];
-  const marker = 'router.mount(render);';
+  const marker = 'router.mount(() => layout.show(router.current));';
   assert.ok(script.includes(marker), 'маркер старта в app.js');
   assert.doesNotThrow(() => new Function(script.slice(0, script.indexOf(marker)))());
 });
@@ -389,7 +389,7 @@ test('build: bundleKit — своя область __kit, вендор дест�
 
 test('build: в странице kit — отдельная область: внутренние имена kit панели не видны, вендор не торчит наружу', () => {
   const script = build()['sidebar.html'].match(/<script type="module">\n([\s\S]*)\n<\/script>/)[1];
-  const marker = 'router.mount(render);';
+  const marker = 'router.mount(() => layout.show(router.current));';
   const kit = new Function(`${script.slice(0, script.indexOf(marker))}\nreturn __kit;`)();
   assert.deepEqual(
     Object.keys(kit).sort(),

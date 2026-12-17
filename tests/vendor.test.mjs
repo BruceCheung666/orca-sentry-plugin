@@ -51,7 +51,7 @@ test('vendor: собранная страница — вендор в своей
       }
     }
     // Всё до старта в app.js выполняется как сборка в браузере; имён пакета в области модулей панели нет.
-    const at = js.indexOf('router.mount(render);');
+    const at = js.indexOf('router.mount(() => layout.show(router.current));');
     assert.ok(at > 0, `${out}: маркер старта в app.js`);
     const head = js.slice(0, at);
     const probe = new Function(
