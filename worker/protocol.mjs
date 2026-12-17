@@ -19,6 +19,7 @@ export const REQUESTS = Object.freeze({
   teamsList: 'teams.list',
   usersMe: 'users.me',
   tabOpen: 'tab.open',
+  frameOpen: 'frame.open',
 });
 
 // События воркер → панель (panels.post). Build их не инлайнит — панель держит имена у подписки.
@@ -52,4 +53,5 @@ export const ERROR_CODES = Object.freeze([
   'workspace_remote',
   'tab_open_failed',
   'marker_not_file',
+  'file_open_failed',
 ]);

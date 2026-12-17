@@ -97,6 +97,11 @@ Git Control v0.17.1; docs.sentry.io). Новый камень — отдельн
   dev-папка плагина = workspace, запись маркера вызывает dev reload и фрейм таба перемонтируется, а `shot --editor`
   монтирует новый фрейм на каждый снимок — живое событие (`tab.show`) так не проверить; живой таб виден в
   `shot --window`.
+- (2026-12-17, ORC-14) `editor.open` хоста строку не принимает — позиция только через CLI `orca file open <абс. путь>
+  --worktree path:<корень> --line N --column M --focus --json` (из воркера через `execFile` работает, ответ
+  `{ ok, result: { relativePath, opened } }`). Путь CLI Orca кладёт своим процессам в `ORCA_CLI_COMMAND` /
+  `ORCA_CLI_BIN_DIR` (macOS: `…/Orca.app/Contents/Resources/bin/orca`). `dev request . frame.open` резолвит workspace
+  по фокусу Orca, как `tab.open` (ADR 0013).
 - Иконки панелей/status bar — фиксированный enum (`bug`, `bell`, `layers`…) или
   инлайн SVG-path (`engines.orca >= 1.4.274`).
 

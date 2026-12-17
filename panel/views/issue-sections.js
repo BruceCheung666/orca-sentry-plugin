@@ -3,6 +3,7 @@ import { append, h, icon } from '../core/dom.js';
 import { relTime } from '../core/format.js';
 import { card } from '../core/state.js';
 import { errCode, errText } from '../core/errors.js';
+import { frameFile } from './frame-open.js';
 
 const CRUMB_LEVELS = ['fatal', 'error', 'warning', 'info', 'debug'];
 
@@ -52,7 +53,7 @@ function frameRow(f, open) {
   const file = f.filename || f.absPath || f.module || '';
   const loc = f.lineNo == null ? '' : f.colNo == null ? String(f.lineNo) : `${f.lineNo}:${f.colNo}`;
   const head = [
-    h('span', { class: 'frame-file ellipsis' }, file),
+    frameFile(f, file),
     f.function && h('span', { class: 'frame-fn ellipsis' }, f.function),
     loc && h('span', { class: 'frame-loc' }, loc),
   ];

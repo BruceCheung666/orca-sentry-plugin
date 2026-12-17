@@ -289,6 +289,11 @@
     "pickIssueHint": "Здесь появятся её стектрейс, теги и breadcrumbs.",
     "toggleList": "Список issues"
   },
+  "frame": {
+    "open": "Открыть в редакторе: {{path}}",
+    "notFound": "Файл не найден в текущем workspace",
+    "noWorkspace": "Нет workspace, в котором открыть файл, — выберите workspace в Orca и повторите"
+  },
   "error": {
     "connection_not_found": "Подключение не найдено — обновите список",
     "no_active_connection": "Нет активного подключения к Sentry",
@@ -308,8 +313,9 @@
     "answer_expired": "Ответ больше недоступен — обновите",
     "invalid_params": "Неверные параметры запроса",
     "workspace_not_found": "Не найден workspace для таба — выберите workspace в Orca и повторите",
-    "workspace_remote": "Workspace на другом хосте — таб Sentry открывается только в workspace на этом компьютере",
+    "workspace_remote": "Workspace на другом хосте — таб Sentry и файлы открываются только в workspace на этом компьютере",
     "tab_open_failed": "Orca не смогла открыть таб Sentry — повторите",
-    "marker_not_file": "Sentry.sentry в корне workspace — ссылка или папка, а не файл. Удалите его и повторите"
+    "marker_not_file": "Sentry.sentry в корне workspace — ссылка или папка, а не файл. Удалите его и повторите",
+    "file_open_failed": "Orca не смогла открыть файл в редакторе — повторите"
   }
 }

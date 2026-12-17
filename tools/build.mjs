@@ -32,6 +32,7 @@ export const MODULES = [
   'core/scopes.js',
   'views/connections.js',
   'views/notify-bar.js',
+  'views/frame-open.js',
   'views/issue-sections.js',
   'views/issues.js',
   'views/issue.js',

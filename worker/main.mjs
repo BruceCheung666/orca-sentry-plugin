@@ -5,6 +5,7 @@ import { createAnswers, wrapHandle } from './chunk.mjs';
 import { registerConnections } from './connections.mjs';
 import { registerIssues } from './issues.mjs';
 import { createNotifier, registerNotify } from './notify.mjs';
+import { registerFrame } from './open-frame.mjs';
 import { REQUESTS } from './protocol.mjs';
 import { registerTab } from './workspace.mjs';
 
@@ -27,6 +28,7 @@ export default function activate(orca) {
   registerActions(orca, handle, connections);
 
   registerTab(orca, handle, notifier.text);
+  registerFrame(orca, handle);
 
   notifier.start();
 }

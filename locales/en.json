@@ -275,6 +275,11 @@
     "pickIssueHint": "Its stack trace, tags and breadcrumbs will appear here.",
     "toggleList": "Issue list"
   },
+  "frame": {
+    "open": "Open in the editor: {{path}}",
+    "notFound": "File not found in the current workspace",
+    "noWorkspace": "No workspace to open the file in — select a workspace in Orca and try again"
+  },
   "error": {
     "connection_not_found": "Connection not found — refresh the list",
     "no_active_connection": "No active Sentry connection",
@@ -294,8 +299,9 @@
     "answer_expired": "The response is no longer available — refresh",
     "invalid_params": "Invalid request parameters",
     "workspace_not_found": "No workspace to open the tab in — select a workspace in Orca and try again",
-    "workspace_remote": "The workspace is on another host — the Sentry tab opens only in workspaces on this computer",
+    "workspace_remote": "The workspace is on another host — the Sentry tab and files open only in workspaces on this computer",
     "tab_open_failed": "Orca could not open the Sentry tab — try again",
-    "marker_not_file": "Sentry.sentry in the workspace root is a link or a folder, not a file — remove it and try again"
+    "marker_not_file": "Sentry.sentry in the workspace root is a link or a folder, not a file — remove it and try again",
+    "file_open_failed": "Orca could not open the file in the editor — try again"
   }
 }
