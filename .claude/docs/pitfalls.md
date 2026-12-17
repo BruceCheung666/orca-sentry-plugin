@@ -125,6 +125,9 @@ Git Control v0.17.1; docs.sentry.io). Новый камень — отдельн
   `bun install` даёт «unsafe file path or symlink» (то же у `plugin inspect`). Ignore-механизма
   и списка файлов в манифесте нет. `dev load` пропускает `node_modules/`, `.orca/`, `.git/`.
   Ставить из папки — только снимок `git archive HEAD | tar -x -C <dir>`; штатно — по Git URL.
+- (2026-12-17, ORC-8) Dev-папка на ключ одна: пока ключ занят папкой воркспейса, `dev load`/`dev reload` другой
+  папки с тем же ключом падает `plugin_invalid … no plugin found`. Возврат на main при приёмке — сначала
+  `orca plugin dev unload <папка воркспейса>`, затем `dev load <main>`.
 
 ## Sentry API
 
