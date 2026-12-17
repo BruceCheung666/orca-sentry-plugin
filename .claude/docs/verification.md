@@ -6,8 +6,8 @@
 
 ## Ярус 1 — в процессе (воркер)
 
-- Затронутый тест-файл: `node --test tests/<файл>.test.mjs > /tmp/test-<tabId>.log
-  2>&1; tail -n 15 /tmp/test-<tabId>.log`.
+- Затронутый тест-файл: `node --test tests/<файл>.test.mjs > .tmp/test.log
+  2>&1; tail -n 15 .tmp/test.log` (`.tmp/` воркспейса — в `.gitignore`).
 - После правки `panel/*` — `node tools/build.mjs` (иначе сборка в диффе отстанет).
 - Хендлер воркера без UI — `orca plugin dev request . <name> --data '<json>'` (нужен
   загруженный dev-плагин; одна dev-папка на ключ — [process/workspaces.md](process/workspaces.md)).
