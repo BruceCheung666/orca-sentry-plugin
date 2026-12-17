@@ -5,13 +5,12 @@
 import { LOCALE, t } from './i18n.js';
 import { initTheme } from './core/theme.js';
 import { router } from './core/router.js';
-import { iss, notif, state } from './core/state.js';
+import { notif, state } from './core/state.js';
 import { REQ, hasOrca, request } from './core/transport.js';
 import { errCode, errText } from './core/errors.js';
-import { timeoutOf } from './core/queries.js';
+import { listState, timeoutOf } from './core/queries.js';
 import { toast } from './core/overlays.js';
-import { bindKit, refreshChanged } from './views/actions.js';
-import { FOCUS_REFRESH_MS, refreshAll } from './views/issues.js';
+import { refreshChanged } from './views/actions.js';
 import { renderNotifyBar } from './views/notify-bar.js';
 import { SidebarLayout } from './layouts/sidebar.js';
 import { TabLayout } from './layouts/tab.js';
@@ -36,6 +35,7 @@ document.documentElement.lang = LOCALE;
 initTheme();
 
 // ctx — общий объект зависимостей для компонентов kit (ADR 0014 п. 3); stores/query-ключи добавляют тикеты миграции.
+// Фокус окна и показ панели будят список через kit (refetchOnFocus + staleTime), своих обработчиков у страницы нет.
 const log = createLogger();
 const query = createQueryKit({
   request,
@@ -46,17 +46,26 @@ const query = createQueryKit({
   log,
 });
 // ui.refreshKeys — { [слот]: префиксы ключей }: экран пишет свои, шапка по ним крутит и обновляет кнопку. card.closed — свёрнутые
-// секции карточки: переживают переход между событиями и issues.
+// секции карточки: переживают переход между событиями и issues. list — фильтры, выбор и прокрутка списка: переживают уход
+// в карточку и «Назад».
 const ui = createStore({ refreshKeys: {} }, { name: 'ui' });
 const cardStore = createStore({ closed: [] }, { name: 'card' });
-log.attachStore(ui);
-log.attachStore(cardStore);
-bindKit(query);
+const listStore = createStore(listState(), { name: 'list' });
+for (const store of [ui, cardStore, listStore]) {
+  log.attachStore(store);
+  connectDevtools(store);
+}
 log.attachQuery(query);
-connectDevtools(ui);
-connectDevtools(cardStore);
 connectQueryDevtools(query);
-const ctx = Object.freeze({ query, log, stores: { ui, card: cardStore }, router, request, t, overlays: { toast } });
+const ctx = Object.freeze({
+  query,
+  log,
+  stores: { ui, card: cardStore, list: listStore },
+  router,
+  request,
+  t,
+  overlays: { toast },
+});
 
 layout = IN_TAB ? new TabLayout(ctx) : new SidebarLayout(ctx);
 if (IN_TAB) {
@@ -64,15 +73,9 @@ if (IN_TAB) {
 } else {
   router.render();
 }
-// При whenHidden: keep событий показа может не быть (pitfalls) — это страховка, основной рефреш по кнопке.
-// В табе список слева виден на любом маршруте, пока есть подключение (без него — body.no-side).
-const listVisible = () => (IN_TAB ? !document.body.classList.contains('no-side') : router.current.name === 'issues');
-const issuesShown = () => listVisible() && iss.loaded && !document.hidden;
-document.addEventListener('visibilitychange', () => issuesShown() && refreshAll());
-window.addEventListener('focus', () => issuesShown() && Date.now() - iss.loadedAt > FOCUS_REFRESH_MS && refreshAll());
 if (hasOrca) {
   // Подключения меняет и другая открытая панель (сайдбар ↔ таб) — воркер шлёт событие всем.
-  // На списке смена активного сбрасывает фильтры (viewIssues → resetIssues) и перезагружает его.
+  // На списке смена активного сбрасывает фильтры и перезагружает его (IssueList под другим подключением — новый).
   window.orca.plugin?.on?.(EV_CONNECTIONS_CHANGED, () => router.render());
   window.orca.plugin?.on?.(EV_ISSUES_CHANGED, (p) => {
     notif.unseen += Number(p?.fresh) || 0;
@@ -82,10 +85,7 @@ if (hasOrca) {
   // Воркер локали не знает: уведомления отдаём на языке панели (ADR 0009).
   request(REQ.notifyLocale, { locale: LOCALE }).catch(() => {});
   // То же событие шлёт поллер ORC-8 с { fresh } — здесь только апдейты issues ({ ids }).
-  window.orca.plugin?.on?.(
-    EV_ISSUES_CHANGED,
-    (p) => Array.isArray(p?.ids) && refreshChanged(p.ids.map(String), p.connectionId),
-  );
+  query.onEvent(EV_ISSUES_CHANGED, (p, kit) => refreshChanged(p, kit));
   request(REQ.ping)
     .then((r) => {
       state.version = r?.version || null;

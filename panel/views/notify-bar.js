@@ -2,11 +2,14 @@ import { t, fmtRelative } from '../i18n.js';
 import { $, append, clear, h, icon } from '../core/dom.js';
 import { toast } from '../core/overlays.js';
 import { notif } from '../core/state.js';
+import { keys } from '../core/queries.js';
 import { REQ, request } from '../core/transport.js';
 import { errText } from '../core/errors.js';
-import { refreshAll } from './issues.js';
 
 const CHECK_TIMEOUT_MS = 40000;
+
+// Список, у которого панель сейчас стоит (одна на страницу): «N new» перезапрашивает его списки. Мост до ORC-30 (notify → store).
+let listOf = null;
 
 function fillNotifyBar(bar) {
   // append() из h(), не bar.append: нативный append печатает `false` текстом.
@@ -20,7 +23,11 @@ function fillNotifyBar(bar) {
     notif.unseen > 0 &&
       h(
         'button',
-        { class: 'badge new', title: t('notify.newIssuesHint'), onClick: () => refreshAll() },
+        {
+          class: 'badge new',
+          title: t('notify.newIssuesHint'),
+          onClick: () => listOf?.ctx.query.invalidate(keys.issuesOf(listOf.connectionId)),
+        },
         t('notify.newIssues', { count: notif.unseen }),
       ),
     h(
@@ -32,7 +39,10 @@ function fillNotifyBar(bar) {
   return bar;
 }
 
-export const notifyBar = () => fillNotifyBar(h('div', { class: 'notify-bar', id: 'notify-bar' }));
+export function notifyBar(ctx, connectionId) {
+  listOf = { ctx, connectionId };
+  return fillNotifyBar(h('div', { class: 'notify-bar', id: 'notify-bar' }));
+}
 
 export function renderNotifyBar() {
   const bar = $('#notify-bar');

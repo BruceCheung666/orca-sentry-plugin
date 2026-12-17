@@ -1,5 +1,5 @@
 // Шапка страницы (ADR 0014 п. 6): не знает экранов — кнопку обновления берёт из ui.refreshKeys (экран пишет туда ключи
-// своих запросов под имя слота), «инструменты раскладки» и кнопку для ещё не переведённых вьюх ей дают снаружи.
+// своих запросов под имя слота), «инструменты раскладки» ей даёт снаружи раскладка.
 import { Component } from '../../kit/panel/component.js';
 import { t } from '../i18n.js';
 import { append, clear, h, icon } from '../core/dom.js';
@@ -7,9 +7,8 @@ import { router } from '../core/router.js';
 import { state } from '../core/state.js';
 
 /**
- * props: { tools: () => Node | null, refresh: () => { run(), busy(): boolean } | null } — refresh для экранов без
- * ui.refreshKeys (список, до ORC-29). redraw() зовут после смены экрана и ответа ping — пока подключение и версия
- * живут в core/state.js; ключи обновления шапка читает из store сама.
+ * props: { tools: () => Node | null }. redraw() зовут после смены экрана и ответа ping — пока подключение и версия
+ * живут в core/state.js; ключи обновления шапка читает из store сама. Экран без ключей (подключения) — без кнопки.
  */
 export class Header extends Component {
   render() {
@@ -29,16 +28,20 @@ export class Header extends Component {
 
   /** Ключи слота main, если они есть, иначе всех слотов: в табе на карточке обновляется карточка, на подсказке — список. */
   refreshPrefixes() {
+    // На экране подключений кнопки нет, хотя список слева в табе живёт и публикует свои ключи.
+    if (router.current.name === 'connections') {
+      return [];
+    }
     const { refreshKeys } = this.ctx.stores.ui.get();
     return refreshKeys.main?.length ? refreshKeys.main : Object.values(refreshKeys).flat();
   }
 
-  /** Кнопка обновления: по ключам запросов экрана (крутится, пока они идут), иначе — прежний refresh() вьюхи. */
+  /** Кнопка обновления: по ключам запросов экрана (крутится, пока они идут); без ключей кнопки нет. */
   refreshTarget() {
     const prefixes = this.refreshPrefixes();
     if (prefixes.length === 0) {
       this.watchFetching(null);
-      return this.props.refresh();
+      return null;
     }
     this.watchFetching(prefixes);
     return { run: () => this.ctx.query.refetch(...prefixes), busy: () => this.fetching > 0 };

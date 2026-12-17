@@ -1,16 +1,14 @@
-// Раскладка полноэкранного таба (ORC-6, ADR 0012, ADR 0014 п. 6): слева список (aside#side), справа экран маршрута (main) —
-// карточка, подключения или подсказка. Вьюхи те же, что в сайдбаре (через LegacyView до миграции); таб — custom editor
+// Раскладка полноэкранного таба (ORC-6, ADR 0012, ADR 0014 п. 6): слева список (aside#side, IssueList), справа экран
+// маршрута (main) — карточка, подключения или подсказка. Экраны те же, что в сайдбаре; таб — custom editor
 // файла-маркера Sentry.sentry: с чего начать и что показать после повторного tab.open, говорит маркер
 // { connectionId, issueId } и событие tab.show.
 import { t } from '../i18n.js';
 import { h, icon } from '../core/dom.js';
 import { router } from '../core/router.js';
-import { card, iss, pickConn, state } from '../core/state.js';
+import { card, pickConn, state } from '../core/state.js';
 import { REQ, request } from '../core/transport.js';
-import { SCREENS, createOutlets, keepOf, showHeader, showMain } from '../shell.js';
-import { openIssue } from '../views/issue.js';
-import { issuesMessage } from '../views/issues.js';
-import { LegacyView } from './legacy-view.js';
+import { SCREENS, createOutlets, showHeader, showMain } from '../shell.js';
+import { IssueList, issuesMessage, openIssue } from '../views/issues.js';
 
 // Уже этого список не помещается рядом с карточкой — становится drawer'ом (как у Git Control).
 const TAB_COMPACT_PX = 820;
@@ -97,11 +95,9 @@ export class TabLayout {
     );
   }
 
+  // Строки списка слушают store `list` и сами переключают `.selected`.
   markSelected(id) {
-    state.selectedId = id;
-    for (const row of this.outlets.side.el.querySelectorAll('.issue')) {
-      row.classList.toggle('selected', row.dataset.id === id);
-    }
+    this.ctx.stores.list.set({ selectedId: id }, 'list/select');
   }
 
   pickIssueHint() {
@@ -125,13 +121,10 @@ export class TabLayout {
       router.replace('connections');
       node = await this.screens.connections(this.ctx, data ?? undefined);
     } else {
-      if (this.sideConnId !== conn.id || !side.el.querySelector('.issues-view')) {
-        state.backScroll = null; // прокрутка «Назад» — для main сайдбара; в табе список не уходит со страницы
-        const list = side.show(LegacyView, this.ctx, { view: () => this.screens.issues(this.ctx), keep: keepOf(side) });
-        await list.ready;
-        if (self.destroyed) {
-          return null;
-        }
+      state.conn = conn;
+      // Прежний список остаётся, пока подключения не прочитаны (await выше); другое подключение — новый список.
+      if (this.sideConnId !== conn.id || !side.current) {
+        side.show(IssueList, this.ctx, { connectionId: conn.id });
         this.sideConnId = conn.id;
         this.doc.body.classList.remove('no-side');
       }
@@ -174,15 +167,16 @@ export class TabLayout {
       await router.render();
     }
     // Подключения из маркера уже нет (подставлено активное) — его issue из другой org не открываем.
-    if (!issueId || !iss.connId || (connectionId && connectionId !== iss.connId)) {
+    const listConn = this.sideConnId;
+    if (!issueId || !listConn || (connectionId && connectionId !== listConn)) {
       return;
     }
     this.markSelected(issueId);
-    if (router.current.name === 'issue' && router.current.params.id === issueId && card.connId === iss.connId) {
+    if (router.current.name === 'issue' && router.current.params.id === issueId && card.connId === listConn) {
       this.setDrawer(false);
       return;
     }
-    openIssue(issueId);
+    openIssue(this.ctx, listConn, issueId);
   }
 
   /** Вход таба (app.js при IN_TAB): старт из маркера, затем его изменения и tab.show. */

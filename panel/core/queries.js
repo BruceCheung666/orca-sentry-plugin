@@ -1,4 +1,4 @@
-// Ключи query-core и таймауты запросов карточки (ADR 0014 п. 5): ключ = [имя хендлера, вход] — ровно то, что уйдёт в
+// Ключи query-core и таймауты запросов карточки и списка (ADR 0014 п. 5): ключ = [имя хендлера, вход] — ровно то, что уйдёт в
 // request. Сборщики опускают пустые поля: undefined во входе Orca отклоняет, а null в ключе — лишний вариант того же запроса.
 import { REQ } from './transport.js';
 
@@ -9,6 +9,8 @@ const UPDATE_TIMEOUT_MS = 40000;
 // График и теги — вторичные блоки: идут параллельно карточке и не блокируют её.
 const STATS_TIMEOUT_MS = 20000;
 const TAGS_TIMEOUT_MS = 20000;
+// Список и справочники (участники, команды, «Мне») ходят в Sentry постранично — таймаут воркера 15 с.
+export const LIST_TIMEOUT_MS = 20000;
 
 const withoutEmpty = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v !== ''));
 
@@ -19,6 +21,7 @@ const TIMEOUTS = [
   ['issuesUpdate', UPDATE_TIMEOUT_MS],
   ['issuesStats', STATS_TIMEOUT_MS],
   ['issuesTags', TAGS_TIMEOUT_MS],
+  ['issuesList', LIST_TIMEOUT_MS],
 ];
 
 /** Таймаут запроса по имени хендлера (createQueryKit.timeoutOf); нет в списке — умолчание транспорта. */
@@ -37,7 +40,66 @@ export const keys = {
     withoutEmpty({ connectionId, issueId, statsPeriod, issueCategory }),
   ],
   tags: (connectionId, issueId) => [REQ.issuesTags, { connectionId, issueId }],
+  /** Список под фильтрами; курсор в ключе нет — страницы идут pageParam. Пустой query — «без поиска», не «по умолчанию». */
+  issues: (connectionId, f) => [
+    REQ.issuesList,
+    {
+      connectionId,
+      query: f.query,
+      project: f.project ? [f.project] : [],
+      environment: f.environment ? [f.environment] : [],
+      statsPeriod: f.statsPeriod,
+      sort: f.sort,
+    },
+  ],
+  /** Префикс всех списков подключения: refetch берёт открытый, invalidate — ещё и помечает прочие stale. */
+  issuesOf: (connectionId) => [REQ.issuesList, { connectionId }],
+  projects: (connectionId) => [REQ.projectsList, { connectionId }],
+  environments: (connectionId) => [REQ.environmentsList, { connectionId }],
 };
+
+export const DEFAULT_FILTERS = Object.freeze({
+  query: 'is:unresolved',
+  project: '',
+  environment: '',
+  statsPeriod: '24h',
+  sort: 'date',
+});
+
+/** Начальное состояние store `list`; connectionId — подключение, для которого оно набрано (другое — сброс). */
+export const listState = () => ({ connectionId: null, filters: { ...DEFAULT_FILTERS }, selectedId: null, scroll: 0 });
+
+/** getNextPageParam списка: курсор следующей страницы; нет его (null/undefined) — страниц больше нет. */
+export const listCursor = (page) => page?.next?.cursor;
+
+/** Строки всех загруженных страниц; id, попавший на две страницы (список сдвинулся), — один раз. */
+export function listItems(data) {
+  const seen = new Set();
+  const out = [];
+  for (const page of data?.pages ?? []) {
+    for (const it of page?.items ?? []) {
+      if (!seen.has(it.id)) {
+        seen.add(it.id);
+        out.push(it);
+      }
+    }
+  }
+  return out;
+}
+
+/** Данные infinite-списка с применённым к строкам fn; fn вернул ту же строку — она остаётся (identity для diff). */
+export function mapListRows(data, fn) {
+  if (!Array.isArray(data?.pages)) {
+    return data;
+  }
+  return {
+    ...data,
+    pages: data.pages.map((page) => ({
+      ...page,
+      items: (page?.items ?? []).map(fn),
+    })),
+  };
+}
 
 /** Ключи, которые обновляет кнопка шапки на карточке (ui.refreshKeys): issue, событие, график, теги. */
 export const cardRefreshKeys = (connectionId, issueId) => [

@@ -1,12 +1,11 @@
 import { t } from '../i18n.js';
 import { Component } from '../../kit/panel/component.js';
-import { $, h, icon } from '../core/dom.js';
+import { h, icon } from '../core/dom.js';
 import { absTime, fmtCount } from '../core/format.js';
 import { cardRefreshKeys, keys } from '../core/queries.js';
-import { card, iss, pickConn, state } from '../core/state.js';
+import { card, pickConn, state } from '../core/state.js';
 import { errText } from '../core/errors.js';
 import { openInSentry } from '../core/external.js';
-import { route, router } from '../core/router.js';
 import { CardActions } from './actions.js';
 import { eventHead } from './event-head.js';
 import { IssueGraph } from './issue-graph.js';
@@ -21,26 +20,14 @@ import {
   tagsSection,
   when,
 } from './issue-sections.js';
-import { issuesMessage, viewIssues } from './issues.js';
+import { issuesMessage, publishRefresh, viewIssues } from './issues.js';
 import { TagDist } from './tag-dist.js';
-
-// Открыть карточку из списка (строка списка и таб): подключение и позицию списка запоминает мост card (core/state.js).
-export function openIssue(id) {
-  card.listScroll = $('#main').scrollTop;
-  card.connId = iss.connId;
-  router.go(route('issue', { id, event: 'latest' }));
-}
-
-function backToList(ctx) {
-  state.backScroll = card.listScroll;
-  ctx.router.back();
-}
 
 /** Содержимое панели «Назад / shortId / Открыть в Sentry»; it — issue, пока её нет, только «Назад». */
 function barNodes(ctx, it) {
   const open = () => openInSentry(it?.permalink);
   return [
-    h('button', { class: 'btn sm', onClick: () => backToList(ctx) }, icon('back', 13), t('card.back')),
+    h('button', { class: 'btn sm', onClick: () => ctx.router.back() }, icon('back', 13), t('card.back')),
     h('span', { class: 'grow ellipsis mono dim' }, it?.shortId || ''),
     it &&
       h(
@@ -150,7 +137,7 @@ export class IssueCard extends Component {
   mounted() {
     const { connectionId, issueId, eventId } = this.props;
     this.slot.scrollTop = 0;
-    this.publishRefresh(cardRefreshKeys(connectionId, issueId));
+    publishRefresh(this, cardRefreshKeys(connectionId, issueId));
     // Слушатели query не зовутся синхронно: начальное состояние — handle.result (draw* ниже).
     this.issue = this.query({ key: keys.issue(connectionId, issueId) }, () => this.onIssue());
     this.event = this.query({ key: keys.event(connectionId, issueId, eventId), keepPrevious: true }, () =>
@@ -163,7 +150,7 @@ export class IssueCard extends Component {
       {
         connectionId,
         issueId,
-        period: iss.filters.statsPeriod,
+        period: this.ctx.stores.list.get().filters.statsPeriod,
         category: this.ctx.query.get(keys.issue(connectionId, issueId))?.category,
         failed,
       },
@@ -172,14 +159,6 @@ export class IssueCard extends Component {
     this.tags = this.child(TagDist, { connectionId, issueId, failed }, this.$('.tagdist-slot'));
     this.drawIssue();
     this.drawEvent();
-  }
-
-  /** Кнопка шапки крутится и обновляет по ключам слота; при destroy ключи снимаются (шапка не знает экранов). */
-  publishRefresh(prefixes) {
-    const ui = this.ctx.stores.ui;
-    const put = (v) => ui.set((s) => ({ refreshKeys: { ...s.refreshKeys, [this.slotName]: v } }), 'screen/refresh');
-    put(prefixes);
-    this.track(() => put([]));
   }
 
   onIssue() {
@@ -298,7 +277,7 @@ export async function viewIssue(ctx, data) {
   // Подключение сменили или удалили, пока открыта карточка, — её issue из другой org: назад к списку.
   if (!conn || conn.id !== card.connId || !id) {
     ctx.router.replace('issues');
-    return viewIssues();
+    return viewIssues(ctx, data);
   }
   state.conn = conn;
   return { Cls: IssueCard, props: { connectionId: conn.id, issueId: id, eventId: event || 'latest', conn } };

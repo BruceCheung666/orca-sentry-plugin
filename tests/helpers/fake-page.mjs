@@ -40,6 +40,10 @@ export class FakeEl extends FakeNode {
   setAttribute(k, v) {
     this.attrs[k] = v;
   }
+
+  getAttribute(k) {
+    return this.attrs[k] ?? null;
+  }
 }
 
 /** Страница со слотами по id; body — тоже элемент с classList. Возвращает { doc, slots }. */

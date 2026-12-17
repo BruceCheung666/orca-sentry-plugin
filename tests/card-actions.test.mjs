@@ -23,10 +23,10 @@ doc.querySelectorAll = () => [];
 
 const { REQ } = await import('../panel/core/transport.js');
 Object.assign(REQ, REQUESTS);
-const { keys, timeoutOf } = await import('../panel/core/queries.js');
+const { keys, listItems, listState, timeoutOf } = await import('../panel/core/queries.js');
 const { createRouter } = await import('../panel/core/router.js');
-const { card, iss, state } = await import('../panel/core/state.js');
-const { actions, bindKit, refreshChanged } = await import('../panel/views/actions.js');
+const { card, state } = await import('../panel/core/state.js');
+const { actionsFor, refreshChanged } = await import('../panel/views/actions.js');
 const { IssueCard } = await import('../panel/views/issue.js');
 
 globalThis.window = { innerWidth: 1200 };
@@ -59,6 +59,9 @@ const issueOf = (id, extra = {}) => ({
   ...extra,
 });
 
+// Действия текущего теста (набор привязан к kit теста): setup подставляет его до первого вызова.
+let actions;
+
 function setup(handlers) {
   const calls = [];
   const request = async (name, input, timeoutMs) => {
@@ -73,12 +76,19 @@ function setup(handlers) {
     stores: {
       ui: createStore({ refreshKeys: {} }, { name: 'ui' }),
       card: createStore({ closed: [] }, { name: 'card' }),
+      list: createStore(listState(), { name: 'list' }),
     },
     overlays: { toast: () => {} },
   });
-  bindKit(query);
+  actions = actionsFor(query);
   return { ctx, calls, query };
 }
+
+const LIST_KEY = keys.issues('c1', listState().filters);
+/** Список в кеше: одна страница, как отдаёт observeInfinite ({ pages, pageParams }). */
+const seedList = (query, rows) =>
+  query.client.setQueryData(LIST_KEY, { pages: [{ items: rows, next: null }], pageParams: [undefined] });
+const listRow = (query, id = '1') => listItems(query.get(LIST_KEY)).find((r) => r.id === id);
 
 const base = (over = {}) => ({
   [REQ.issuesGet]: ({ id }) => issueOf(id),
@@ -92,9 +102,9 @@ const reset = () => {
   slots.main.replaceChildren();
   toastsEl.replaceChildren();
   Object.assign(state, { conn: CONN });
-  Object.assign(card, { connId: 'c1', listScroll: 0 });
-  Object.assign(iss, { connId: 'c1', items: [] });
+  Object.assign(card, { connId: 'c1' });
 };
+const changed = (ctx, ids, connectionId) => refreshChanged({ ids, connectionId }, ctx.query);
 const updates = (calls) => calls.filter((c) => c[0] === REQ.issuesUpdate);
 const toastTexts = () => toastsEl.children.map((t) => t.text);
 const buttons = (main) => main.current.$('.card-actions').querySelectorAll('.btn');
@@ -147,19 +157,36 @@ test('issues.update: повторное действие над той же issu
 test('issues.update: ошибка — откат кеша к снимку, тост ошибки, кнопки разблокированы; строка списка откатывается тоже', async () => {
   reset();
   const { ctx, query } = setup(base({ [REQ.issuesUpdate]: () => Promise.reject(fail('sentry_unavailable', 'down')) }));
-  const row = issueOf('1');
-  iss.items = [row];
+  seedList(query, [issueOf('1'), issueOf('2')]);
   const main = new Outlet(slots.main, 'main');
   main.show(IssueCard, ctx, props);
   await tick();
   await actions.resolve(['1'], null, 'c1');
   await tick();
   assert.equal(statusOf(query), 'unresolved', 'кеш откатан');
-  assert.equal(row.status, 'unresolved', 'строка списка откатана');
+  assert.equal(listRow(query).status, 'unresolved', 'строка списка откатана');
+  assert.equal(listRow(query).substatus, 'ongoing');
   assert.equal(main.current.$('.badge').cls.includes('st-unresolved'), true);
   assert.deepEqual(toastTexts(), ['[sentry_unavailable] down'], 'тост с текстом ошибки');
   assert.ok(buttons(main).every((b) => b.disabled === false));
-  iss.items = [];
+});
+
+test('issues.update: оптимистично правит строку списка (до ответа), ответ Sentry подменяет поля действий; чужие строки не тронуты', async () => {
+  reset();
+  const gate = deferred();
+  const { query } = setup(base({ [REQ.issuesUpdate]: () => gate.promise }));
+  seedList(query, [issueOf('1'), issueOf('2')]);
+  const other = listRow(query, '2');
+  const run = actions.assign(['1'], { type: 'user', id: '9', name: 'Ann' }, 'c1');
+  await tick();
+  assert.deepEqual(listRow(query).assignedTo, { type: 'user', id: '9', name: 'Ann' }, 'оптимистично');
+  assert.equal(listRow(query, '2'), other, 'строка без правки — тот же объект (identity для diff списка)');
+  gate.resolve({
+    updated: [issueOf('1', { assignedTo: { type: 'user', id: '9', name: 'Ann B.' }, title: 'Not a list field' })],
+  });
+  await run;
+  assert.equal(listRow(query).assignedTo.name, 'Ann B.', 'ответ Sentry — в строке');
+  assert.equal(listRow(query).title, 'Title 1', 'поля вне ACTION_FIELDS из ответа не берутся');
 });
 
 test('issues.update: 403 — тост с подсказкой про event:write', async () => {
@@ -198,15 +225,13 @@ test('issues.update: таймаут — без отката, фактическ�
 test('issues.update: действие из строки списка меняет и строку, и открытую карточку (кеш)', async () => {
   reset();
   const { ctx, query } = setup(base({ [REQ.issuesUpdate]: () => ({ updated: [] }) }));
-  const row = issueOf('1');
-  iss.items = [row];
+  seedList(query, [issueOf('1')]);
   const main = new Outlet(slots.main, 'main');
   main.show(IssueCard, ctx, props);
   await tick();
   await actions.archiveUntilEscalating(['1'], null, 'c1');
-  assert.equal(row.status, 'ignored');
+  assert.equal(listRow(query).status, 'ignored');
   assert.equal(statusOf(query), 'ignored');
-  iss.items = [];
 });
 
 test('issues.update: другое подключение (сменили, пока открыто меню) — ничего не отправляется', async () => {
@@ -233,12 +258,27 @@ test('issues.changed из другой панели: затронутая отк
   const main = new Outlet(slots.main, 'main');
   main.show(IssueCard, ctx, { ...props, issueId: '7' });
   await tick();
-  await refreshChanged(['7', '999'], 'c1');
+  await changed(ctx, ['7', '999'], 'c1');
   await tick();
   assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 2, 'чужая 999 без копии не читалась');
   assert.equal(main.current.$('.card-title').text, 'Changed elsewhere');
-  await refreshChanged(['7'], 'other-conn');
+  await changed(ctx, ['7'], 'other-conn');
   assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 2, 'событие другого подключения игнорируется');
+  await refreshChanged({ fresh: 3, checkedAt: 1 }, ctx.query);
+  assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 2, 'событие поллера { fresh } — не наше');
+});
+
+test('issues.changed: строка списка без открытой карточки перечитывается и получает поля действий; прочие поля строки остаются', async () => {
+  reset();
+  const { ctx, calls, query } = setup(
+    base({ [REQ.issuesGet]: ({ id }) => issueOf(id, { status: 'resolved', substatus: null, title: 'Fresh title' }) }),
+  );
+  seedList(query, [issueOf('5', { level: 'error' }), issueOf('6')]);
+  await changed(ctx, ['5', '999'], 'c1');
+  assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 1, 'только строка, которая есть в списке');
+  assert.equal(listRow(query, '5').status, 'resolved');
+  assert.equal(listRow(query, '5').level, 'error', 'level строки не затёрт (его нет в issues.get)');
+  assert.equal(listRow(query, '5').title, 'Title 5', 'не поле действий — из строки');
 });
 
 test('issues.update: таймаут — кнопки карточки разблокированы после перечитывания: данные совпали с оптимистичными', async () => {
@@ -328,12 +368,12 @@ test('issues.changed: занятые (идёт своё действие) id н�
   await tick();
   const run = actions.resolve(['31'], null, 'c1');
   await tick();
-  await refreshChanged(['31'], 'c1'); // снимает метку «своё событие»
-  await refreshChanged(['31'], 'c1');
+  await changed(ctx, ['31'], 'c1'); // снимает метку «своё событие»
+  await changed(ctx, ['31'], 'c1');
   assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 1, 'пока действие идёт — чтения нет');
   gate.resolve({ updated: [] });
   await run;
   await tick();
-  await refreshChanged(['31'], 'c1');
+  await changed(ctx, ['31'], 'c1');
   assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 2, 'после действия — читается');
 });

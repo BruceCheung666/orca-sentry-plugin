@@ -5,20 +5,21 @@ import { h, icon } from './core/dom.js';
 import { errText } from './core/errors.js';
 import { toast } from './core/overlays.js';
 import { router } from './core/router.js';
-import { iss, state } from './core/state.js';
+import { state } from './core/state.js';
 import { REQ, request } from './core/transport.js';
 import { Outlet } from '../kit/panel/component.js';
 import { Header } from './layouts/header.js';
 import { LegacyView } from './layouts/legacy-view.js';
 import { viewConnections } from './views/connections.js';
 import { viewIssue } from './views/issue.js';
-import { refreshAll, viewIssues } from './views/issues.js';
+import { viewIssues } from './views/issues.js';
 
 // Экран маршрута → вьюха (async: запросы к воркеру); вызывается как (ctx, данные connections.list, если раскладка их уже
-// читала). Новый экран — модуль в views/, маршрут в core/router.js и строка тут.
+// читала). Список и карточка отдают описание { Cls, props } — компонент ставит showMain. Новый экран — модуль в views/,
+// маршрут в core/router.js и строка тут.
 export const SCREENS = {
   connections: (_ctx, data) => viewConnections(data),
-  issues: () => viewIssues(),
+  issues: viewIssues,
   issue: viewIssue,
 };
 
@@ -53,15 +54,7 @@ export async function showMain(main, ctx, view) {
 }
 
 /** Шапка в слот header; tools — кнопки, зависящие от раскладки. */
-export const showHeader = (outlets, ctx, tools) => outlets.header.show(Header, ctx, { tools, refresh: legacyRefresh });
-
-/** Кнопка обновления шапки для ещё не переведённых вьюх (список): что обновлять и крутится ли — по прежним флагам. */
-export function legacyRefresh() {
-  if (!state.conn || router.current.name !== 'issues') {
-    return null;
-  }
-  return { run: refreshAll, busy: () => iss.loading };
-}
+export const showHeader = (outlets, ctx, tools) => outlets.header.show(Header, ctx, { tools });
 
 /** Сайдбар → полноэкранный таб с тем же подключением и открытой issue (tab.open пишет файл-маркер). */
 export function openTabButton() {

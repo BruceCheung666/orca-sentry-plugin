@@ -2,27 +2,53 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { createQueryKit } from '../kit/panel/query.js';
 import { createStore } from '../kit/panel/store.js';
+import { REQUESTS } from '../worker/protocol.mjs';
 import { installFakePage } from './helpers/fake-page.mjs';
 
 const { doc, slots } = installFakePage();
 // Каталоги переводов в исходниках пустые — t() предупреждает о ключах.
 console.warn = () => {};
+// notify-bar ищет #notify-bar по документу.
+doc.querySelector = () => null;
 
+const { REQ } = await import('../panel/core/transport.js');
+Object.assign(REQ, REQUESTS);
 const { Header } = await import('../panel/layouts/header.js');
 const { LegacyView } = await import('../panel/layouts/legacy-view.js');
 const { SidebarLayout } = await import('../panel/layouts/sidebar.js');
 const { TabLayout } = await import('../panel/layouts/tab.js');
+const { listState } = await import('../panel/core/queries.js');
 const { router } = await import('../panel/core/router.js');
 const { state } = await import('../panel/core/state.js');
 const { h } = await import('../panel/core/dom.js');
+const { IssueList } = await import('../panel/views/issues.js');
 
 // После импортов: transport.js вычисляет hasOrca при загрузке, а раскладке таба нужна ширина окна (compact/drawer).
 globalThis.window = { innerWidth: 1200 };
 
 const ui = createStore({ refreshKeys: {} }, { name: 'ui' });
-const query = createQueryKit({ request: async () => ({}), focus: false });
+const requests = [];
+// Список и справочники — настоящие запросы kit к подменённому транспорту; прочее — пустой ответ.
+const query = createQueryKit({
+  request: async (name, input) => {
+    requests.push([name, input]);
+    if (name === REQ.issuesList) {
+      return { items: [{ id: '1', title: 'T', project: { slug: 'web' } }], next: null };
+    }
+    return name === REQ.projectsList || name === REQ.environmentsList ? [] : {};
+  },
+  focus: false,
+});
 after(() => query.destroy());
-const ctx = Object.freeze({ query, router, stores: { ui, card: createStore({ closed: [] }, { name: 'card' }) } });
+const ctx = Object.freeze({
+  query,
+  router,
+  stores: { ui, card: createStore({ closed: [] }, { name: 'card' }), list: createStore(listState(), { name: 'list' }) },
+  overlays: { toast: () => {} },
+});
+// Запросы списка подключения: хвост запроса предыдущего теста (другое подключение) в счёт не идёт.
+const listRequests = (connectionId = 'c1') =>
+  requests.filter(([name, input]) => name === REQ.issuesList && input.connectionId === connectionId).length;
 const deferred = () => {
   let resolve;
   const promise = new Promise((r) => {
@@ -43,6 +69,9 @@ const reset = () => {
   doc.body.cls = '';
   Object.assign(state, { conn: null, version: null, pinConn: false, pinnedId: null });
   ui.set({ refreshKeys: {} });
+  ctx.stores.list.set(listState(), 'test/reset', { replace: true });
+  requests.length = 0;
+  query.client.clear();
   router.current = { name: 'issues', params: {} };
 };
 
@@ -103,42 +132,48 @@ test('LegacyView: view получает компонент; keep лежит в �
   assert.deepEqual(failing.root.children, [kept], 'ошибка вьюхи — прежний экран на месте');
 });
 
-test('Header: кнопка обновления — по refresh(), крутится по busy(), клик зовёт run; без refresh её нет', () => {
+test('Header: кнопка обновления — по ui.refreshKeys; без ключей её нет; подключения и «к списку» по маршруту', () => {
   reset();
   state.conn = { id: 'c1', name: 'Self' };
   router.current = { name: 'issues', params: {} };
-  const runs = [];
-  let refresh = { run: () => runs.push('run'), busy: () => true };
   const tools = () => h('span', { class: 'tool' });
-  const header = new Header(ctx, { tools, refresh: () => refresh }).mount(slots.header);
-  const button = () => header.$('.spin');
-  assert.ok(button(), 'busy → spin');
+  const header = new Header(ctx, { tools }).mount(slots.header);
+  assert.equal(header.$('.refresh-btn'), null, 'экран без ключей — без кнопки');
   assert.equal(header.$('.conn-label').text, 'Self');
   assert.ok(header.$('.tool'));
-  button().emit('click');
-  assert.deepEqual(runs, ['run']);
-
-  refresh = { run: () => {}, busy: () => false };
-  header.redraw();
-  assert.equal(header.$('.spin'), null);
-  assert.equal(header.$$('.icon-btn').length, 2, 'обновить + подключения');
-
-  refresh = null;
-  header.redraw();
   assert.equal(header.$$('.icon-btn').length, 1, 'только подключения');
 
+  ui.set({ refreshKeys: { main: [['x']] } });
+  assert.ok(header.$('.refresh-btn'), 'ключи появились — шапка перерисовалась');
+  assert.equal(header.$$('.icon-btn').length, 2, 'обновить + подключения');
+
   router.current = { name: 'connections', params: {} };
-  header.redraw();
+  ui.set({ refreshKeys: {} });
   assert.equal(header.$$('.icon-btn').length, 1, 'на подключениях — «к списку»');
   state.conn = null;
   header.redraw();
   assert.equal(header.$$('.icon-btn').length, 0, 'без подключения кнопок нет');
 });
 
+test('Header: на экране подключений кнопки обновления нет, даже если список слева (таб) публикует свои ключи', () => {
+  reset();
+  state.conn = { id: 'c1', name: 'Self' };
+  ui.set({ refreshKeys: { side: [['list']] } });
+  router.current = { name: 'issues', params: {} };
+  const header = new Header(ctx, { tools: () => null }).mount(slots.header);
+  assert.ok(header.$('.refresh-btn'), 'подсказка «выберите issue» — кнопка обновляет список');
+  router.current = { name: 'connections', params: {} };
+  header.redraw();
+  assert.equal(header.$('.refresh-btn'), null, 'экран подключений — без кнопки');
+  router.current = { name: 'issue', params: { id: '1' } };
+  ui.set({ refreshKeys: { side: [['list']], main: [['card']] } });
+  assert.ok(header.$('.refresh-btn'), 'карточка — кнопка');
+});
+
 test('Header: версия воркера и redraw после destroy — без ошибок', () => {
   reset();
   state.version = '1.2.3';
-  const header = new Header(ctx, { tools: () => null, refresh: () => null }).mount(slots.header);
+  const header = new Header(ctx, { tools: () => null }).mount(slots.header);
   assert.equal(header.$('.version').text, 'v1.2.3');
   header.destroy();
   assert.doesNotThrow(() => header.redraw());
@@ -259,7 +294,8 @@ test('TabLayout: без подключения — список слева уб�
     screens: { connections: async () => view('connections') },
   });
   assert.deepEqual(Object.keys(layout.outlets), ['header', 'banner', 'main', 'side']);
-  slots.side.replaceChildren(h('div', { class: 'issues-view' }));
+  layout.outlets.side.show(IssueList, ctx, { connectionId: 'c1' });
+  assert.ok(slots.side.querySelector('.issues-view'));
   await layout.show(router.current);
   assert.ok(doc.body.classList.contains('no-side'));
   assert.equal(layout.outlets.side.current, null);
@@ -269,56 +305,75 @@ test('TabLayout: без подключения — список слева уб�
   assert.equal(layout.sideConnId, null);
 });
 
-const tabData = { connections: [{ id: 'c1', name: 'Self' }], activeId: 'c1' };
-const listView = (log) => {
-  const node = h('div', { class: 'view issues-view' }, 'list');
-  node.onMount = () => log.push('mount list');
-  return node;
+const tabData = {
+  connections: [
+    { id: 'c1', name: 'Self' },
+    { id: 'c2', name: 'Other' },
+  ],
+  activeId: 'c1',
 };
+const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
-test('TabLayout: подключение есть — список в side, no-side снят, справа подсказка «выберите issue»; повторный show список не пересоздаёт', async () => {
+test('TabLayout: подключение есть — IssueList в side, no-side снят, справа подсказка «выберите issue»; повторный show список не пересоздаёт', async () => {
   reset();
   doc.body.classList.add('no-side');
-  const log = [];
-  const calls = [];
-  const layout = new TabLayout(ctx, {
-    doc,
-    readConnections: async () => tabData,
-    screens: {
-      issues: async () => {
-        calls.push('issues');
-        state.conn = tabData.connections[0];
-        return listView(log);
-      },
-    },
-  });
+  const layout = new TabLayout(ctx, { doc, readConnections: async () => tabData });
   await layout.show(router.current);
+  await tick();
   assert.ok(!doc.body.classList.contains('no-side'));
-  assert.equal(slots.side.querySelector('.issues-view').text, 'list');
-  assert.equal(layout.sideConnId, 'c1');
+  assert.ok(layout.outlets.side.current instanceof IssueList);
   assert.equal(layout.outlets.side.current.slotName, 'side');
+  assert.equal(slots.side.querySelectorAll('.issue').length, 1, 'строки списка в side');
+  assert.equal(layout.sideConnId, 'c1');
   assert.ok(slots.main.querySelector('.view'), 'подсказка в main');
   assert.equal(layout.header.$('.conn-label').text, 'Self');
-  assert.deepEqual(log, ['mount list']);
+  assert.deepEqual(ui.get().refreshKeys.side, [[REQ.issuesList, { connectionId: 'c1' }]], 'кнопка шапки — по списку');
+  const list = layout.outlets.side.current;
   await layout.show(router.current);
-  assert.deepEqual(calls, ['issues'], 'список для того же подключения не перезагружается');
+  await tick();
+  assert.equal(layout.outlets.side.current, list, 'список для того же подключения не пересоздаётся');
+  assert.equal(listRequests(), 1, 'и не перезапрашивается');
+});
+
+test('TabLayout: смена подключения — новый IssueList со сброшенными фильтрами и выбором; прежний остаётся, пока подключения не прочитаны', async () => {
+  reset();
+  const gates = [deferred(), deferred()];
+  let n = 0;
+  const layout = new TabLayout(ctx, { doc, readConnections: () => gates[n++].promise });
+  const first = layout.show(router.current);
+  gates[0].resolve(tabData);
+  await first;
+  await tick();
+  const before = layout.outlets.side.current;
+  ctx.stores.list.set({ selectedId: '1', filters: { ...ctx.stores.list.get().filters, query: 'level:fatal' } });
+  state.pinConn = true;
+  state.pinnedId = 'c2';
+  const second = layout.show(router.current);
+  await tick();
+  assert.equal(layout.outlets.side.current, before, 'до ответа connections.list прежний список на месте');
+  gates[1].resolve(tabData);
+  await second;
+  const after = layout.outlets.side.current;
+  assert.notEqual(after, before);
+  assert.equal(after.props.connectionId, 'c2');
+  assert.equal(layout.sideConnId, 'c2');
+  assert.deepEqual(
+    [ctx.stores.list.get().selectedId, ctx.stores.list.get().filters.query],
+    [null, 'is:unresolved'],
+    'другое подключение — другая org: фильтры и выбор сброшены',
+  );
+  state.pinConn = false;
+  state.pinnedId = null;
 });
 
 test('TabLayout: два быстрых show — устаревший не ложится поверх нового и не строит список', async () => {
   reset();
   const gates = [deferred(), deferred()];
   let n = 0;
-  const calls = [];
   const layout = new TabLayout(ctx, {
     doc,
     readConnections: () => gates[n++].promise,
-    screens: {
-      issues: async () => {
-        calls.push('issues');
-        return listView([]);
-      },
-      connections: async () => view('connections'),
-    },
+    screens: { connections: async () => view('connections') },
   });
   const first = layout.show(router.current);
   router.current = { name: 'connections', params: {} };
@@ -329,7 +384,8 @@ test('TabLayout: два быстрых show — устаревший не лож
   assert.deepEqual(shown, ['connections']);
   gates[0].resolve(tabData);
   await first;
-  assert.deepEqual(calls, ['issues'], 'список построил только актуальный вызов');
+  await tick();
+  assert.equal(listRequests(), 1, 'список построил только актуальный вызов');
   assert.deepEqual(
     slots.main.querySelectorAll('.view').map((v) => v.text),
     ['connections'],

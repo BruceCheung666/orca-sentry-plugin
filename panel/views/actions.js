@@ -2,13 +2,12 @@ import { t } from '../i18n.js';
 import { Component } from '../../kit/panel/component.js';
 import { h, icon } from '../core/dom.js';
 import { confirmBox, menu, toast } from '../core/overlays.js';
-import { keys } from '../core/queries.js';
+import { LIST_TIMEOUT_MS, keys, listItems, mapListRows } from '../core/queries.js';
 import { can, scopeHint } from '../core/scopes.js';
-import { iss, state } from '../core/state.js';
+import { state } from '../core/state.js';
 import { REQ, request } from '../core/transport.js';
 import { errCode, errText } from '../core/errors.js';
 import { openInSentry } from '../core/external.js';
-import { LIST_TIMEOUT_MS, issueRow } from './issues.js';
 
 // EV_ISSUES_CHANGED: `{ ids, connectionId }` — после PUT (здесь); `{ fresh, checkedAt }` — поллер ORC-8 (notify-bar).
 
@@ -28,34 +27,44 @@ const pendingAct = new Set();
 
 const isBusy = (id) => pendingAct.has(id);
 
-// Мост до ORC-29: строки списка живут в iss.items, карточка — в кеше query-core. Действие из любого из двух мест
-// меняет оба; kit передаёт app.js. Мутация и перечитывание идут через него, а не через request.
-let kit = null;
-export const bindKit = (queryKit) => {
-  kit = queryKit;
-};
+// Строки списка и карточка — данные кеша query-core: действие правит обе копии через kit.set, а наблюдатели
+// (IssueList, IssueCard) перерисовывают своё сами.
+const listPrefix = keys.issuesOf;
 
-/** Строки списка для подключения (данные кеша карточки правятся через kit.set по ключу). */
-const listRows = (id, connectionId) => (iss.connId === connectionId ? iss.items.filter((i) => i.id === id) : []);
+/** Поля действий issue → строка списка: в issues.get нет level/stats строки, их не трогаем. */
+const actionFields = (it) => Object.fromEntries(ACTION_FIELDS.map((k) => [k, it[k]]));
+
+/** Правка строк списка подключения: patches — Map id → поля; строки без правки остаются теми же объектами. */
+// Время загрузки списка сохраняется (updatedAt): правка кеша — не загрузка, она не освежает список для focus-рефреша
+// и не должна считаться свежей загрузкой («N new» гаснет только от настоящего запроса).
+function patchRows(kit, connectionId, patches) {
+  if (patches.size === 0) {
+    return;
+  }
+  const fn = (row) => (patches.has(row.id) ? { ...row, ...patches.get(row.id) } : row);
+  for (const [queryKey, old] of kit.client.getQueriesData({ queryKey: listPrefix(connectionId) })) {
+    if (old !== undefined) {
+      const updatedAt = kit.client.getQueryState(queryKey)?.dataUpdatedAt;
+      kit.client.setQueryData(queryKey, mapListRows(old, fn), { updatedAt });
+    }
+  }
+}
+
+/** Строки issue во всех закешированных списках подключения (данные без загрузки — пропускаются). */
+const cachedRows = (kit, connectionId, ids) =>
+  kit.client
+    .getQueriesData({ queryKey: listPrefix(connectionId) })
+    .flatMap(([, data]) => listItems(data))
+    .filter((row) => ids.includes(row.id));
 
 /** Есть ли у issue копия в панели: строка списка или запись кеша карточки. */
-const hasCopies = (id, connectionId) =>
-  listRows(id, connectionId).length > 0 || kit?.get(keys.issue(connectionId, id)) !== undefined;
+const hasCopies = (kit, id, connectionId) =>
+  kit.get(keys.issue(connectionId, id)) !== undefined || cachedRows(kit, connectionId, [id]).length > 0;
 
 // Bookmark, Mark as seen и «Мне» — per-user: у integration/org-токена Sentry их не хранит (research §2, ADR 0006).
 const perUserToken = (conn) => conn?.tokenKind !== 'integration' && conn?.tokenKind !== 'org';
 
 const isTimeout = (e) => errCode(e) === 'timeout' || e?.code === 'timeout' || /timed? ?out/i.test(e?.message || '');
-
-// Строки списка — DOM-узлы: карточка перерисовывается сама, по подписке на кеш.
-function rerenderIssues(ids) {
-  for (const row of document.querySelectorAll('.issue')) {
-    const it = ids.includes(row.dataset.id) && iss.items.find((i) => i.id === row.dataset.id);
-    if (it) {
-      row.replaceWith(issueRow(it));
-    }
-  }
-}
 
 // Как Sentry выставляет substatus сам: unresolve → ongoing, архив на срок → until condition met.
 function optimisticFields(patch, assignee) {
@@ -77,99 +86,80 @@ function optimisticFields(patch, assignee) {
   return out;
 }
 
-/** Ответ Sentry в строку списка; кеш карточки обновляет вызывающий (kit.set / kit.fetch). */
-function applyFresh(fresh, connectionId) {
-  for (const row of listRows(fresh.id, connectionId)) {
-    for (const k of ACTION_FIELDS) {
-      row[k] = fresh[k];
-    }
-  }
-}
+/** Ответы Sentry (issues.get / issues.update) → строки списка: подменяются только поля действий. */
+const freshPatches = (issues) => new Map(issues.filter((f) => f?.id).map((f) => [f.id, actionFields(f)]));
 
 // Чтение issue для перечитывания: без повторов (глобальная политика ждала бы ещё до 40 с при заблокированных кнопках);
 // ответ кладётся в кеш карточки сам.
-const readIssue = (connectionId, id) =>
+const readIssue = (kit, connectionId, id) =>
   kit.client.fetchQuery({ queryKey: keys.issue(connectionId, id), staleTime: 0, retry: false });
 
 // Таймаут не значит «не применилось»: PUT мог дойти до Sentry — вместо отката перечитываем фактическое состояние.
-async function rereadIssues(ids, connectionId) {
-  const res = await Promise.allSettled(ids.map((id) => readIssue(connectionId, id)));
-  if (state.conn?.id !== connectionId) {
-    return;
-  }
-  for (const r of res) {
-    if (r.status === 'fulfilled' && r.value?.id) {
-      applyFresh(r.value, connectionId);
-    }
-  }
+async function rereadIssues(kit, ids, connectionId) {
+  const res = await Promise.allSettled(ids.map((id) => readIssue(kit, connectionId, id)));
+  patchRows(kit, connectionId, freshPatches(res.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))));
 }
 
 /**
- * Оптимистично меняет строку списка и кеш карточки, шлёт issues.update (мутация kit, meta.ids — «занят» для кнопок);
+ * Оптимистично меняет строки списка и кеш карточки, шлёт issues.update (мутация kit, meta.ids — «занят» для кнопок);
  * ошибка — откат и тост. connectionId фиксируется при рисовании кнопки/меню: сменили подключение, пока открыт confirm
  * или меню, — ничего не шлём.
  */
-async function updateIssues(ids, patch, { connectionId, done, assignee } = {}) {
+async function updateIssues(kit, ids, patch, { connectionId, done, assignee } = {}) {
   if (!connectionId || state.conn?.id !== connectionId || ids.some(isBusy)) {
     return;
   }
   const fields = optimisticFields(patch, assignee);
-  const snapshots = [];
   for (const id of ids) {
     pendingAct.add(id);
     ownUpdates.set(id, Date.now() + OWN_UPDATE_TTL_MS);
-    for (const row of listRows(id, connectionId)) {
-      snapshots.push([row, Object.fromEntries(ACTION_FIELDS.map((k) => [k, row[k]]))]);
-      Object.assign(row, fields);
-    }
   }
-  rerenderIssues(ids);
-  const sameConn = () => state.conn?.id === connectionId;
   const mutation = kit.mutation({
     name: REQ.issuesUpdate,
     meta: { ids },
     // Идущее перечитывание не должно затереть оптимистичное состояние (первая загрузка без данных — не трогаем: после
-    // отмены она не перезапустилась бы); возврат — снимок для отката.
+    // отмены она не перезапустилась бы); возврат — снимки карточек и строк для отката.
     onMutate: async (_vars, k) => {
       const issueKeys = ids.map((id) => keys.issue(connectionId, id));
-      await k.cancel(...issueKeys.filter((key) => k.get(key) !== undefined));
-      const before = issueKeys.map((key) => [key, k.get(key)]);
+      const loadedLists = k.client
+        .getQueriesData({ queryKey: listPrefix(connectionId) })
+        .filter(([, data]) => data !== undefined)
+        .map(([key]) => key);
+      await k.cancel(...issueKeys.filter((key) => k.get(key) !== undefined), ...loadedLists);
+      const cards = issueKeys.map((key) => [key, k.get(key)]);
+      const rows = new Map(cachedRows(k, connectionId, ids).map((row) => [row.id, actionFields(row)]));
       for (const key of issueKeys) {
         k.set(key, (old) => ({ ...old, ...fields }));
       }
-      return before;
+      patchRows(k, connectionId, new Map(ids.map((id) => [id, fields])));
+      return { cards, rows };
     },
     onSuccess: (r, _vars, _before, k) => {
-      for (const fresh of r?.updated || []) {
+      const updated = r?.updated || [];
+      for (const fresh of updated) {
         k.set(keys.issue(connectionId, fresh.id), () => fresh);
       }
+      patchRows(k, connectionId, freshPatches(updated));
     },
     onError: async (e, _vars, before, k) => {
       if (isTimeout(e)) {
         // Мутация остаётся pending на время перечитывания: кнопки карточки заблокированы, а после — пересчитаны.
-        await rereadIssues(ids, connectionId);
+        await rereadIssues(k, ids, connectionId);
         return;
       }
-      for (const [key, old] of before ?? []) {
+      for (const [key, old] of before?.cards ?? []) {
         k.set(key, () => old);
       }
+      patchRows(k, connectionId, before?.rows ?? new Map());
     },
   });
   try {
-    const r = await mutation.mutate({ connectionId, ids, patch });
-    for (const fresh of r?.updated || []) {
-      applyFresh(fresh, connectionId);
-    }
+    await mutation.mutate({ connectionId, ids, patch });
     toast(done);
   } catch (e) {
     if (isTimeout(e)) {
       toast(t('actions.timeoutRechecked'), 'error');
     } else {
-      if (sameConn()) {
-        for (const [row, before] of snapshots) {
-          Object.assign(row, before);
-        }
-      }
       // 403 на PUT — почти всегда нет event:write (снимок scopes мог устареть, ADR 0006): подсказываем, что выдать.
       const forbidden = e?.status === 403 || errCode(e) === 'sentry_forbidden';
       toast(forbidden ? `${errText(e)}. ${scopeHint('event:write')}` : errText(e), 'error');
@@ -180,7 +170,6 @@ async function updateIssues(ids, patch, { connectionId, done, assignee } = {}) {
     }
     mutation.destroy();
   }
-  rerenderIssues(ids);
 }
 
 const ARCHIVE_FOR = [
@@ -191,71 +180,83 @@ const ARCHIVE_FOR = [
 
 /**
  * Именованные действия (контракт ORC-7): единственное место, где собирается patch для issues.update.
- * actions.<name>(ids, arg, connectionId) — connectionId подключения, на котором нарисованы кнопка или меню.
+ * actionsFor(kit).<name>(ids, arg, connectionId) — connectionId подключения, на котором нарисованы кнопка или меню.
+ * Набор на kit один (WeakMap): строки списка и карточка берут его из ctx.query.
  */
-export const actions = {
-  resolve: (ids, _arg, connectionId) =>
-    updateIssues(ids, { status: 'resolved' }, { connectionId, done: t('actions.done.resolved') }),
-  resolveNextRelease: (ids, _arg, connectionId) =>
-    updateIssues(
-      ids,
-      { status: 'resolved', statusDetails: { inNextRelease: true } },
-      { connectionId, done: t('actions.done.resolvedNextRelease') },
-    ),
-  archiveUntilEscalating: (ids, _arg, connectionId) =>
-    updateIssues(
-      ids,
-      { status: 'ignored', substatus: 'archived_until_escalating' },
-      { connectionId, done: t('actions.done.archived') },
-    ),
-  archiveForever: async (ids, _arg, connectionId) => {
-    const ok = await confirmBox(
-      t('actions.archiveForeverTitle'),
-      t('actions.archiveForeverText'),
-      t('actions.archiveForeverOk'),
-      true,
-    );
-    if (ok) {
-      await updateIssues(
+const actionSets = new WeakMap();
+export function actionsFor(kit) {
+  if (!actionSets.has(kit)) {
+    actionSets.set(kit, makeActions(kit));
+  }
+  return actionSets.get(kit);
+}
+
+function makeActions(kit) {
+  const update = (ids, patch, opts) => updateIssues(kit, ids, patch, opts);
+  return {
+    resolve: (ids, _arg, connectionId) =>
+      update(ids, { status: 'resolved' }, { connectionId, done: t('actions.done.resolved') }),
+    resolveNextRelease: (ids, _arg, connectionId) =>
+      update(
         ids,
-        { status: 'ignored', substatus: 'archived_forever' },
+        { status: 'resolved', statusDetails: { inNextRelease: true } },
+        { connectionId, done: t('actions.done.resolvedNextRelease') },
+      ),
+    archiveUntilEscalating: (ids, _arg, connectionId) =>
+      update(
+        ids,
+        { status: 'ignored', substatus: 'archived_until_escalating' },
         { connectionId, done: t('actions.done.archived') },
+      ),
+    archiveForever: async (ids, _arg, connectionId) => {
+      const ok = await confirmBox(
+        t('actions.archiveForeverTitle'),
+        t('actions.archiveForeverText'),
+        t('actions.archiveForeverOk'),
+        true,
       );
-    }
-  },
-  archiveFor: (ids, minutes, connectionId) =>
-    updateIssues(
-      ids,
-      { status: 'ignored', statusDetails: { ignoreDuration: minutes } },
-      { connectionId, done: t('actions.done.archived') },
-    ),
-  unresolve: (ids, _arg, connectionId) =>
-    updateIssues(ids, { status: 'unresolved' }, { connectionId, done: t('actions.done.unresolved') }),
-  // actor: { type: 'user'|'team', id, name } | null — снять назначение.
-  assign: (ids, actor, connectionId) =>
-    updateIssues(
-      ids,
-      { assignedTo: actor ? `${actor.type}:${actor.id}` : '' },
-      {
-        connectionId,
-        assignee: actor,
-        done: actor ? t('actions.done.assigned', { name: actor.name }) : t('actions.done.unassigned'),
-      },
-    ),
-  bookmark: (ids, on, connectionId) =>
-    updateIssues(
-      ids,
-      { isBookmarked: on },
-      { connectionId, done: on ? t('actions.done.bookmarked') : t('actions.done.unbookmarked') },
-    ),
-  markSeen: (ids, _arg, connectionId) =>
-    updateIssues(ids, { hasSeen: true }, { connectionId, done: t('actions.done.seen') }),
-};
+      if (ok) {
+        await update(
+          ids,
+          { status: 'ignored', substatus: 'archived_forever' },
+          { connectionId, done: t('actions.done.archived') },
+        );
+      }
+    },
+    archiveFor: (ids, minutes, connectionId) =>
+      update(
+        ids,
+        { status: 'ignored', statusDetails: { ignoreDuration: minutes } },
+        { connectionId, done: t('actions.done.archived') },
+      ),
+    unresolve: (ids, _arg, connectionId) =>
+      update(ids, { status: 'unresolved' }, { connectionId, done: t('actions.done.unresolved') }),
+    // actor: { type: 'user'|'team', id, name } | null — снять назначение.
+    assign: (ids, actor, connectionId) =>
+      update(
+        ids,
+        { assignedTo: actor ? `${actor.type}:${actor.id}` : '' },
+        {
+          connectionId,
+          assignee: actor,
+          done: actor ? t('actions.done.assigned', { name: actor.name }) : t('actions.done.unassigned'),
+        },
+      ),
+    bookmark: (ids, on, connectionId) =>
+      update(
+        ids,
+        { isBookmarked: on },
+        { connectionId, done: on ? t('actions.done.bookmarked') : t('actions.done.unbookmarked') },
+      ),
+    markSeen: (ids, _arg, connectionId) =>
+      update(ids, { hasSeen: true }, { connectionId, done: t('actions.done.seen') }),
+  };
+}
 
 /** Неактивность по scopes (can() из ORC-10): null — не проверено, действие разрешено; 403 всё равно ловим. */
 const deniedBy = (scope) => (can(state.conn, scope) === false ? { disabled: true, title: scopeHint(scope) } : {});
 
-function archiveItems(ids, connectionId) {
+function archiveItems(actions, ids, connectionId) {
   return [
     {
       label: t('actions.archiveUntilEscalating'),
@@ -275,7 +276,8 @@ function archiveItems(ids, connectionId) {
 }
 
 /** Контекстное меню строки (ПКМ и «⋯»); подменю Archive и Assign открываются на месте того же якоря. */
-export function issueMenu(anchor, it) {
+export function issueMenu(ctx, anchor, it) {
+  const actions = actionsFor(ctx.query);
   const ids = [it.id];
   const conn = state.conn;
   const connectionId = conn?.id;
@@ -292,11 +294,11 @@ export function issueMenu(anchor, it) {
       icon: 'archive',
       hint: '›',
       ...w,
-      onClick: () => menu(anchor, archiveItems(ids, connectionId)),
+      onClick: () => menu(anchor, archiveItems(actions, ids, connectionId)),
     },
     !open && { label: t('actions.unresolve'), icon: 'undo', ...w, onClick: run('unresolve') },
     '-',
-    { label: t('actions.assign'), icon: 'user', hint: '›', ...w, onClick: () => assignMenu(anchor, it) },
+    { label: t('actions.assign'), icon: 'user', hint: '›', ...w, onClick: () => assignMenu(ctx, anchor, it) },
     perUser && {
       label: it.isBookmarked ? t('actions.unbookmark') : t('actions.bookmark'),
       icon: 'bookmark',
@@ -310,7 +312,8 @@ export function issueMenu(anchor, it) {
 }
 
 /** Assign: «Мне» (если users.me не null), «Снять», участники с поиском, команды. Справочники кэширует воркер. */
-async function assignMenu(anchor, it) {
+async function assignMenu(ctx, anchor, it) {
+  const actions = actionsFor(ctx.query);
   const conn = state.conn;
   const connectionId = conn?.id;
   const loading = menu(anchor, [{ label: t('actions.loading'), disabled: true }]);
@@ -379,6 +382,7 @@ export class CardActions extends Component {
   render() {
     const it = this.props.issue;
     const { connectionId } = this.props;
+    const actions = actionsFor(this.ctx.query);
     const ids = [it.id];
     const denied = deniedBy('event:write');
     // locked — кнопка недоступна по правам независимо от «занят».
@@ -407,7 +411,7 @@ export class CardActions extends Component {
           title: t('common.actions'),
           'aria-label': t('common.actions'),
           'aria-haspopup': 'menu',
-          onClick: (e) => issueMenu(e.currentTarget, it),
+          onClick: (e) => issueMenu(this.ctx, e.currentTarget, it),
         },
         icon('more', 14),
       ),
@@ -419,12 +423,12 @@ export class CardActions extends Component {
       open
         ? [
             btn(t('actions.resolve'), 'check', () => actions.resolve(ids, null, connectionId)),
-            btn(t('actions.archive'), 'archive', (el) => menu(el, archiveItems(ids, connectionId)), {
+            btn(t('actions.archive'), 'archive', (el) => menu(el, archiveItems(actions, ids, connectionId)), {
               'aria-haspopup': 'menu',
             }),
           ]
         : btn(t('actions.unresolve'), 'undo', () => actions.unresolve(ids, null, connectionId)),
-      btn(t('actions.assign'), 'user', (el) => assignMenu(el, it), { 'aria-haspopup': 'menu' }),
+      btn(t('actions.assign'), 'user', (el) => assignMenu(this.ctx, el, it), { 'aria-haspopup': 'menu' }),
       more,
     );
     this.setBusy(isBusy(it.id));
@@ -447,28 +451,27 @@ export class CardActions extends Component {
   }
 }
 
-/** issues.changed { ids, connectionId } из другой панели (сайдбар ↔ таб) — перечитать затронутые строки и карточку. */
-export async function refreshChanged(ids, connectionId) {
-  if (!connectionId || state.conn?.id !== connectionId) {
+/**
+ * issues.changed { ids, connectionId } из другой панели (сайдбар ↔ таб) — перечитать затронутые строки и карточку
+ * (kit.onEvent, ADR 0014 п. 5). Событие поллера { fresh } сюда тоже приходит: без ids оно не наше.
+ */
+export async function refreshChanged(payload, kit) {
+  const { connectionId } = payload ?? {};
+  if (!Array.isArray(payload?.ids) || !connectionId || state.conn?.id !== connectionId) {
     return;
   }
   const now = Date.now();
-  const foreign = ids.filter((id) => {
+  const foreign = payload.ids.map(String).filter((id) => {
     const own = ownUpdates.get(id);
     if (own) {
       ownUpdates.delete(id);
     }
-    return !(own > now) && !isBusy(id) && hasCopies(id, connectionId);
+    return !(own > now) && !isBusy(id) && hasCopies(kit, id, connectionId);
   });
-  // Ответ ложится в кеш карточки — она перерисуется своей подпиской.
-  const res = await Promise.allSettled(foreign.slice(0, MAX_CHANGED_READBACK).map((id) => readIssue(connectionId, id)));
-  if (state.conn?.id !== connectionId) {
-    return;
-  }
-  for (const r of res) {
-    if (r.status === 'fulfilled' && r.value?.id && !isBusy(r.value.id)) {
-      applyFresh(r.value, connectionId);
-    }
-  }
-  rerenderIssues(foreign);
+  // Ответ ложится в кеш карточки — она перерисуется своей подпиской; строки списка — подменой полей действий.
+  const res = await Promise.allSettled(
+    foreign.slice(0, MAX_CHANGED_READBACK).map((id) => readIssue(kit, connectionId, id)),
+  );
+  const fresh = res.flatMap((r) => (r.status === 'fulfilled' && r.value?.id && !isBusy(r.value.id) ? [r.value] : []));
+  patchRows(kit, connectionId, freshPatches(fresh));
 }

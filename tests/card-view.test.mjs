@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { Outlet } from '../kit/panel/component.js';
 import { createQueryKit } from '../kit/panel/query.js';
 import { createStore } from '../kit/panel/store.js';
@@ -13,14 +13,15 @@ console.warn = () => {};
 const { REQ } = await import('../panel/core/transport.js');
 // В исходнике REQ пуст — build подставляет протокол; в тестах — то же самое руками.
 Object.assign(REQ, REQUESTS);
-const { cardRefreshKeys, keys, timeoutOf } = await import('../panel/core/queries.js');
+const { cardRefreshKeys, keys, listState, timeoutOf } = await import('../panel/core/queries.js');
 const { createRouter } = await import('../panel/core/router.js');
-const { card, iss, state } = await import('../panel/core/state.js');
+const { card, state } = await import('../panel/core/state.js');
 const { Header } = await import('../panel/layouts/header.js');
 const { SidebarLayout } = await import('../panel/layouts/sidebar.js');
 const { TabLayout } = await import('../panel/layouts/tab.js');
 const { router: tabRouter } = await import('../panel/core/router.js');
 const { IssueCard, viewIssue } = await import('../panel/views/issue.js');
+const { IssueList } = await import('../panel/views/issues.js');
 const { h } = await import('../panel/core/dom.js');
 
 globalThis.window = { innerWidth: 1200 };
@@ -73,6 +74,14 @@ const statsOf = () => ({
   totals: { events: 5, users: 2 },
 });
 
+// У списка gcTime — час: таймеры сборки мусора держали бы процесс теста, поэтому kit'ы гасятся в конце файла.
+const kits = [];
+after(() => {
+  for (const kit of kits) {
+    kit.destroy();
+  }
+});
+
 /** ctx на настоящем kit с подменой транспорта: handlers[имя](вход, номер вызова) → ответ или throw. */
 function setup(handlers) {
   const calls = [];
@@ -83,13 +92,18 @@ function setup(handlers) {
     return handlers[name](input, n);
   };
   const query = createQueryKit({ request, timeoutOf, focus: false });
+  kits.push(query);
   const ui = createStore({ refreshKeys: {} }, { name: 'ui' });
   const router = createRouter('issues');
   const ctx = Object.freeze({
     query,
     router,
     request,
-    stores: { ui, card: createStore({ closed: [] }, { name: 'card' }) },
+    stores: {
+      ui,
+      card: createStore({ closed: [] }, { name: 'card' }),
+      list: createStore(listState(), { name: 'list' }),
+    },
     overlays: { toast: (msg, kind) => toasts.push([msg, kind]) },
   });
   return { ctx, calls, toasts, ui, query };
@@ -97,6 +111,9 @@ function setup(handlers) {
 
 const standard = (over = {}) => ({
   [REQ.connectionsList]: () => ({ connections: [CONN], activeId: 'c1' }),
+  [REQ.issuesList]: () => ({ items: [issueOf('1'), issueOf('2')], next: null }),
+  [REQ.projectsList]: () => [],
+  [REQ.environmentsList]: () => [],
   [REQ.issuesGet]: ({ id }) => issueOf(id),
   [REQ.issuesEvent]: ({ eventId }) => eventOf(eventId === 'latest' ? 'a' : eventId[0], { eventID: eventId }),
   [REQ.issuesStats]: statsOf,
@@ -110,9 +127,8 @@ const props = (over = {}) => ({ connectionId: 'c1', issueId: '1', eventId: 'late
 const reset = () => {
   slots.main.replaceChildren();
   slots.header.replaceChildren();
-  Object.assign(state, { conn: CONN, version: null, pinConn: false, pinnedId: null, backScroll: null });
-  Object.assign(card, { connId: 'c1', listScroll: 0 });
-  iss.filters.statsPeriod = '24h';
+  Object.assign(state, { conn: CONN, version: null, pinConn: false, pinnedId: null });
+  Object.assign(card, { connId: 'c1' });
 };
 const callsOf = (calls, name) => calls.filter((c) => c[0] === name);
 
@@ -265,7 +281,7 @@ test('Header: кнопка обновления на карточке — по u
   const { ctx, calls, ui } = setup(
     standard({ [REQ.issuesGet]: ({ id }, n) => (n === 2 ? gate.promise : issueOf(id)) }),
   );
-  const header = new Header(ctx, { tools: () => null, refresh: () => null }).mount(slots.header);
+  const header = new Header(ctx, { tools: () => null }).mount(slots.header);
   assert.equal(header.$('.refresh-btn'), null, 'без экрана с ключами и без legacy-refresh кнопки нет');
   const main = new Outlet(slots.main, 'main');
   main.show(IssueCard, ctx, props());
@@ -291,7 +307,7 @@ test('Header: кнопка обновления на карточке — по u
 test('Header: ключи слота main важнее остальных, без main — объединение слотов', () => {
   reset();
   const { ctx, ui } = setup(standard());
-  const header = new Header(ctx, { tools: () => null, refresh: () => null }).mount(slots.header);
+  const header = new Header(ctx, { tools: () => null }).mount(slots.header);
   ui.set({ refreshKeys: { side: [[REQ.issuesList, {}]] } });
   assert.deepEqual(header.refreshPrefixes(), [[REQ.issuesList, {}]]);
   ui.set({ refreshKeys: { side: [[REQ.issuesList, {}]], main: [keys.issue('c1', '1')] } });
@@ -338,11 +354,11 @@ test('viewIssue: подключение карточки сменили или �
   card.connId = 'other';
   const out = await viewIssue(ctx, { connections: [CONN], activeId: 'c1' });
   assert.equal(ctx.router.current.name, 'issues');
-  assert.equal(out.Cls, undefined, 'описания карточки нет — вернулся узел списка');
+  assert.equal(out.Cls, IssueList, 'вместо карточки — описание списка');
   ctx.router.go('issue/1');
   card.connId = 'c1';
   assert.equal((await viewIssue(ctx, { connections: [], activeId: null })).Cls, undefined, 'подключение удалено');
-  assert.equal(ctx.router.current.name, 'issues');
+  assert.equal(ctx.router.current.name, 'connections', 'подключений нет — экран подключений (как у списка)');
 });
 
 test('viewIssue: ошибка connections.list — экран с «Назад» и текстом ошибки', async () => {
@@ -466,11 +482,6 @@ test('TabLayout: карточка — mainView отдаёт описание, sh
     doc,
     readConnections: async () => data,
     screens: {
-      issues: async () => {
-        iss.connId = 'c1';
-        state.conn = CONN;
-        return h('div', { class: 'view issues-view' }, 'list');
-      },
       issue: (c, d) => {
         seen.push([c === tabCtx, d]);
         return viewIssue(c, d);
@@ -488,9 +499,14 @@ test('TabLayout: карточка — mainView отдаёт описание, sh
   assert.ok(layout.outlets.main.current instanceof IssueCard);
   assert.equal(layout.outlets.main.current.slotName, 'main');
   assert.equal(slots.main.querySelector('.card-title').text, 'Title 1');
-  assert.equal(slots.side.querySelector('.issues-view').text, 'list');
+  assert.ok(layout.outlets.side.current instanceof IssueList);
+  assert.equal(layout.outlets.side.current.slotName, 'side');
+  assert.equal(slots.side.querySelectorAll('.issue').length, 2, 'список слева — строки из issues.list');
   assert.ok(!doc.body.classList.contains('no-side'));
-  assert.equal(state.selectedId, '1', 'markSelected');
+  assert.equal(ctx.stores.list.get().selectedId, '1', 'markSelected');
+  assert.ok(slots.side.querySelector('.issue').classList.contains('selected'), 'строка отмечена своей подпиской');
+  assert.equal(slots.side.querySelectorAll('.selected').length, 1);
+  assert.equal(state.conn, CONN, 'подключение раскладки (прежде его ставил viewIssues)');
   assert.ok(!doc.body.classList.contains('drawer-open'));
   assert.equal(card.connId, 'c1');
   assert.ok(layout.header.$('.refresh-btn'), 'шапка: ключи карточки');

@@ -41,6 +41,7 @@ export const MODULES = [
   'views/crumbs.js',
   'views/issue-sections.js',
   'views/event-head.js',
+  'views/issue-row.js',
   'views/issues.js',
   'views/tag-dist.js',
   'views/issue-graph.js',
