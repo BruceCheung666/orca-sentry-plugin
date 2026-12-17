@@ -13,6 +13,7 @@
 | [linear.md](linear.md) | Linear: где живут задачи, постановка, статусы, разметка, readback, квирки CLI |
 | [commits.md](commits.md) | формат коммитов, запрет трейлеров, гранула мержа |
 | [workspaces.md](workspaces.md) | воркспейсы: делегирование, создание, статусы карточек, закрытие |
+| [autonomous.md](autonomous.md) | автономный конвейер эпика: очередь, границы координатора, dev-слот и smoke, финал |
 
 Смежные дока: шаблон постановки — [../../templates/ticket.md](../../templates/ticket.md);
 роли помощников — [../team.md](../team.md); delivery-цикл — [../delivery.md](../delivery.md);
