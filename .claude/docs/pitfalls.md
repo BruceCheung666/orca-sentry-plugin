@@ -225,6 +225,11 @@ Git Control v0.17.1; docs.sentry.io). Новый камень — отдельн
   колбэк без аргумента переоценивает фокус и будит наблюдателей, а `false` ставит повторы на паузу (blur фрейма в
   Orca — не повод). `networkMode` по умолчанию `'online'` смотрит `navigator.onLine` фрейма — для запросов к воркеру
   по IPC это ложный сигнал, нужен `'always'`. В Node `isServer === true`: `gcTime` по умолчанию `Infinity`.
+- (2026-12-17, ORC-24) Сборка вендора (`bundleVendor`, `tools/build.mjs`) понимает только форму ESM из
+  `build/modern` 5.108.8: одностроч/многострочные `import { a, b as c } from "./x.js";` и `export { a, b as c };`
+  (классы — `var X = class`, без `export const`/`export *`); другая форма в новой версии — ошибка сборки, не молчание.
+  Деструктуризация импорта — снимок: build допускает в экспортах только `const`/`function`/`class`/`var X = class|function|{`. Граф файлов пакета без
+  циклов, все 23 файла достижимы из `index.js`. Документ панели с вендором ~382 KB (было ~202 KB), тест держит ≤ 768 KiB.
 
 ## Процесс (локальные камни)
 
@@ -236,5 +241,5 @@ Git Control v0.17.1; docs.sentry.io). Новый камень — отдельн
   `bunx biome lint --only=correctness/noUndeclaredVariables --only=correctness/noUnusedImports panel`; тест
   «модули грузятся в Node» ловит обращение к `window`/`document` на верхнем уровне.
 - (2026-12-17, ORC-23) `biome.jsonc` включает `panel/**` целиком: вендор в `panel/vendor/` без исключения
-  `!panel/vendor/**` Biome переформатирует и отлинтует (дифф в чужом коде, падение гейта); `kit/` в `files.includes`
+  `!panel/vendor` Biome переформатирует и отлинтует (дифф в чужом коде, падение гейта); `kit/` в `files.includes`
   нет — добавить вместе с ним.

@@ -2,6 +2,7 @@
 // Не-desktop клиенты Orca (телефон, browser fallback) получают только текст entry в документе с CSP без 'self'
 // (ADR 0011, дополнение ORC-21), поэтому CSS (один <style> со слоями @layer), JS (все модули в одном
 // <script type="module">) и каталоги переводов (locales/*.json) инлайнятся; каждый файл — блок с баннером.
+// Вендоры (panel/vendor/) — отдельным путём bundleVendor, каждый в своей области видимости.
 // Запуск после правки исходников панели: node tools/build.mjs; проверка свежести без записи: --check (гейт).
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -46,6 +47,10 @@ export const MODULES = [
   'layouts/tab.js',
   'app.js',
 ];
+
+// Вендоры (ADR 0014 п. 7): пакеты под panel/<dir>/, каждый — в своей области видимости, наружу один объект экспортов
+// `__vendor_<name>`. Страница: вендоры → i18n.js → MODULES. Обновление пакета — node tools/vendor.mjs.
+export const VENDORS = [{ name: 'query-core', dir: 'vendor/query-core', entry: 'index.js' }];
 
 // Каскадные слои панели в порядке приоритета (ADR 0011): позже объявленный слой перекрывает ранний независимо от
 // специфичности селектора. theme — только цвета, tokens — размеры и шрифты, base — сброс, шапка, анимации,
@@ -118,6 +123,140 @@ export function bundleModules(modules) {
   return `${parts.join('\n\n')}\n`;
 }
 
+const V_IMPORT = /^import \{([^}]*)\} from "([^"]+)";[ \t]*\r?\n/gm;
+const V_EXPORT = /^export \{([^}]*)\};[ \t]*(?:\r?\n|$)/gm;
+const V_LEFTOVER = /^(?:import|export)\b/m;
+const SOURCE_MAP = /^\/\/# sourceMappingURL=.*$/gm;
+const NODE_ENV = /\bprocess\.env\.NODE_ENV\b/g;
+
+/** `a, b as c` → [['a', 'a'], ['b', 'c']] (исходное имя, имя на другой стороне). */
+const specifiers = (list) =>
+  list
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((s) => {
+      const [from, to = from] = s.split(/\s+as\s+/);
+      return [from, to];
+    });
+
+const escapeRe = (s) => s.replace(/[$.*+?^{}()|[\]\\]/g, '\\$&');
+
+/**
+ * Вендор → `const __vendor_<name> = (() => { … return <экспорты entry>; })();`. Каждый файл пакета — функция-модуль
+ * (`const __m_<файл> = (() => { const { импорты } = __m_<другой>; …код; return { экспорты }; })();`) в порядке графа
+ * импортов, поэтому одноимённые `getDefaultState` и `isServer` разных файлов не пересекаются и наружу не видны. Понимает
+ * только форму ESM из build/modern: `import { a, b as c } from "./x.js";` и `export { a, b as c };` — остальное ошибка.
+ * `process.env.NODE_ENV` → `"production"`, комментарий sourceMappingURL срезан, исходное форматирование сохранено.
+ * @param {{ name: string, dir: string, entry: string }} vendor запись VENDORS
+ * @param {{ file: string, source: string }[]} files все .js пакета (posix-пути от каталога вендора)
+ * @param {string} license текст LICENSE: MIT требует нотис в копиях, поэтому едет комментарием в страницу
+ */
+export function bundleVendor({ name, dir, entry }, files, license) {
+  const varOf = (file) => `__m_${file.replace(/\.js$/, '').replace(/\W/g, '_')}`;
+  const mods = new Map();
+  for (const { file, source } of files) {
+    const where = `${dir}/${file}`;
+    const imports = [...source.matchAll(V_IMPORT)].map((m) => ({
+      names: specifiers(m[1]),
+      target: path.posix.join(path.posix.dirname(file), m[2]),
+    }));
+    const exports = [...source.matchAll(V_EXPORT)].flatMap((m) => specifiers(m[1]));
+    const code = source
+      .replace(V_IMPORT, '')
+      .replace(V_EXPORT, '')
+      .replace(SOURCE_MAP, '')
+      .replace(NODE_ENV, '"production"')
+      .trim();
+    if (V_LEFTOVER.test(code)) {
+      throw new Error(
+        `${where}: import/export не в форме { a, b as c } — поддержите её в bundleVendor (tools/build.mjs)`,
+      );
+    }
+    if (/\bprocess\.env\b/.test(code)) {
+      throw new Error(`${where}: process.env кроме NODE_ENV — в браузере его нет`);
+    }
+    // Деструктуризация импорта — снимок значения, переприсваиваемый экспорт устарел бы молча (n++, n = 1 в функции…).
+    // Поэтому экспортом допускаются только неизменяемые объявления; реэкспорт импортированного имени — тоже.
+    for (const [local] of exports) {
+      const name = escapeRe(local);
+      const declared = new RegExp(
+        `^(?:(?:async )?function\\*? |const |class )${name}\\b|^var ${name} = (?:class\\b|(?:async )?function\\b|\\{)`,
+        'm',
+      );
+      if (!imports.some(({ names }) => names.some(([, to]) => to === local)) && !declared.test(code)) {
+        throw new Error(
+          `${where}: экспорт ${local} — не const/function/class/var X = class|function|{: деструктуризация импорта потеряет живую связь`,
+        );
+      }
+    }
+    mods.set(file, { imports, exports, code });
+  }
+  if (!mods.has(entry)) {
+    throw new Error(`${dir}/${entry}: entry вендора ${name} не найден`);
+  }
+
+  const order = [];
+  const state = new Map();
+  const visit = (file, chain) => {
+    if (state.get(file) === 'done') {
+      return;
+    }
+    if (state.get(file) === 'open') {
+      throw new Error(
+        `${dir}: цикл импортов ${[...chain, file].join(' → ')} — вендор в функциях-модулях его не держит`,
+      );
+    }
+    state.set(file, 'open');
+    for (const { target } of mods.get(file).imports) {
+      if (!mods.has(target)) {
+        throw new Error(`${dir}/${file}: импорт ${target} — файла нет в вендоре`);
+      }
+      visit(target, [...chain, file]);
+    }
+    state.set(file, 'done');
+    order.push(file);
+  };
+  visit(entry, []);
+  const unreachable = [...mods.keys()].filter((f) => !state.has(f));
+  if (unreachable.length) {
+    throw new Error(`${dir}: ${unreachable.join(', ')} не достижимы из ${entry} — лишние файлы, пересоберите вендор`);
+  }
+
+  const blocks = order.map((file) => {
+    const { imports, exports, code } = mods.get(file);
+    const head = imports.map(({ names, target }) => {
+      const have = new Set(mods.get(target).exports.map(([, outer]) => outer));
+      for (const [outer] of names) {
+        if (!have.has(outer)) {
+          throw new Error(`${dir}/${file}: ${target} не экспортирует ${outer}`);
+        }
+      }
+      const list = names.map(([outer, local]) => (outer === local ? outer : `${outer}: ${local}`));
+      return `const { ${list.join(', ')} } = ${varOf(target)};`;
+    });
+    const tail = exports.length
+      ? [`return { ${exports.map(([local, outer]) => (local === outer ? local : `${outer}: ${local}`)).join(', ')} };`]
+      : [];
+    return `${banner(`${dir}/${file}`)}\nconst ${varOf(file)} = (() => {\n${[...head, code, ...tail].join('\n')}\n})();`;
+  });
+  if (license.includes('*/')) {
+    throw new Error(`${dir}/LICENSE: «*/» оборвёт комментарий`);
+  }
+  const v = `__vendor_${name.replace(/\W/g, '_')}`;
+  return `${banner(`${dir}/LICENSE`)}\n/*\n${license.trim()}\n*/\nconst ${v} = (() => {\n${blocks.join('\n\n')}\n\nreturn ${varOf(entry)};\n})();\n`;
+}
+
+/** Все файлы вендора: .js (posix-пути от его каталога) и LICENSE. */
+export function readVendor({ dir }) {
+  const list = (rel = '') =>
+    readdirSync(path.join(panel, dir, rel), { withFileTypes: true }).flatMap((e) => {
+      const p = path.posix.join(rel, e.name);
+      return e.isDirectory() ? list(p) : e.name.endsWith('.js') ? [p] : [];
+    });
+  return { files: list().map((file) => ({ file, source: read(`${dir}/${file}`) })), license: read(`${dir}/LICENSE`) };
+}
+
 /** Все .css под panel/ (posix-пути относительно panel/). */
 export function listCss(dir = panel, rel = '') {
   return readdirSync(path.join(dir, rel), { withFileTypes: true }).flatMap((e) => {
@@ -156,9 +295,9 @@ export function bundleStyles(styles, sources, layers = LAYERS) {
 
 /**
  * Подставить протокол в код модулей, при `i18n` — каталоги в i18n.js (без `export`) перед ним в тот же модуль,
- * и экранировать закрывающие теги, которые оборвали бы инлайн-блок.
+ * при `vendor` — код вендоров самым первым, и экранировать закрывающие теги, которые оборвали бы инлайн-блок.
  */
-export function prepareAssets(css, js, requests = REQUESTS, i18n) {
+export function prepareAssets(css, js, requests = REQUESTS, i18n, vendor = '') {
   if (!PROTOCOL.test(js)) {
     throw new Error('модули панели: нет плейсхолдера /*@protocol*/ … /*@end*/ (core/transport.js)');
   }
@@ -171,6 +310,9 @@ export function prepareAssets(css, js, requests = REQUESTS, i18n) {
       .replace(CATALOGS, () => `/*@catalogs*/ ${JSON.stringify(i18n.catalogs, null, 2)} /*@end*/`)
       .replace(EXPORT, '');
     code = `${banner('i18n.js')}\n${head.trim()}\n\n${code}`;
+  }
+  if (vendor) {
+    code = `${vendor}\n${code}`;
   }
   return {
     css: css.replace(/<\/style/gi, '<\\/style'),
@@ -188,7 +330,7 @@ export function inlinePage(html, css, js, src) {
     .replace(
       '<head>',
       () =>
-        `<head>\n    <!-- Сгенерировано tools/build.mjs из ${src}, стилей (STYLES), i18n.js, locales/*.json и модулей панели (MODULES). Не редактировать. -->`,
+        `<head>\n    <!-- Сгенерировано tools/build.mjs из ${src}, стилей (STYLES), вендоров (VENDORS), i18n.js, locales/*.json и модулей панели (MODULES). Не редактировать. -->`,
     );
 }
 
@@ -196,10 +338,17 @@ export function inlinePage(html, css, js, src) {
 export function build() {
   const modules = MODULES.map((file) => ({ file, source: read(file) }));
   const sources = Object.fromEntries(listCss().map((f) => [f, read(f)]));
-  const { css, js } = prepareAssets(bundleStyles(STYLES, sources), bundleModules(modules), REQUESTS, {
-    js: read('i18n.js'),
-    catalogs: readCatalogs(),
-  });
+  const vendor = VENDORS.map((v) => {
+    const { files, license } = readVendor(v);
+    return bundleVendor(v, files, license);
+  }).join('\n');
+  const { css, js } = prepareAssets(
+    bundleStyles(STYLES, sources),
+    bundleModules(modules),
+    REQUESTS,
+    { js: read('i18n.js'), catalogs: readCatalogs() },
+    vendor,
+  );
   return Object.fromEntries(
     PAGES.map(([src, out]) => {
       return [out, inlinePage(read(src), css, js, src)];

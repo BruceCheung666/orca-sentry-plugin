@@ -49,10 +49,22 @@ test('build --check: устаревший или отсутствующий со
   assert.deepEqual(staleOutputs(), [], 'закоммиченная сборка свежая');
 });
 
-test('build: каждый исходник — блок под своим баннером, в порядке STYLES, затем i18n.js и MODULES', () => {
+test('build: каждый исходник — блок под своим баннером, в порядке STYLES, вендоров, i18n.js и MODULES', () => {
   for (const [out, html] of Object.entries(build())) {
     const order = [...html.matchAll(/^\/\* ==== panel\/(\S+) ==== \*\/$/gm)].map((m) => m[1]);
-    assert.deepEqual(order, [...STYLES.map(([, f]) => f), 'i18n.js', ...MODULES], `${out}: баннеры`);
+    const vendors = order.filter((f) => f.startsWith('vendor/'));
+    assert.deepEqual(
+      order.filter((f) => !f.startsWith('vendor/')),
+      [...STYLES.map(([, f]) => f), 'i18n.js', ...MODULES],
+      `${out}: баннеры`,
+    );
+    const vendorsAt = order.indexOf(vendors[0]);
+    assert.deepEqual(
+      order.slice(vendorsAt, vendorsAt + vendors.length),
+      vendors,
+      `${out}: вендоры идут подряд, перед i18n.js`,
+    );
+    assert.ok(order.indexOf('i18n.js') === vendorsAt + vendors.length, `${out}: i18n.js сразу за вендорами`);
   }
   assert.equal(banner('views/issues.js'), '/* ==== panel/views/issues.js ==== */');
 });

@@ -1,3 +1,5 @@
 # Сборка tools/build.mjs (ADR 0011): правится через исходники panel/, в диффах GitHub сворачивается.
 panel/sidebar.html linguist-generated=true
 panel/tab-built.html linguist-generated=true
+# Вендор (tools/vendor.mjs): чужой код, в языковой статистике и диффах не учитывается.
+panel/vendor/** linguist-vendored
