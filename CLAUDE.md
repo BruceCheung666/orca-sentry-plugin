@@ -64,6 +64,11 @@ capabilities), `worker/main.mjs` (активация, `orca.panels.handle` хе�
   trailing commas): тело `if/for/while/else` — всегда в фигурных скобках, без однострочников
   (`useBlockStatements`); без comma-оператора в стрелках. Не спорить с форматтером —
   `bun run format`.
+- **Тексты — сразу English + Русский** (решение владельца 2026-12-17, с ORC-11): любая
+  новая или изменённая строка для пользователя — через `t('область.ключ')`, ключ в обоих
+  каталогах `locales/en.json` и `locales/ru.json` (формат i18next, как у Orca: `{{name}}`,
+  плюралы `_one/_few/_many/_other`); язык — из `window.orca.locale`, своей настройки нет.
+  Литерал текста в UI или строка только в одном каталоге — дефект ревью.
 
 ## Guardrails
 

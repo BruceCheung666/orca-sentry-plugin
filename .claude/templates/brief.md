@@ -19,6 +19,8 @@ coordinator.md §2.1. Плейсхолдеры {{...}} заменить; пус�
 {{forbidden}}
 - Версию в `orca-plugin.json`; собранные `panel/sidebar.html`, `panel/tab-built.html`
   руками (только через `node tools/build.mjs`); capabilities манифеста без решения в тикете.
+- Текстовые литералы в UI мимо `t()`; ключ только в одном из `locales/en.json` / `locales/ru.json`
+  (каждая новая строка — сразу в оба, CLAUDE.md «Тексты — сразу English + Русский»).
 
 ## Горячие файлы
 
