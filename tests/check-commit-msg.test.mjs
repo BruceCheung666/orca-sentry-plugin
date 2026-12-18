@@ -5,7 +5,7 @@ import { checkCommitMessage } from '../tools/check-commit-msg.mjs';
 test('commit-msg: accepts the type(orc-N): action format with a body', () => {
   assert.deepEqual(checkCommitMessage('feat(orc-3): add issues list\n\n- list, search, filters\n'), []);
   assert.deepEqual(checkCommitMessage('docs: adapt agent process from platform'), []);
-  assert.deepEqual(checkCommitMessage('release: 1.0.0'), []);
+  assert.deepEqual(checkCommitMessage('release: v1.0.0'), []);
   assert.deepEqual(checkCommitMessage('release: bundle v1.0.0'), []);
   assert.deepEqual(checkCommitMessage('bug(lsdpl-12): x'), [], 'the old platform scope is allowed');
   assert.deepEqual(

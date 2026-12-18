@@ -156,7 +156,7 @@ Owner: "huge sheets of scripts inside html are unreadable".
    Installing by Git URL reads the commit's blobs (`git ls-tree`/`cat-file`) without a build step, so the pages are needed in
    the commit that gets the tag; and in every ticket commit they gave diffs of thousands of lines and conflicts.
    Now `panel/sidebar.html` and `panel/tab-built.html` are in `.gitignore`, `main` does not contain them (`.gitattributes`
-   has no `linguist-generated` for them). `node tools/release.mjs --git`, after the version commit (`release: X.Y.Z`,
+   has no `linguist-generated` for them). `node tools/release.mjs --git`, after the version commit (`release: vX.Y.Z`,
    on the branch), does detached HEAD → `node tools/build.mjs` → `git add -f` of the two pages → the commit
    `release: bundle vX.Y.Z` → an annotated tag `vX.Y.Z`; the branch stays on the version commit. Before tagging the
    script checks that both pages are in the commit and that `orca plugin validate .` and `orca plugin release-entry .` pass.

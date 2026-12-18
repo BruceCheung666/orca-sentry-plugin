@@ -185,7 +185,7 @@ export function releaseGit(plan, { root, ...rest }) {
   }
   applyRelease(plan, { root });
   git(root, 'add', '-A', '--', 'orca-plugin.json', 'CHANGELOG.md', '.changeset');
-  git(root, 'commit', '-m', `release: ${plan.to}`);
+  git(root, 'commit', '-m', `release: ${tag}`);
   return releaseBundle({ root, to: plan.to, ...rest });
 }
 

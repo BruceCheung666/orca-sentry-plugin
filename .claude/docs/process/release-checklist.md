@@ -108,7 +108,7 @@ picture changed. Regenerate only before a release, after the UI changed.
    (`release-entry` needs the built pages **committed** at HEAD, so before the release commit exists it fails with "HEAD has no
    installable release" — that is expected; `release.mjs` runs it on the release commit.)
 4. **Release**: `node tools/release.mjs --git` — applies the changesets (version in `orca-plugin.json`, `CHANGELOG.md`), makes the
-   version commit `release: X.Y.Z` on `main` and the release commit `release: bundle vX.Y.Z` with the built panel pages on a detached
+   version commit `release: vX.Y.Z` on `main` and the release commit `release: bundle vX.Y.Z` with the built panel pages on a detached
    HEAD, runs the validation of step 3 and creates the annotated tag `vX.Y.Z`. On a refusal there is **no tag**: the version commit stays
    on the branch and the changesets are already applied (deleted), so a plain rerun of `release.mjs --git` would fail. The only way back:
    with the owner's consent `git reset --hard HEAD~1` (restores the changesets and the old version), fix the cause, rerun.

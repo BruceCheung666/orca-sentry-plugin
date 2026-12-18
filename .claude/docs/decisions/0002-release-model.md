@@ -28,7 +28,7 @@ the release assembles the version".
    `.changeset/*.md`, takes the maximum level, bumps `version`, adds to
    `CHANGELOG.md` a section `## X.Y.Z — YYYY-MM-DD` with the descriptions, deletes the applied
    files. `--dry-run` prints the result without writing. With `--git` (ORC-32) the script itself makes the commit
-   `release: X.Y.Z` and a release commit with the panel build under the tag `vX.Y.Z`
+   `release: vX.Y.Z` and a release commit with the panel build under the tag `vX.Y.Z`
    (ADR 0011, ORC-21 addendum); push — the coordinator, on the owner's word (coordinator.md §4). Before the tag the script
    refuses on `orca plugin validate --json` errors or warnings; the order of steps and the listing check —
    [process/release-checklist.md](../process/release-checklist.md) (ORC-54).
