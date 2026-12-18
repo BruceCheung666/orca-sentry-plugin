@@ -20,6 +20,9 @@ export const REQUESTS = Object.freeze({
   membersList: 'members.list',
   teamsList: 'teams.list',
   usersMe: 'users.me',
+  skipsList: 'skips.list',
+  skipsAdd: 'skips.add',
+  skipsRemove: 'skips.remove',
   tabOpen: 'tab.open',
   frameOpen: 'frame.open',
 });

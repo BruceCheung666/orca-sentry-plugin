@@ -237,6 +237,25 @@
   background: var(--raised);
   animation: pulse 1.1s ease-in-out infinite alternate;
 }
+/* "N skipped · Show": locally hidden issues (ORC-53); shown ones are dimmed */
+.skip-bar {
+  padding: 4px 10px 0;
+}
+.skip-toggle {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--t3);
+  font-size: 11.5px;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--t1);
+  }
+}
+.skipped .issue {
+  opacity: 0.55;
+}
 .more-row {
   display: flex;
   justify-content: center;

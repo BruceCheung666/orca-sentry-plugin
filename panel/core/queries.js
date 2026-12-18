@@ -70,6 +70,8 @@ export const keys = {
   issuesOf: (connectionId) => [REQ.issuesList, { connectionId }],
   projects: (connectionId) => [REQ.projectsList, { connectionId }],
   environments: (connectionId) => [REQ.environmentsList, { connectionId }],
+  /** Local "Skip for 24 h" records of the connection: { items: [{ id, until }] } (ORC-53). */
+  skips: (connectionId) => [REQ.skipsList, { connectionId }],
 };
 
 export const DEFAULT_FILTERS = Object.freeze({
@@ -81,7 +83,13 @@ export const DEFAULT_FILTERS = Object.freeze({
 });
 
 /** Initial state of store `list`; connectionId is the connection it was built for (a different one resets it). */
-export const listState = () => ({ connectionId: null, filters: { ...DEFAULT_FILTERS }, selectedId: null, scroll: 0 });
+export const listState = () => ({
+  connectionId: null,
+  filters: { ...DEFAULT_FILTERS },
+  selectedId: null,
+  scroll: 0,
+  showSkipped: false,
+});
 
 /** Initial state of store `card`: collapsed sections and the connection the card was opened with (the route has none). */
 export const cardState = () => ({ closed: [], connectionId: null });
@@ -105,6 +113,15 @@ export function listItems(data) {
     }
   }
   return out;
+}
+
+/** List rows split by the local skips: { shown, skipped }; a record past its `until` no longer hides anything. */
+export function splitSkipped(rows, skips, now = Date.now()) {
+  const active = new Set((skips?.items ?? []).filter((s) => s.until > now).map((s) => String(s.id)));
+  return {
+    shown: rows.filter((r) => !active.has(r.id)),
+    skipped: rows.filter((r) => active.has(r.id)),
+  };
 }
 
 /** Infinite-list data with fn applied to the rows; if fn returns the same row it stays (identity for diff). */

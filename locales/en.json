@@ -134,6 +134,10 @@
     "emptyHint": "Change the query, filters or period.",
     "loadMore": "More",
     "loadingMore": "Loading…",
+    "skippedShow_one": "{{count, number}} skipped · Show",
+    "skippedShow_other": "{{count, number}} skipped · Show",
+    "skippedHide_one": "{{count, number}} skipped · Hide",
+    "skippedHide_other": "{{count, number}} skipped · Hide",
     "search": "Search issues",
     "searchHint": "Sentry search syntax: is:unresolved, level:error, assigned:me, release:latest, free text",
     "backToList": "Back to issues"
@@ -281,6 +285,11 @@
     "bookmark": "Bookmark",
     "unbookmark": "Remove bookmark",
     "markSeen": "Mark as seen",
+    "undo": "Undo",
+    "undoUnavailable": "Undo unavailable: the issue has already changed",
+    "skip": "Skip for 24 h",
+    "skipHint": "Hide the issue from your list for 24 hours. Nothing changes in Sentry.",
+    "unskip": "Unskip",
     "timeoutRechecked": "Sentry did not respond in time — the action may have been applied; re-reading the issue",
     "done": {
       "resolved": "Resolved",
@@ -291,7 +300,10 @@
       "unassigned": "Unassigned",
       "bookmarked": "Bookmarked",
       "unbookmarked": "Bookmark removed",
-      "seen": "Marked as seen"
+      "seen": "Marked as seen",
+      "undone": "Action undone",
+      "skipped": "Hidden for 24 h",
+      "unskipped": "Back in the list"
     }
   },
   "tab": {

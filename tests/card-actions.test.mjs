@@ -108,7 +108,13 @@ const reset = () => {
 };
 const changed = (ctx, ids, connectionId) => refreshChanged({ ids, connectionId }, ctx);
 const updates = (calls) => calls.filter((c) => c[0] === REQ.issuesUpdate);
-const toastTexts = () => toastsEl.children.map((t) => t.text);
+// The message is the `.grow` block; the "Undo" button text is not part of it.
+const toastTexts = () => toastsEl.children.map((t) => t.querySelector('.grow').text);
+const undoButton = () => toastsEl.querySelector('.toast-act');
+const clickUndo = async () => {
+  undoButton().emit('click', { stopPropagation() {} });
+  await tick();
+};
 const buttons = (main) => main.current.$('.card-actions').querySelectorAll('.btn');
 const statusOf = (query, id = '1') => query.get(keys.issue('c1', id)).status;
 
@@ -378,4 +384,230 @@ test('issues.changed: busy ids (own action in flight) are not re-read', async ()
   await tick();
   await changed(ctx, ['31'], 'c1');
   assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 2, 'after the action — read');
+});
+
+// --- Undo (ORC-53): the toast of a successful action carries "Undo"; the inverse comes from the cache read before the action ---
+
+/** Seeds the card cache with an issue and returns the PUT handler that answers with the patched fields. */
+const seedCard = (query, id, extra) => query.client.setQueryData(keys.issue('c1', id), issueOf(id, extra));
+const echo = (id, extra) => () => ({ updated: [issueOf(id, extra)] });
+const patchesOf = (calls) => updates(calls).map((c) => c[1].patch);
+
+for (const [name, run, seed, after] of [
+  ['Resolve', (a, id) => a.resolve([id], null, 'c1'), {}, { status: 'resolved', substatus: null }],
+  [
+    'Resolve in next release',
+    (a, id) => a.resolveNextRelease([id], null, 'c1'),
+    {},
+    { status: 'resolved', substatus: null },
+  ],
+  [
+    'Archive until escalating',
+    (a, id) => a.archiveUntilEscalating([id], null, 'c1'),
+    {},
+    { status: 'ignored', substatus: 'archived_until_escalating' },
+  ],
+  [
+    'Archive for 24 h',
+    (a, id) => a.archiveFor([id], 1440, 'c1'),
+    {},
+    { status: 'ignored', substatus: 'archived_until_condition_met' },
+  ],
+]) {
+  test(`Undo after ${name}: the toast has "Undo", a click sends status unresolved and puts it into the cache`, async () => {
+    reset();
+    const id = String(100 + name.length);
+    const { query, calls } = setup(
+      base({
+        [REQ.issuesUpdate]: (_input, n) =>
+          n === 1 ? echo(id, after)() : echo(id, { status: 'unresolved', substatus: 'ongoing' })(),
+      }),
+    );
+    seedCard(query, id, seed);
+    await run(actions, id);
+    await tick();
+    assert.ok(undoButton(), 'the toast carries the button');
+    await clickUndo();
+    assert.deepEqual(patchesOf(calls).at(-1), { status: 'unresolved' });
+    assert.equal(updates(calls).length, 2);
+    assert.equal(statusOf(query, id), 'unresolved');
+    assert.deepEqual(toastTexts().at(-1), 'actions.done.undone');
+    assert.equal(undoButton(), null, 'Undo of an Undo is not offered');
+  });
+}
+
+test('Undo after Bookmark: the opposite value; after Remove bookmark — back to true', async () => {
+  reset();
+  const { query, calls } = setup(base({ [REQ.issuesUpdate]: () => ({ updated: [] }) }));
+  seedCard(query, '111');
+  await actions.bookmark(['111'], true, 'c1');
+  await clickUndo();
+  assert.deepEqual(patchesOf(calls), [{ isBookmarked: true }, { isBookmarked: false }]);
+  assert.equal(query.get(keys.issue('c1', '111')).isBookmarked, false);
+  await actions.bookmark(['111'], false, 'c1');
+  await clickUndo();
+  assert.deepEqual(patchesOf(calls).slice(2), [{ isBookmarked: false }, { isBookmarked: true }]);
+});
+
+test('Undo after Assign: the previous assignee from the cache (before the action), or unassign if there was none; the cache gets it back', async () => {
+  reset();
+  const { query, calls } = setup(base({ [REQ.issuesUpdate]: () => ({ updated: [] }) }));
+  const ann = { type: 'user', id: '5', name: 'Ann' };
+  const team = { type: 'team', id: '8', name: 'web' };
+  seedCard(query, '121', { assignedTo: ann });
+  seedCard(query, '122');
+  await actions.assign(['121'], team, 'c1');
+  assert.deepEqual(query.get(keys.issue('c1', '121')).assignedTo, team);
+  await clickUndo();
+  assert.deepEqual(patchesOf(calls), [{ assignedTo: 'team:8' }, { assignedTo: 'user:5' }]);
+  assert.deepEqual(query.get(keys.issue('c1', '121')).assignedTo, ann, 'the previous assignee is back in the cache');
+  await actions.assign(['122'], ann, 'c1');
+  await clickUndo();
+  assert.deepEqual(patchesOf(calls).slice(2), [{ assignedTo: 'user:5' }, { assignedTo: '' }]);
+  assert.equal(query.get(keys.issue('c1', '122')).assignedTo, null);
+});
+
+test('Undo: the previous value is read from a list row too; with no copy of the issue in the panel — no Undo for Assign', async () => {
+  reset();
+  const { query, calls } = setup(base({ [REQ.issuesUpdate]: () => ({ updated: [] }) }));
+  const ann = { type: 'user', id: '5', name: 'Ann' };
+  query.client.setQueryData(LIST_KEY, {
+    pages: [{ items: [issueOf('131', { assignedTo: ann })], next: null }],
+    pageParams: [undefined],
+  });
+  await actions.assign(['131'], null, 'c1');
+  await clickUndo();
+  assert.deepEqual(patchesOf(calls), [{ assignedTo: '' }, { assignedTo: 'user:5' }]);
+  assert.deepEqual(listRow(query, '131').assignedTo, ann);
+  toastsEl.replaceChildren();
+  await actions.assign(['132'], ann, 'c1');
+  assert.equal(undoButton(), null, 'nothing known about the previous assignee');
+});
+
+test('Undo after Unresolve: back to resolved or to a restorable archive; an archive for a duration is not restorable — no button', async () => {
+  reset();
+  const { query, calls } = setup(base({ [REQ.issuesUpdate]: () => ({ updated: [] }) }));
+  seedCard(query, '141', { status: 'resolved', substatus: null });
+  seedCard(query, '142', { status: 'ignored', substatus: 'archived_forever' });
+  seedCard(query, '143', { status: 'ignored', substatus: 'archived_until_condition_met' });
+  await actions.unresolve(['141'], null, 'c1');
+  await clickUndo();
+  await actions.unresolve(['142'], null, 'c1');
+  await clickUndo();
+  assert.deepEqual(patchesOf(calls), [
+    { status: 'unresolved' },
+    { status: 'resolved' },
+    { status: 'unresolved' },
+    { status: 'ignored', substatus: 'archived_forever' },
+  ]);
+  toastsEl.replaceChildren();
+  await actions.unresolve(['143'], null, 'c1');
+  assert.equal(undoButton(), null);
+});
+
+test('Undo error: an error toast, the cache is back at the state after the action, the issue is re-read from Sentry, nothing stays busy', async () => {
+  reset();
+  const { query, calls } = setup(
+    base({
+      [REQ.issuesUpdate]: (_input, n) =>
+        n === 1
+          ? echo('151', { status: 'resolved', substatus: null })()
+          : Promise.reject(fail('sentry_unavailable', 'down')),
+      [REQ.issuesGet]: () => issueOf('151', { status: 'resolved', substatus: null, title: 'Server state' }),
+    }),
+  );
+  seedCard(query, '151');
+  query.client.setQueryData(LIST_KEY, { pages: [{ items: [issueOf('151')], next: null }], pageParams: [undefined] });
+  await actions.resolve(['151'], null, 'c1');
+  await clickUndo();
+  await tick();
+  assert.ok(toastTexts().includes('[sentry_unavailable] down'), 'the error toast');
+  assert.equal(statusOf(query, '151'), 'resolved', 'not stuck in the optimistic unresolved');
+  assert.equal(listRow(query, '151').status, 'resolved');
+  assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 1, 'the issue is re-read after the failed Undo');
+  assert.equal(query.get(keys.issue('c1', '151')).title, 'Server state');
+  // not busy: the next action on the issue goes through
+  await actions.unresolve(['151'], null, 'c1');
+  assert.equal(updates(calls).length, 3);
+});
+
+test('Undo on another connection (switched in the meantime) sends nothing', async () => {
+  reset();
+  const { ctx, query, calls } = setup(base({ [REQ.issuesUpdate]: () => ({ updated: [] }) }));
+  seedCard(query, '161');
+  await actions.resolve(['161'], null, 'c1');
+  query.client.setQueryData(keys.connections(), {
+    connections: [CONN, { ...CONN, id: 'c2' }],
+    activeId: 'c2',
+  });
+  ctx.stores.conn.set({ activeId: 'c2' }, 'test');
+  await clickUndo();
+  assert.equal(updates(calls).length, 1);
+  assert.equal(toastTexts().at(-1), 'actions.undoUnavailable', 'the user is told why nothing happened');
+});
+
+const clickUndoOf = async (toastIndex) => {
+  toastsEl.children[toastIndex].querySelector('.toast-act').emit('click', { stopPropagation() {} });
+  await tick();
+};
+
+test('A stale Undo: Assign A→B, then Assign C — the old Undo (back to A) is not sent, a toast explains; the newer one still works', async () => {
+  reset();
+  const { query, calls } = setup(base({ [REQ.issuesUpdate]: () => ({ updated: [] }) }));
+  const a = { type: 'user', id: '1', name: 'A' };
+  const b = { type: 'user', id: '2', name: 'B' };
+  const c = { type: 'team', id: '3', name: 'C' };
+  seedCard(query, '171', { assignedTo: a });
+  await actions.assign(['171'], b, 'c1');
+  await actions.assign(['171'], c, 'c1');
+  assert.equal(updates(calls).length, 2);
+  await clickUndoOf(0);
+  assert.equal(updates(calls).length, 2, 'the request did not go out');
+  assert.equal(toastTexts().at(-1), 'actions.undoUnavailable');
+  assert.deepEqual(query.get(keys.issue('c1', '171')).assignedTo, c, 'the newer state is intact');
+  await clickUndoOf(0); // the first toast is gone after its click; index 0 is now the newer one
+  assert.deepEqual(patchesOf(calls).at(-1), { assignedTo: 'user:2' }, 'the newer Undo goes back to B');
+});
+
+test('A stale Undo: Resolve, then Archive — the old Undo is not sent', async () => {
+  reset();
+  const { query, calls } = setup(base({ [REQ.issuesUpdate]: () => ({ updated: [] }) }));
+  seedCard(query, '181');
+  await actions.resolve(['181'], null, 'c1');
+  await actions.archiveUntilEscalating(['181'], null, 'c1');
+  await clickUndoOf(0);
+  assert.equal(updates(calls).length, 2);
+  assert.equal(statusOf(query, '181'), 'ignored');
+  assert.equal(toastTexts().at(-1), 'actions.undoUnavailable');
+});
+
+test('A stale Undo: the issue was changed from outside (another panel wrote the card cache: archive → forever) — not sent', async () => {
+  reset();
+  const { query, calls } = setup(base({ [REQ.issuesUpdate]: () => ({ updated: [] }) }));
+  seedCard(query, '191');
+  await actions.archiveUntilEscalating(['191'], null, 'c1');
+  query.client.setQueryData(
+    keys.issue('c1', '191'),
+    issueOf('191', { status: 'ignored', substatus: 'archived_forever' }),
+  );
+  await clickUndoOf(0);
+  assert.equal(updates(calls).length, 1);
+  assert.equal(toastTexts().at(-1), 'actions.undoUnavailable');
+});
+
+test('A stale Undo: an action on the issue is in flight — Undo is not sent', async () => {
+  reset();
+  const gate = deferred();
+  const { query, calls } = setup(
+    base({ [REQ.issuesUpdate]: (_input, n) => (n === 1 ? { updated: [] } : gate.promise) }),
+  );
+  seedCard(query, '201');
+  await actions.resolve(['201'], null, 'c1');
+  const second = actions.bookmark(['201'], true, 'c1');
+  await tick();
+  await clickUndoOf(0);
+  assert.equal(updates(calls).length, 2, 'only Resolve and the pending Bookmark');
+  assert.equal(toastTexts().at(-1), 'actions.undoUnavailable');
+  gate.resolve({ updated: [] });
+  await second;
 });

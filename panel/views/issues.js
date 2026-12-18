@@ -2,7 +2,15 @@ import { t } from '../i18n.js';
 import { Component } from '../../kit/panel/component.js';
 import { clear, h, icon } from '../core/dom.js';
 import { errCode, errText } from '../core/errors.js';
-import { CONNECTIONS_OPTS, keys, listCursor, listItems, listState, notifyState } from '../core/queries.js';
+import {
+  CONNECTIONS_OPTS,
+  keys,
+  listCursor,
+  listItems,
+  listState,
+  notifyState,
+  splitSkipped,
+} from '../core/queries.js';
 import { settleConn } from '../core/conn.js';
 import { route } from '../core/router.js';
 import { viewConnections } from './connections.js';
@@ -141,6 +149,13 @@ export class IssueList extends Component {
       t('issues.loadMore'),
     );
     this.more = h('div', { class: 'more-row' }, this.moreBtn);
+    // "N skipped · Show": locally hidden issues (ORC-53); a click shows them dimmed, a second one hides them again.
+    this.skipBtn = h('button', {
+      class: 'skip-toggle',
+      type: 'button',
+      onClick: () => this.ctx.stores.list.set((s) => ({ showSkipped: !s.showSkipped }), 'list/showSkipped'),
+    });
+    this.skipBar = h('div', { class: 'skip-bar', hidden: true }, this.skipBtn);
     return h(
       'div',
       { class: 'view issues-view' },
@@ -158,6 +173,7 @@ export class IssueList extends Component {
         ),
         h('div', { class: 'slot-root notify-slot' }),
       ),
+      this.skipBar,
       h('div', { class: 'issue-list' }),
     );
   }
@@ -195,10 +211,19 @@ export class IssueList extends Component {
     this.environments = this.query({ key: keys.environments(connectionId), staleTime: LOOKUPS_STALE_MS }, () =>
       this.drawLookups(),
     );
+    // A skips failure is not shown: the list then simply has nothing hidden (the next focus refresh retries).
+    this.skips = this.query({ key: keys.skips(connectionId), staleTime: FOCUS_REFRESH_MS, refetchOnFocus: true }, () =>
+      this.onSkips(),
+    );
     this.watch(
       list,
       (s) => s.filters,
       (filters) => this.onFilters(filters),
+    );
+    this.watch(
+      list,
+      (s) => s.showSkipped,
+      () => this.draw(),
     );
     this.child(NotifyBar, { connectionId }, this.$('.notify-slot'));
     this.draw();
@@ -226,10 +251,24 @@ export class IssueList extends Component {
     }
   }
 
+  onSkips() {
+    if (this.skips.result.data !== this.shownSkips) {
+      this.draw();
+    }
+  }
+
+  drawSkipBar(count) {
+    const showing = this.ctx.stores.list.get().showSkipped;
+    this.skipBar.hidden = count === 0;
+    this.skipBtn.replaceChildren(t(showing ? 'issues.skippedHide' : 'issues.skippedShow', { count }));
+  }
+
   draw() {
     const r = this.issues.result;
     this.shown = r;
+    this.shownSkips = this.skips.result.data;
     if (r.data === undefined) {
+      this.drawSkipBar(0);
       this.dropRows();
       clear(this.listEl);
       this.listEl.append(...(r.error ? [this.failedView(r.error)] : this.skeleton()));
@@ -247,12 +286,17 @@ export class IssueList extends Component {
       this.clearedAt = r.updatedAt;
       this.ctx.stores.notify.set({ unseen: 0 }, 'notify/seen');
     }
-    if (items.length === 0) {
+    // Locally skipped issues (ORC-53) are hidden; "N skipped" counts those of the loaded list only, so it matches the rows hidden here.
+    const { shown, skipped } = splitSkipped(items, this.skips.result.data);
+    this.drawSkipBar(skipped.length);
+    const rows = this.ctx.stores.list.get().showSkipped ? items : shown;
+    // All loaded rows skipped but more pages exist: no "empty" message, the bar and "More" stay (the rest may be visible).
+    if (rows.length === 0 && !this.issues.hasNext) {
       this.dropRows();
       clear(this.listEl).append(issuesMessage('check', t('issues.empty'), t('issues.emptyHint')));
       return;
     }
-    this.syncRows(items);
+    this.syncRows(rows, new Set(skipped.map((it) => it.id)));
     this.drawMore();
     if (this.pendingScroll != null) {
       this.slot.scrollTop = this.pendingScroll;
@@ -283,10 +327,11 @@ export class IssueList extends Component {
   }
 
   /** Rows in data order; the same issue (identity from the cache) — the same node, a changed one — a new row in place of the old. */
-  syncRows(items) {
+  syncRows(items, skippedIds) {
     const next = new Map();
     for (const it of items) {
       const e = this.rows.get(it.id) ?? { wrap: h('div', { class: 'slot-root' }) };
+      e.wrap.classList.toggle('skipped', skippedIds.has(it.id));
       if (e.item !== it) {
         e.row?.destroy();
         e.item = it;

@@ -136,6 +136,14 @@
     "emptyHint": "Измените запрос, фильтры или период.",
     "loadMore": "Ещё",
     "loadingMore": "Загрузка…",
+    "skippedShow_one": "Скрыто {{count, number}} · Показать",
+    "skippedShow_few": "Скрыто {{count, number}} · Показать",
+    "skippedShow_many": "Скрыто {{count, number}} · Показать",
+    "skippedShow_other": "Скрыто {{count, number}} · Показать",
+    "skippedHide_one": "Скрыто {{count, number}} · Спрятать",
+    "skippedHide_few": "Скрыто {{count, number}} · Спрятать",
+    "skippedHide_many": "Скрыто {{count, number}} · Спрятать",
+    "skippedHide_other": "Скрыто {{count, number}} · Спрятать",
     "search": "Поиск issues",
     "searchHint": "Синтаксис поиска Sentry: is:unresolved, level:error, assigned:me, release:latest, свободный текст",
     "backToList": "К списку issues"
@@ -299,6 +307,11 @@
     "bookmark": "В закладки",
     "unbookmark": "Убрать из закладок",
     "markSeen": "Отметить просмотренной",
+    "undo": "Отменить",
+    "undoUnavailable": "Отмена недоступна: issue уже изменён",
+    "skip": "Скрыть на 24 ч",
+    "skipHint": "Скрыть issue из вашего списка на 24 часа. В Sentry ничего не меняется.",
+    "unskip": "Вернуть в список",
     "timeoutRechecked": "Sentry не ответил вовремя — действие могло примениться; перечитываю issue",
     "done": {
       "resolved": "Решено",
@@ -309,7 +322,10 @@
       "unassigned": "Назначение снято",
       "bookmarked": "Добавлено в закладки",
       "unbookmarked": "Убрано из закладок",
-      "seen": "Отмечено просмотренной"
+      "seen": "Отмечено просмотренной",
+      "undone": "Действие отменено",
+      "skipped": "Скрыто на 24 ч",
+      "unskipped": "Возвращено в список"
     }
   },
   "tab": {

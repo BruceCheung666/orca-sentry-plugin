@@ -2,7 +2,7 @@ import { t } from '../i18n.js';
 import { Component } from '../../kit/panel/component.js';
 import { h, icon } from '../core/dom.js';
 import { confirmBox, menu, toast } from '../core/overlays.js';
-import { LIST_TIMEOUT_MS, keys, listItems, mapListRows } from '../core/queries.js';
+import { LIST_TIMEOUT_MS, keys, listItems, mapListRows, splitSkipped } from '../core/queries.js';
 import { can, scopeHint } from '../core/scopes.js';
 import { currentConn } from '../core/conn.js';
 import { REQ, request } from '../core/transport.js';
@@ -18,6 +18,9 @@ const ACTION_FIELDS = ['status', 'substatus', 'assignedTo', 'isBookmarked', 'has
 const OWN_UPDATE_TTL_MS = 60000;
 
 const MAX_CHANGED_READBACK = 10;
+
+// How long the "Undo" button stays in the toast.
+const UNDO_TOAST_MS = 7000;
 
 const ownUpdates = new Map(); // id → until when the event counts as ours
 
@@ -100,12 +103,31 @@ async function rereadIssues(kit, ids, connectionId) {
   patchRows(kit, connectionId, freshPatches(res.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))));
 }
 
+// The fields an action touched, as a comparable value (assignedTo by actor identity: the name may differ between copies).
+const comparable = (copy, fieldKeys) =>
+  copy &&
+  Object.fromEntries(
+    fieldKeys.map((k) => [
+      k,
+      k === 'assignedTo'
+        ? copy.assignedTo
+          ? `${copy.assignedTo.type}:${copy.assignedTo.id}`
+          : null
+        : (copy[k] ?? null),
+    ]),
+  );
+
+const sameState = (applied, copy) =>
+  !!copy && JSON.stringify(applied) === JSON.stringify(comparable(copy, Object.keys(applied)));
+
 /**
  * Optimistically changes the list rows and the card cache, sends issues.update (a kit mutation, meta.ids — "busy" for the buttons);
  * on error — rollback and a toast. connectionId is fixed when the button/menu is drawn: if the connection changed while a
  * confirm or menu was open, nothing is sent.
+ * undo — the inverse { patch, assignee } for the toast's "Undo" button (taken from the cache before the optimistic edit);
+ * resync — an Undo run: after a failed request the issues are re-read from Sentry (the rollback alone only restores the cache).
  */
-async function updateIssues(ctx, ids, patch, { connectionId, done, assignee } = {}) {
+async function updateIssues(ctx, ids, patch, { connectionId, done, assignee, undo, resync } = {}) {
   if (!connectionId || currentConn(ctx)?.id !== connectionId || ids.some(isBusy)) {
     return;
   }
@@ -156,11 +178,31 @@ async function updateIssues(ctx, ids, patch, { connectionId, done, assignee } = 
   });
   try {
     await mutation.mutate({ connectionId, ids, patch });
-    toast(done);
+    // What the action left in the cache: Undo is sent only while the issues are still in exactly this state.
+    const fieldKeys = Object.keys(fields);
+    const applied = ids.map((id) => comparable(priorFields(kit, connectionId, id), fieldKeys));
+    const undoRun = () => {
+      const unchanged = ids.every((id, i) => applied[i] && sameState(applied[i], priorFields(kit, connectionId, id)));
+      if (!unchanged || ids.some(isBusy) || currentConn(ctx)?.id !== connectionId) {
+        toast(t('actions.undoUnavailable'), 'warn');
+        return;
+      }
+      return updateIssues(ctx, ids, undo.patch, {
+        connectionId,
+        assignee: undo.assignee,
+        done: t('actions.done.undone'),
+        resync: true,
+      });
+    };
+    toast(done, 'ok', undo ? UNDO_TOAST_MS : undefined, undo && { label: t('actions.undo'), run: undoRun });
   } catch (e) {
     if (isTimeout(e)) {
       toast(t('actions.timeoutRechecked'), 'error');
     } else {
+      if (resync) {
+        // Not awaited: the lock on the ids must not wait for the re-read; it never rejects.
+        rereadIssues(kit, ids, connectionId);
+      }
       // 403 on PUT is almost always a missing event:write (the scopes snapshot may be stale, ADR 0006): hint what to grant.
       const forbidden = e?.status === 403 || errCode(e) === 'sentry_forbidden';
       toast(forbidden ? `${errText(e)}. ${scopeHint('event:write')}` : errText(e), 'error');
@@ -192,22 +234,82 @@ export function actionsFor(ctx) {
   return actionSets.get(ctx);
 }
 
+// Undo of Resolve and Archive (the owner's decision, ORC-53): back to unresolved, whatever the status was before.
+const UNDO_TO_UNRESOLVED = Object.freeze({ patch: { status: 'unresolved' } });
+
+/**
+ * State of the issue in the panel cache right now (the card, else a list row): the source of the "previous values" for Undo.
+ * Read before the optimistic edit. undefined — the issue has no copy in the panel.
+ */
+function priorFields(kit, connectionId, id) {
+  const copy = kit.get(keys.issue(connectionId, id)) ?? cachedRows(kit, connectionId, [id])[0];
+  return copy && actionFields(copy);
+}
+
+/** Inverse of Unresolve: the status it replaced; an archive for a duration is not restorable (the duration is not in the cache). */
+function statusUndo(prior) {
+  if (prior?.status === 'resolved') {
+    return { patch: { status: 'resolved' } };
+  }
+  const forever = ['archived_until_escalating', 'archived_forever'];
+  return prior?.status === 'ignored' && forever.includes(prior.substatus)
+    ? { patch: { status: 'ignored', substatus: prior.substatus } }
+    : null;
+}
+
+/** Inverse of Assign: the previous assignee (or none); unknown without a cached copy. */
+function assignUndo(prior) {
+  if (!prior) {
+    return null;
+  }
+  const was = prior.assignedTo;
+  return was?.type && was.id
+    ? { patch: { assignedTo: `${was.type}:${was.id}` }, assignee: was }
+    : { patch: { assignedTo: '' }, assignee: null };
+}
+
+/** One inverse for all ids: Undo is offered only when it is the same for every one of them (the UI sends one id). */
+function commonUndo(ids, of) {
+  const list = ids.map(of);
+  const first = list[0];
+  return first && list.every((u) => u && JSON.stringify(u) === JSON.stringify(first)) ? first : null;
+}
+
+/** skips.add / skips.remove for each id; the last response (the full list of skips) goes into the cache the list observes. */
+async function skipRequest(ctx, name, ids, connectionId, done, undo) {
+  if (!connectionId || currentConn(ctx)?.id !== connectionId) {
+    return;
+  }
+  try {
+    let res;
+    for (const id of ids) {
+      res = await ctx.request(name, { connectionId, id });
+    }
+    ctx.query.client.setQueryData(keys.skips(connectionId), res);
+    toast(done, 'ok', undo ? UNDO_TOAST_MS : undefined, undo);
+  } catch (e) {
+    toast(errText(e), 'error');
+  }
+}
+
 function makeActions(ctx) {
   const update = (ids, patch, opts) => updateIssues(ctx, ids, patch, opts);
+  const priorUndo = (ids, connectionId, inverse) =>
+    commonUndo(ids, (id) => inverse(priorFields(ctx.query, connectionId, id)));
   return {
     resolve: (ids, _arg, connectionId) =>
-      update(ids, { status: 'resolved' }, { connectionId, done: t('actions.done.resolved') }),
+      update(ids, { status: 'resolved' }, { connectionId, done: t('actions.done.resolved'), undo: UNDO_TO_UNRESOLVED }),
     resolveNextRelease: (ids, _arg, connectionId) =>
       update(
         ids,
         { status: 'resolved', statusDetails: { inNextRelease: true } },
-        { connectionId, done: t('actions.done.resolvedNextRelease') },
+        { connectionId, done: t('actions.done.resolvedNextRelease'), undo: UNDO_TO_UNRESOLVED },
       ),
     archiveUntilEscalating: (ids, _arg, connectionId) =>
       update(
         ids,
         { status: 'ignored', substatus: 'archived_until_escalating' },
-        { connectionId, done: t('actions.done.archived') },
+        { connectionId, done: t('actions.done.archived'), undo: UNDO_TO_UNRESOLVED },
       ),
     archiveForever: async (ids, _arg, connectionId) => {
       const ok = await confirmBox(
@@ -220,7 +322,7 @@ function makeActions(ctx) {
         await update(
           ids,
           { status: 'ignored', substatus: 'archived_forever' },
-          { connectionId, done: t('actions.done.archived') },
+          { connectionId, done: t('actions.done.archived'), undo: UNDO_TO_UNRESOLVED },
         );
       }
     },
@@ -228,10 +330,14 @@ function makeActions(ctx) {
       update(
         ids,
         { status: 'ignored', statusDetails: { ignoreDuration: minutes } },
-        { connectionId, done: t('actions.done.archived') },
+        { connectionId, done: t('actions.done.archived'), undo: UNDO_TO_UNRESOLVED },
       ),
     unresolve: (ids, _arg, connectionId) =>
-      update(ids, { status: 'unresolved' }, { connectionId, done: t('actions.done.unresolved') }),
+      update(
+        ids,
+        { status: 'unresolved' },
+        { connectionId, done: t('actions.done.unresolved'), undo: priorUndo(ids, connectionId, statusUndo) },
+      ),
     // actor: { type: 'user'|'team', id, name } | null — unassign.
     assign: (ids, actor, connectionId) =>
       update(
@@ -241,14 +347,27 @@ function makeActions(ctx) {
           connectionId,
           assignee: actor,
           done: actor ? t('actions.done.assigned', { name: actor.name }) : t('actions.done.unassigned'),
+          undo: priorUndo(ids, connectionId, assignUndo),
         },
       ),
     bookmark: (ids, on, connectionId) =>
       update(
         ids,
         { isBookmarked: on },
-        { connectionId, done: on ? t('actions.done.bookmarked') : t('actions.done.unbookmarked') },
+        {
+          connectionId,
+          done: on ? t('actions.done.bookmarked') : t('actions.done.unbookmarked'),
+          undo: { patch: { isBookmarked: !on } },
+        },
       ),
+    // Local only (ORC-53): nothing goes to Sentry, so no scopes check and no busy lock; the list hears it via the skips cache.
+    skip: (ids, _arg, connectionId) =>
+      skipRequest(ctx, REQ.skipsAdd, ids, connectionId, t('actions.done.skipped'), {
+        label: t('actions.undo'),
+        run: () => skipRequest(ctx, REQ.skipsRemove, ids, connectionId, t('actions.done.unskipped')),
+      }),
+    unskip: (ids, _arg, connectionId) =>
+      skipRequest(ctx, REQ.skipsRemove, ids, connectionId, t('actions.done.unskipped')),
     markSeen: (ids, _arg, connectionId) =>
       update(ids, { hasSeen: true }, { connectionId, done: t('actions.done.seen') }),
   };
@@ -276,8 +395,11 @@ function archiveItems(actions, ids, connectionId) {
   ];
 }
 
-/** Row context menu (right click and "⋯"); the Archive and Assign submenus open in place of the same anchor. */
-export function issueMenu(ctx, anchor, it) {
+/**
+ * Row context menu (right click and "⋯"); the Archive and Assign submenus open in place of the same anchor.
+ * opts.skip — add "Skip for 24 h" (list rows only: the card is not a list).
+ */
+export function issueMenu(ctx, anchor, it, { skip = false } = {}) {
   const actions = actionsFor(ctx);
   const ids = [it.id];
   const conn = currentConn(ctx);
@@ -287,6 +409,8 @@ export function issueMenu(ctx, anchor, it) {
   const w = isBusy(it.id) ? { disabled: true } : deniedBy(conn, 'event:write');
   const open = it.status === 'unresolved';
   const perUser = perUserToken(conn);
+  // A skipped row is only visible in the "Show" mode: there the menu offers to bring it back.
+  const skipped = skip && splitSkipped([it], ctx.query.get(keys.skips(connectionId))).skipped.length > 0;
   menu(anchor, [
     it.status !== 'resolved' && { label: t('actions.resolve'), icon: 'check', ...w, onClick: run('resolve') },
     it.status !== 'resolved' && { label: t('actions.resolveNextRelease'), ...w, onClick: run('resolveNextRelease') },
@@ -307,6 +431,10 @@ export function issueMenu(ctx, anchor, it) {
       onClick: run('bookmark', !it.isBookmarked),
     },
     perUser && !it.hasSeen && { label: t('actions.markSeen'), icon: 'eye', ...w, onClick: run('markSeen') },
+    skip &&
+      (skipped
+        ? { label: t('actions.unskip'), icon: 'eye', onClick: run('unskip') }
+        : { label: t('actions.skip'), icon: 'close', title: t('actions.skipHint'), onClick: run('skip') }),
     '-',
     { label: t('common.openInSentry'), icon: 'external', onClick: () => openInSentry(it.permalink) },
   ]);

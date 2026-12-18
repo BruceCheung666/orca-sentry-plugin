@@ -24,9 +24,8 @@ doc.querySelector = (sel) => (sel === '#toasts' ? toastsEl : null);
 
 const { REQ } = await import('../panel/core/transport.js');
 Object.assign(REQ, REQUESTS);
-const { DEFAULT_FILTERS, cardState, keys, listItems, listState, mapListRows, notifyState, timeoutOf } = await import(
-  '../panel/core/queries.js'
-);
+const { DEFAULT_FILTERS, cardState, keys, listItems, listState, mapListRows, notifyState, splitSkipped, timeoutOf } =
+  await import('../panel/core/queries.js');
 const { createRouter } = await import('../panel/core/router.js');
 const { connState, currentConn } = await import('../panel/core/conn.js');
 const { wireEvents } = await import('../panel/shell.js');
@@ -101,6 +100,7 @@ function setup(handlers = {}, kitOptions = {}) {
     [REQ.issuesList]: () => page(['1', '2', '3']),
     [REQ.projectsList]: () => [{ id: '7', slug: 'web', name: 'Web' }],
     [REQ.environmentsList]: () => [{ id: '1', name: 'production' }],
+    [REQ.skipsList]: () => ({ items: [] }),
     ...handlers,
   };
   const request = async (name, input, timeoutMs) => {
@@ -659,4 +659,246 @@ test('IssueList: window focus and panel show — a fresh cache (< 15 s) is not r
   } finally {
     Date.now = realNow;
   }
+});
+
+// --- Local Skip (ORC-53) ---
+
+const FUTURE = () => Date.now() + 3_600_000;
+const skipBar = (view) => view.$('.skip-bar');
+
+test('splitSkipped: only active records hide rows; a record of an issue not in the list and an expired one count for nothing', () => {
+  const rows = [{ id: '1' }, { id: '2' }, { id: '3' }];
+  const skips = {
+    items: [
+      { id: '2', until: 2000 },
+      { id: '9', until: 2000 },
+      { id: '3', until: 1000 },
+    ],
+  };
+  const { shown, skipped } = splitSkipped(rows, skips, 1500);
+  assert.deepEqual(
+    shown.map((r) => r.id),
+    ['1', '3'],
+    'the term of 3 is over',
+  );
+  assert.deepEqual(
+    skipped.map((r) => r.id),
+    ['2'],
+    'the counter is only for rows of this list (9 is not there)',
+  );
+  assert.deepEqual(splitSkipped(rows, undefined, 0).shown, rows, 'no data — nothing is hidden');
+  assert.equal(splitSkipped(rows, skips, 2500).skipped.length, 0, 'all terms are over');
+});
+
+test('IssueList: skipped issues are not in the list; the "N skipped · Show" bar shows them dimmed, a second click hides them again', async () => {
+  reset();
+  const { ctx, calls } = setup({ [REQ.skipsList]: () => ({ items: [{ id: '2', until: FUTURE() }] }) });
+  seedConns(ctx);
+  const view = show(ctx);
+  await tick();
+  assert.deepEqual(rowIds(view), ['1', '3']);
+  assert.equal(skipBar(view).hidden, false);
+  assert.equal(view.$('.skip-toggle').text, 'issues.skippedShow');
+  assert.deepEqual(
+    calls.filter((c) => c[0] === REQ.skipsList).map((c) => c[1]),
+    [{ connectionId: 'c1' }],
+  );
+  view.$('.skip-toggle').emit('click', {});
+  await tick();
+  assert.deepEqual(rowIds(view), ['1', '2', '3']);
+  assert.equal(view.$('.skip-toggle').text, 'issues.skippedHide');
+  assert.deepEqual(
+    view.$$('.skipped').map((w) => w.querySelector('.issue').attrs['data-id']),
+    ['2'],
+    'only the skipped row is dimmed',
+  );
+  view.$('.skip-toggle').emit('click', {});
+  await tick();
+  assert.deepEqual(rowIds(view), ['1', '3']);
+  assert.equal(view.$$('.skipped').length, 0);
+});
+
+test('IssueList: no skips — no bar; an expired record hides nothing', async () => {
+  reset();
+  const { ctx } = setup({ [REQ.skipsList]: () => ({ items: [{ id: '2', until: Date.now() - 1 }] }) });
+  seedConns(ctx);
+  const view = show(ctx);
+  await tick();
+  assert.deepEqual(rowIds(view), ['1', '2', '3']);
+  assert.equal(skipBar(view).hidden, true);
+});
+
+test('IssueList: a failed skips request does not break the list — nothing is hidden, no error toast', async () => {
+  reset();
+  const { ctx, toasts } = setup({ [REQ.skipsList]: () => Promise.reject(fail('action_failed')) });
+  seedConns(ctx);
+  const view = show(ctx);
+  await tick();
+  assert.deepEqual(rowIds(view), ['1', '2', '3']);
+  assert.deepEqual(toasts, []);
+});
+
+test('Skip from the menu action: skips.add goes to the worker, no issues.update (nothing is written to Sentry), the row disappears, the bar appears', async () => {
+  reset();
+  let stored = [];
+  const { ctx, calls } = setup({
+    [REQ.skipsList]: () => ({ items: stored }),
+    [REQ.skipsAdd]: ({ id }) => {
+      stored = [{ id, until: FUTURE() }];
+      return { items: stored };
+    },
+  });
+  seedConns(ctx);
+  const view = show(ctx);
+  await tick();
+  assert.equal(skipBar(view).hidden, true);
+  await actionsFor(ctx).skip(['2'], null, 'c1');
+  await tick();
+  assert.deepEqual(
+    calls.filter((c) => c[0] === REQ.skipsAdd).map((c) => c[1]),
+    [{ connectionId: 'c1', id: '2' }],
+  );
+  assert.equal(calls.filter((c) => c[0] === REQ.issuesUpdate).length, 0);
+  assert.deepEqual(rowIds(view), ['1', '3']);
+  assert.equal(skipBar(view).hidden, false);
+  assert.equal(listCalls(calls).length, 1, 'the list is not reloaded');
+});
+
+test('Skip: a worker error — an error toast, the list is unchanged; another connection — nothing is sent', async () => {
+  reset();
+  const { ctx, calls } = setup({ [REQ.skipsAdd]: () => Promise.reject(fail('action_failed', 'no storage')) });
+  seedConns(ctx);
+  const view = show(ctx);
+  await tick();
+  toastsEl.replaceChildren();
+  await actionsFor(ctx).skip(['2'], null, 'c1');
+  await tick();
+  assert.deepEqual(rowIds(view), ['1', '2', '3']);
+  assert.equal(toastsEl.children.length, 1);
+  await actionsFor(ctx).skip(['2'], null, 'other');
+  assert.equal(calls.filter((c) => c[0] === REQ.skipsAdd).length, 1);
+});
+
+test('IssueList: the "Show" choice is reset together with the rest of the list state on another connection', async () => {
+  reset();
+  const { ctx } = setup({ [REQ.skipsList]: () => ({ items: [{ id: '2', until: FUTURE() }] }) });
+  seedConns(ctx);
+  show(ctx);
+  ctx.stores.list.set({ showSkipped: true }, 'test');
+  show(ctx, 'c2');
+  assert.equal(ctx.stores.list.get().showSkipped, false);
+});
+
+const undoButton = () => toastsEl.querySelector('.toast-act');
+
+test('Skip → Undo in the toast: skips.remove goes to the worker, the row is back in the list, the bar is gone; the Undo toast has no Undo', async () => {
+  reset();
+  toastsEl.replaceChildren();
+  let stored = [];
+  const { ctx, calls } = setup({
+    [REQ.skipsList]: () => ({ items: stored }),
+    [REQ.skipsAdd]: ({ id }) => {
+      stored = [{ id, until: FUTURE() }];
+      return { items: stored };
+    },
+    [REQ.skipsRemove]: () => {
+      stored = [];
+      return { items: stored };
+    },
+  });
+  seedConns(ctx);
+  const view = show(ctx);
+  await tick();
+  await actionsFor(ctx).skip(['2'], null, 'c1');
+  await tick();
+  assert.deepEqual(rowIds(view), ['1', '3']);
+  undoButton().emit('click', { stopPropagation() {} });
+  await tick();
+  assert.deepEqual(
+    calls.filter((c) => c[0] === REQ.skipsRemove).map((c) => c[1]),
+    [{ connectionId: 'c1', id: '2' }],
+  );
+  assert.equal(calls.filter((c) => c[0] === REQ.issuesUpdate).length, 0, 'nothing goes to Sentry');
+  assert.deepEqual(rowIds(view), ['1', '2', '3']);
+  assert.equal(skipBar(view).hidden, true);
+  assert.equal(undoButton(), null);
+});
+
+test('Unskip action (the menu item of a shown skipped row): the record is removed, the row stops being dimmed', async () => {
+  reset();
+  toastsEl.replaceChildren();
+  let stored = [{ id: '2', until: FUTURE() }];
+  const { ctx, calls } = setup({
+    [REQ.skipsList]: () => ({ items: stored }),
+    [REQ.skipsRemove]: () => {
+      stored = [];
+      return { items: stored };
+    },
+  });
+  seedConns(ctx);
+  const view = show(ctx);
+  await tick();
+  view.$('.skip-toggle').emit('click', {});
+  await tick();
+  assert.equal(view.$$('.skipped').length, 1);
+  await actionsFor(ctx).unskip(['2'], null, 'c1');
+  await tick();
+  assert.equal(calls.filter((c) => c[0] === REQ.skipsRemove).length, 1);
+  assert.equal(view.$$('.skipped').length, 0);
+  assert.deepEqual(rowIds(view), ['1', '2', '3']);
+});
+
+test('Skip Undo: a worker error — an error toast, the row stays hidden', async () => {
+  reset();
+  toastsEl.replaceChildren();
+  let stored = [];
+  const { ctx } = setup({
+    [REQ.skipsList]: () => ({ items: stored }),
+    [REQ.skipsAdd]: ({ id }) => {
+      stored = [{ id, until: FUTURE() }];
+      return { items: stored };
+    },
+    [REQ.skipsRemove]: () => Promise.reject(fail('action_failed', 'no storage')),
+  });
+  seedConns(ctx);
+  const view = show(ctx);
+  await tick();
+  await actionsFor(ctx).skip(['2'], null, 'c1');
+  await tick();
+  undoButton().emit('click', { stopPropagation() {} });
+  await tick();
+  assert.deepEqual(rowIds(view), ['1', '3']);
+  assert.equal(toastsEl.children.length, 1, 'only the error toast is left');
+});
+
+test('IssueList: every loaded row is skipped but there is a next page — no "empty" message, the bar and "More" stay; "More" brings the visible rows', async () => {
+  reset();
+  const skips = { items: ['1', '2'].map((id) => ({ id, until: FUTURE() })) };
+  const { ctx } = setup({
+    [REQ.skipsList]: () => skips,
+    [REQ.issuesList]: ({ cursor }) => (cursor ? page(['3']) : page(['1', '2'], { cursor: 'p2' })),
+  });
+  seedConns(ctx);
+  const view = show(ctx);
+  await tick();
+  assert.deepEqual(rowIds(view), []);
+  assert.equal(view.$('.empty'), null, 'no message about the query');
+  assert.equal(skipBar(view).hidden, false);
+  assert.ok(view.$('.more-row'), '"More" is available');
+  view.$('.more-row').children[0].emit('click');
+  await tick();
+  assert.deepEqual(rowIds(view), ['3']);
+  assert.equal(skipBar(view).hidden, false);
+});
+
+test('IssueList: every row is skipped and there is no next page — the empty message and the "N skipped · Show" bar', async () => {
+  reset();
+  const skips = { items: ['1', '2', '3'].map((id) => ({ id, until: FUTURE() })) };
+  const { ctx } = setup({ [REQ.skipsList]: () => skips });
+  seedConns(ctx);
+  const view = show(ctx);
+  await tick();
+  assert.deepEqual(rowIds(view), []);
+  assert.ok(view.$('.empty'));
+  assert.equal(skipBar(view).hidden, false);
 });

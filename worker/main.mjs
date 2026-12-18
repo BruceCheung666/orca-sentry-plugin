@@ -7,6 +7,7 @@ import { registerIssues } from './issues.mjs';
 import { createNotifier, registerNotify } from './notify.mjs';
 import { registerFrame } from './open-frame.mjs';
 import { REQUESTS } from './protocol.mjs';
+import { registerSkips } from './skips.mjs';
 import { registerTab } from './workspace.mjs';
 
 const VERSION = JSON.parse(readFileSync(new URL('../orca-plugin.json', import.meta.url), 'utf8')).version;
@@ -26,6 +27,7 @@ export default function activate(orca) {
   registerIssues(orca, notifier.seenOnList(handle), connections);
   registerNotify(orca, handle, notifier);
   registerActions(orca, handle, connections);
+  registerSkips(orca, handle);
 
   registerTab(orca, handle, notifier.text);
   registerFrame(orca, handle);

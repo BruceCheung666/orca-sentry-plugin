@@ -34,7 +34,7 @@ export class IssueRow extends Component {
         onClick: () => onPick(it.id),
         onContextmenu: (e) => {
           e.preventDefault();
-          issueMenu(this.ctx, { x: e.clientX, y: e.clientY }, it);
+          issueMenu(this.ctx, { x: e.clientX, y: e.clientY }, it, { skip: true });
         },
         onKeydown: (e) => {
           if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
@@ -101,7 +101,7 @@ export class IssueRow extends Component {
           'aria-haspopup': 'menu',
           onClick: (e) => {
             e.stopPropagation();
-            issueMenu(this.ctx, e.currentTarget, it);
+            issueMenu(this.ctx, e.currentTarget, it, { skip: true });
           },
         },
         icon('more', 13),
