@@ -340,6 +340,7 @@
     "workspace_remote": "The workspace is on another host — the Sentry tab and files open only in workspaces on this computer",
     "tab_open_failed": "Orca could not open the Sentry tab — try again",
     "marker_not_file": "Sentry.sentry in the workspace root is a link or a folder, not a file — remove it and try again",
-    "file_open_failed": "Orca could not open the file in the editor — try again"
+    "file_open_failed": "Orca could not open the file in the editor — try again",
+    "truncated": "Sentry returned more data than the plugin reads — the result may be incomplete"
   }
 }

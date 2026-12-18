@@ -7,6 +7,7 @@ import { registerIssues } from './issues.mjs';
 import { createNotifier, registerNotify } from './notify.mjs';
 import { registerFrame } from './open-frame.mjs';
 import { REQUESTS } from './protocol.mjs';
+import { registerRepoMap } from './repo-map.mjs';
 import { registerSkips } from './skips.mjs';
 import { registerTab } from './workspace.mjs';
 
@@ -28,6 +29,7 @@ export default function activate(orca) {
   registerNotify(orca, handle, notifier);
   registerActions(orca, handle, connections);
   registerSkips(orca, handle);
+  registerRepoMap(orca, handle, connections);
 
   registerTab(orca, handle, notifier.text);
   registerFrame(orca, handle);

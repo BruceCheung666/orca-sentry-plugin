@@ -362,6 +362,7 @@
     "workspace_remote": "Workspace на другом хосте — таб Sentry и файлы открываются только в workspace на этом компьютере",
     "tab_open_failed": "Orca не смогла открыть таб Sentry — повторите",
     "marker_not_file": "Sentry.sentry в корне workspace — ссылка или папка, а не файл. Удалите его и повторите",
-    "file_open_failed": "Orca не смогла открыть файл в редакторе — повторите"
+    "file_open_failed": "Orca не смогла открыть файл в редакторе — повторите",
+    "truncated": "Sentry вернул больше данных, чем читает плагин, — результат может быть неполным"
   }
 }

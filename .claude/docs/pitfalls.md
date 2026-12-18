@@ -225,6 +225,13 @@ section with a date; do not rewrite other people's lines.
   the `assignedTo` actor…), not a list of issues — the issue's current state after an action must be re-read with
   `GET …/issues/{id}/` (ADR 0010). `members/` also returns invited people without an account (`user: null`) — they cannot be assigned.
 - (2026-12-17, ORC-22) The issue chart — `GET organizations/{org}/events-stats/?query=issue.id:{id}&yAxis=count()&yAxis=count_unique(user)&statsPeriod=…&interval=…&project=-1&dataset=errors` (from the Sentry 24.8 sources): two `yAxis` → the response `{ "count()": { data: [[sec, [{count}]]…] }, "count_unique(user)": {…} }` (with one — `{ data }` without a wrapper); an empty bucket is the value `[]`; Sentry silently replaces an invalid `interval` with its own; without `partial=1` the current unfilled bucket is cut off (a fresh issue shows "no events" with a live total). Without `project` only the user's projects are taken, `-1` — all available. Unique users cannot be summed over buckets — the total for the period is given by `GET …/events/?field=count()&field=count_unique(user)&per_page=1` (`data[0]`). `dataset=errors` only for `issueCategory: error` (and absent), for the others — `issuePlatform`, otherwise the series are empty. `events-timeseries` is a new endpoint, absent on self-hosted 24.x.
+- (2026-12-18, ORC-47; getsentry/sentry sources at tags 24.8.0 and 24.12.0, `src/sentry/integrations/api/endpoints/`) Repo ↔ project: `GET organizations/{org}/repos/`
+  and `…/code-mappings/` are both `OrganizationIntegrationsLoosePermission` (GET: `org:read|write|admin|integrations|ci`), so `org:read` is enough.
+  `repos/` is paginated (`Link`), shows only `status=active` by default, item `{ id, name: "owner/name", url, provider: { id, name }, integrationId, externalSlug, … }`
+  (`url` may be null; GitLab `name` is `group/sub/project`). `code-mappings/` item `{ id, projectId, projectSlug, repoId, repoName, integrationId, provider, stackRoot, sourceRoot, defaultBranch }`,
+  several rows per project/repo (one per `stackRoot`); **without `project=-1` it returns only the projects the user is a member of**. Both endpoints exist in the 24.8.0 and 24.12.0 sources
+  (so on self-hosted ≥ 24) but are not a published API: `publish_status` is `UNKNOWN` for `code-mappings` GET and `PRIVATE` for `repos` GET in both tags, and docs.sentry.io shows only part of the
+  response fields — the shape may change without notice. An empty list means no source-code integration, not an error. Not verified on a live self-hosted.
 
 ## @tanstack/query-core (panel vendor, ADR 0014)
 
