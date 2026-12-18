@@ -156,10 +156,12 @@ Owner: "huge sheets of scripts inside html are unreadable".
    Installing by Git URL reads the commit's blobs (`git ls-tree`/`cat-file`) without a build step, so the pages are needed in
    the commit that gets the tag; and in every ticket commit they gave diffs of thousands of lines and conflicts.
    Now `panel/sidebar.html` and `panel/tab-built.html` are in `.gitignore`, `main` does not contain them (`.gitattributes`
-   has no `linguist-generated` for them). `node tools/release.mjs --git`, after the version commit (`release: vX.Y.Z`,
-   on the branch), does detached HEAD → `node tools/build.mjs` → `git add -f` of the two pages → the commit
-   `release: bundle vX.Y.Z` → an annotated tag `vX.Y.Z`; the branch stays on the version commit. Before tagging the
-   script checks that both pages are in the commit and that `orca plugin validate .` and `orca plugin release-entry .` pass.
+   has no `linguist-generated` for them). The release commit is made by one function (`makeBundleCommit` in `tools/release.mjs`):
+   detached HEAD → `node tools/build.mjs` → `git add -f` of the two pages → the commit `release: bundle vX.Y.Z`, and it checks that both
+   pages are in the commit. **Since ORC-57 the tag is made by CI, not locally:** `node tools/release.mjs --git` makes only the version
+   commit (`release: vX.Y.Z`, on the branch) and a trial release commit for the preflight (`orca plugin validate .` and
+   `orca plugin release-entry .` pass; the commit is discarded, no tag); after the push of `main`, `release.yml` (`tools/release-ci.mjs`)
+   makes the same commit on a detached HEAD on top of the pushed commit, tags it `vX.Y.Z` and pushes the tag — ADR 0002 "Publication".
    The release commit is a dead end (its parent is the version commit, it has no descendants), reachable only by the tag. Installation:
    `orca plugin install <owner/repo>` from the tag; from `main` it will not work — there are no entry files in the commit.
 4. ~~**Freshness — in the gate.**~~ **Replaced:** there is no `--check` mode and no `staleOutputs` (there is nothing to compare against).

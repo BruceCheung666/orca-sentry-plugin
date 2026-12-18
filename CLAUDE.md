@@ -35,7 +35,7 @@ orca plugin dev request . <name> --data '<json>'  # call a worker handler as pan
 orca plugin shot . --panel <id> <out.png>          # PNG of the panel as Orca renders it
 node tools/release.mjs [--dry-run] [--git]  # release: apply .changeset/*.md → version in the manifest,
                                      # CHANGELOG.md (coordinator only, on the owner's word); --git — also a version commit
-                                     # on the branch and a release commit with the build under the vX.Y.Z tag (no push)
+                                     # on the branch + a local preflight (no tag, no push: CI tags vX.Y.Z after the push of main)
 node tools/screenshots.mjs --check   # listing screenshots: scenarios + files vs catalog limits, no Orca
 node tools/screenshots.mjs --out-dir .tmp/shots  # shoot them from a fake Sentry into a scratch folder (needs the dev plugin
                                      # loaded, release-checklist.md); replacing assets/screenshots/ needs an explicit --overwrite

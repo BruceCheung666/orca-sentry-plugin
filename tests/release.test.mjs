@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { applyRelease, assertCleanValidation, planRelease, releaseBundle, releaseGit } from '../tools/release.mjs';
+import { applyRelease, assertCleanValidation, planRelease, preflightBundle, releaseGit } from '../tools/release.mjs';
 
 const SCRIPT = new URL('../tools/release.mjs', import.meta.url).pathname;
 const NOW = new Date('2026-12-16T23:30:00Z');
@@ -224,7 +224,7 @@ const CHECK_PAGES = [
   "for (const f of ['panel/sidebar.html', 'panel/tab-built.html']) require('node:fs').readFileSync(f)",
 ];
 
-test('release --git: main gets only the version commit, the tag is on the release commit with both fresh pages', () => {
+test('release --git: main gets only the version commit, no tag; the trial release commit has both fresh pages and no branch', () => {
   const root = gitFixture();
   try {
     const base = git(root, 'rev-parse', 'HEAD');
@@ -239,16 +239,15 @@ test('release --git: main gets only the version commit, the tag is on the releas
     const mainFiles = git(root, 'ls-tree', '-r', '--name-only', 'main').split('\n');
     assert.ok(!mainFiles.some((f) => f.startsWith('panel/')), 'no pages in main');
 
-    assert.equal(git(root, 'rev-parse', `${tag}^{commit}`), sha);
-    assert.equal(git(root, 'cat-file', '-t', tag), 'tag', 'annotated');
+    assert.equal(git(root, 'tag', '--list'), '', 'CI makes the tag, not the local release');
     assert.equal(git(root, 'rev-parse', `${sha}^`), git(root, 'rev-parse', 'main'), 'the parent is the version commit');
-    assert.equal(git(root, 'show', `${tag}:panel/sidebar.html`), 'sidebar 0.2.0');
-    assert.equal(git(root, 'show', `${tag}:panel/tab-built.html`), 'tab 0.2.0');
-    assert.equal(git(root, 'show', `${tag}:orca-plugin.json`).includes('"0.2.0"'), true);
+    assert.equal(git(root, 'show', `${sha}:panel/sidebar.html`), 'sidebar 0.2.0');
+    assert.equal(git(root, 'show', `${sha}:panel/tab-built.html`), 'tab 0.2.0');
+    assert.equal(git(root, 'show', `${sha}:orca-plugin.json`).includes('"0.2.0"'), true);
     assert.equal(
       git(root, 'branch', '--contains', sha, '--format=%(refname:short)'),
       '',
-      'no branch contains the release commit',
+      'no branch contains the trial release commit',
     );
 
     assert.equal(
@@ -334,13 +333,14 @@ test('release --git: exit 3 (approval_required) or a missing orca binary — ref
   }
 });
 
-test('release --git: a clean validation result lets the tag through', () => {
+test('release --git: a clean validation result passes the preflight (and still creates no tag)', () => {
   const root = gitFixture();
   try {
     const plan = planRelease({ root, now: NOW });
     const cmd = [process.execPath, '-e', `console.log(${JSON.stringify(validation())})`];
     const { tag } = releaseGit(plan, { root, build: NODE_BUILD, checks: [{ cmd, verify: assertCleanValidation }] });
-    assert.equal(git(root, 'tag', '--list'), tag);
+    assert.equal(tag, 'v0.2.0');
+    assert.equal(git(root, 'tag', '--list'), '');
   } finally {
     rmSync(root, { recursive: true });
   }
@@ -350,7 +350,7 @@ test('release --git: the build did not create a page — the release commit is n
   const root = gitFixture();
   try {
     const noop = [process.execPath, '-e', ''];
-    assert.throws(() => releaseBundle({ root, to: '0.1.0', build: noop, checks: [] }));
+    assert.throws(() => preflightBundle({ root, to: '0.1.0', build: noop, checks: [] }));
     assert.equal(git(root, 'tag', '--list'), '');
     assert.equal(git(root, 'symbolic-ref', '--short', 'HEAD'), 'main');
   } finally {

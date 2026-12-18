@@ -2,10 +2,10 @@
 // Release from changesets (.claude/docs/decisions/0002-release-model.md): bump version in
 // orca-plugin.json, a section in CHANGELOG.md, removal of the applied .changeset/*.md.
 //   node tools/release.mjs [--dry-run] [--root <dir>] [--git]
-// Without --git, git is not touched. With --git (ADR 0002, ORC-32): a version commit on the current branch and a separate release commit
-// with the built panel pages on a detached HEAD + an annotated tag vX.Y.Z; the branch does not move past the version
-// commit, push is manual, only on the owner's word. Before the tag: `orca plugin validate --json` must have no errors and no
-// warnings, and `orca plugin release-entry` must succeed (see .claude/docs/process/release-checklist.md).
+// Without --git, git is not touched. With --git (ADR 0002, ORC-57): a version commit on the current branch + a local preflight on
+// a trial release commit (built panel pages, detached HEAD, discarded): `orca plugin validate --json` must have no errors and no
+// warnings, and `orca plugin release-entry` must succeed (see .claude/docs/process/release-checklist.md). No tag here: push is
+// manual, only `main`, on the owner's word; CI (tools/release-ci.mjs) checks, builds, tags and publishes the GitHub Release.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -93,8 +93,8 @@ export function applyRelease(plan, { root }) {
   }
 }
 
-const PAGES = ['panel/sidebar.html', 'panel/tab-built.html'];
-const BUILD = [process.execPath, 'tools/build.mjs'];
+export const PAGES = ['panel/sidebar.html', 'panel/tab-built.html'];
+export const BUILD = [process.execPath, 'tools/build.mjs'];
 
 const hasWarnings = (v) =>
   Array.isArray(v)
@@ -130,7 +130,7 @@ const CHECKS = [
   ['orca', 'plugin', 'release-entry', '.'],
 ];
 
-const run = (root, [cmd, ...args]) => {
+export const run = (root, [cmd, ...args]) => {
   try {
     return execFileSync(cmd, args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   } catch (err) {
@@ -138,42 +138,51 @@ const run = (root, [cmd, ...args]) => {
     throw new Error(`${[cmd, ...args].join(' ')}: ${String(err.stderr || err.stdout || err.message).trim()}`);
   }
 };
-const git = (root, ...args) => run(root, ['git', ...args]);
+export const git = (root, ...args) => run(root, ['git', ...args]);
 
 /**
- * Release commit: panel pages are not in `main` (ADR 0011), and installing by Git URL takes the commit's files without
- * a build — so the build rides in a separate commit under the tag. Call with HEAD on the version commit, on a branch.
- * Returns { sha, tag }; the branch stays on the version commit.
+ * The release (build) commit on top of the current HEAD, which must be detached: panel pages are not in `main` (ADR 0011),
+ * and installing by Git URL takes the commit's files without a build — so the build rides in a separate commit under the tag.
+ * Shared by the local preflight and by CI (tools/release-ci.mjs): both must make the same tree. Returns the sha.
  */
-export function releaseBundle({ root, to, build = BUILD, checks = CHECKS }) {
+export function makeBundleCommit({ root, tag, build = BUILD }) {
+  run(root, build);
+  git(root, 'add', '-f', '--', ...PAGES);
+  git(root, 'commit', '-m', `release: bundle ${tag}`);
+  const sha = git(root, 'rev-parse', 'HEAD');
+  const files = git(root, 'ls-tree', '-r', '--name-only', 'HEAD').split('\n');
+  const missing = PAGES.filter((p) => !files.includes(p));
+  if (missing.length) {
+    throw new Error(`release commit ${sha} is missing ${missing.join(', ')}`);
+  }
+  return sha;
+}
+
+/**
+ * Local preflight (ORC-57): a trial release commit on a detached HEAD + the checks; NO tag — CI tags after green checks.
+ * Call with HEAD on the version commit, on a branch. Returns { sha, tag } (tag is the name CI will create); the trial commit
+ * is left unreferenced and the branch stays on the version commit.
+ */
+export function preflightBundle({ root, to, build = BUILD, checks = CHECKS }) {
   const branch = git(root, 'symbolic-ref', '--short', '-q', 'HEAD');
   const tag = `v${to}`;
   git(root, 'switch', '--detach');
   try {
-    run(root, build);
-    git(root, 'add', '-f', '--', ...PAGES);
-    git(root, 'commit', '-m', `release: bundle ${tag}`);
-    const sha = git(root, 'rev-parse', 'HEAD');
-    const files = git(root, 'ls-tree', '-r', '--name-only', 'HEAD').split('\n');
-    const missing = PAGES.filter((p) => !files.includes(p));
-    if (missing.length) {
-      throw new Error(`release commit ${sha} is missing ${missing.join(', ')}`);
-    }
+    const sha = makeBundleCommit({ root, tag, build });
     for (const check of checks) {
       const { cmd, verify } = Array.isArray(check) ? { cmd: check } : check;
       const stdout = run(root, cmd);
       verify?.(stdout);
     }
-    git(root, 'tag', '-a', tag, '-m', `Release ${tag}`, sha);
     return { sha, tag };
   } finally {
     git(root, 'switch', branch);
-    // The pages were tracked in the release commit but not on the branch: switch removed them from disk — restore the build for dev.
+    // The pages were tracked in the trial commit but not on the branch: switch removed them from disk — restore the build for dev.
     run(root, build);
   }
 }
 
-/** Apply the release and commit the version, then the release commit with the tag. The tree must be clean and the tag must not exist yet. */
+/** Apply the release, commit the version, then the preflight (no tag). The tree must be clean and the tag must not exist yet. */
 export function releaseGit(plan, { root, ...rest }) {
   if (git(root, 'status', '--porcelain')) {
     throw new Error('working tree is not clean — commit or discard changes before the release');
@@ -186,7 +195,7 @@ export function releaseGit(plan, { root, ...rest }) {
   applyRelease(plan, { root });
   git(root, 'add', '-A', '--', 'orca-plugin.json', 'CHANGELOG.md', '.changeset');
   git(root, 'commit', '-m', `release: ${tag}`);
-  return releaseBundle({ root, to: plan.to, ...rest });
+  return preflightBundle({ root, to: plan.to, ...rest });
 }
 
 function parseArgs(argv) {
@@ -222,8 +231,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       console.log('dry run: no files changed');
     } else if (opts.git) {
       const { sha, tag } = releaseGit(plan, { root: opts.root });
-      console.log(`released ${plan.to}: version commit on the branch, tag ${tag} on release commit ${sha.slice(0, 9)}`);
-      console.log(`not pushed: git push origin <branch> && git push origin ${tag} — only on the owner's word`);
+      console.log(
+        `released ${plan.to}: version commit on the branch, preflight passed on trial release commit ${sha.slice(0, 9)}`,
+      );
+      console.log(
+        `no tag created. Not pushed: git push origin <branch> — only on the owner's word; CI tags ${tag} after green checks`,
+      );
     } else {
       applyRelease(plan, { root: opts.root });
       console.log(`released ${plan.to}: orca-plugin.json and CHANGELOG.md updated, changesets removed`);

@@ -1,8 +1,8 @@
 # Release checklist (plugin release and catalog listing)
 
 A release is made by hand by the coordinator, on the owner's word. The model is [ADR 0002](../decisions/0002-release-model.md)
-(changesets → `node tools/release.mjs --git`); the roles and the push rule — [coordinator.md](coordinator.md) §4. This file is
-the order of steps and the checks that stop a bad tag: the Orca community catalog (orca.dev) indexes public repositories with the
+(changesets → `node tools/release.mjs --git` → push `main` → the tag is made by CI, ORC-57); the roles and the push rule —
+[coordinator.md](coordinator.md) §4. This file is the order of steps and the checks that stop a bad tag: the Orca community catalog (orca.dev) indexes public repositories with the
 topic `orca-plugin` and a `vX.Y.Z` tag about every 30 minutes, and **the first version it sees wins** — a published tag cannot be
 taken back (we already had to move a tag three times; see "Wrong version in the listing"). Facts about the listing process —
 [the competitor study](../research/2026-12-18-frankgraave-orca-sentry.md), section "Listing process".
@@ -13,7 +13,8 @@ taken back (we already had to move a tag three times; see "Wrong version in the 
 - `.changeset/` holds the changesets of everything to be released (ADR 0002 §2); check that the manifest version and the top `CHANGELOG.md` section are what the release should bump from (now 1.0.0).
 - The repository stays public, with a licence and the topic: `gh repo view mrakofff/orca-sentry-plugin --json visibility,licenseInfo,repositoryTopics`
   must show `PUBLIC`, `mit` and `orca-plugin`.
-- The owner said "release" and named the push explicitly (a push and a tag are separate words — coordinator.md §4).
+- The owner said "release" and named the push of `main` explicitly: the push of the version commit **is** the release — CI makes the
+  tag from it (coordinator.md §4).
 
 ## 1. Listing images (only when the UI changed or an image is missing)
 
@@ -97,35 +98,46 @@ picture changed. Regenerate only before a release, after the UI changed.
 1. `git status --porcelain` empty, on `main`, up to date.
 2. **Preview**: `node tools/release.mjs --dry-run` — read the level, the version and the CHANGELOG section; check the texts are English
    and correct.
-3. **Pre-tag validation (warnings are errors).** Orca has no strict flag: `orca plugin validate` exits 0 even with warnings, so
-   `release.mjs --git` runs `orca plugin validate . --json` on the release commit and refuses to tag on `valid: false`, any
-   `errors` or any `warnings` (`assertCleanValidation`, tested without Orca). It then runs `orca plugin release-entry .`. To see the same
-   thing before the release (the pages must be built, `node tools/build.mjs`):
+3. **Preflight (warnings are errors) — local only.** Orca has no strict flag: `orca plugin validate` exits 0 even with warnings, so
+   `release.mjs --git` runs `orca plugin validate . --json` on a trial release commit and refuses on `valid: false`, any
+   `errors` or any `warnings` (`assertCleanValidation`, tested without Orca). It then runs `orca plugin release-entry .`. **CI cannot
+   repeat this** (there is no Orca CLI in Actions) **and cannot see whether it was run** — a clean preflight is the releaser's duty
+   before the push: after it the tag is made by CI whatever Orca would have said. To see the same thing earlier (pages built,
+   `node tools/build.mjs`):
    ```bash
    orca plugin validate . --json     # ok: true, valid: true, errors: [], no "warnings" anywhere
    orca plugin check .               # renders components panels / statically checks the custom editor; runs our code unsandboxed
    ```
-   (`release-entry` needs the built pages **committed** at HEAD, so before the release commit exists it fails with "HEAD has no
-   installable release" — that is expected; `release.mjs` runs it on the release commit.)
-4. **Release**: `node tools/release.mjs --git` — applies the changesets (version in `orca-plugin.json`, `CHANGELOG.md`), makes the
-   version commit `release: vX.Y.Z` on `main` and the release commit `release: bundle vX.Y.Z` with the built panel pages on a detached
-   HEAD, runs the validation of step 3 and creates the annotated tag `vX.Y.Z`. On a refusal there is **no tag**: the version commit stays
-   on the branch and the changesets are already applied (deleted), so a plain rerun of `release.mjs --git` would fail. The only way back:
-   with the owner's consent `git reset --hard HEAD~1` (restores the changesets and the old version), fix the cause, rerun.
-5. **The catalog entry**: `orca plugin release-entry .` prints the `releases` entry (hashes of the committed files). It reads HEAD, so run it
-   on the tag commit: `git switch --detach vX.Y.Z && orca plugin release-entry . ; git switch main && node tools/build.mjs` (the pages are
-   not in `main`: switching removes the built pages from disk, so rebuild them for dev).
-   Check the version and that the entry lists both panel pages.
-6. **Push the specific tag only**, after the owner's word: first the branch `git push origin main`, then `git push origin vX.Y.Z`. Never
+   (`release-entry` needs the built pages **committed** at HEAD, so before the trial commit exists it fails with "HEAD has no
+   installable release" — that is expected; `release.mjs` runs it on the trial commit.)
+4. **Release (local)**: `node tools/release.mjs --git` — applies the changesets (version in `orca-plugin.json`, `CHANGELOG.md`), makes the
+   version commit `release: vX.Y.Z` on `main`, then the preflight of step 3 on a trial release commit (detached HEAD, discarded, **no
+   tag**). On a refusal the version commit stays on the branch and the changesets are already applied (deleted), so a plain rerun of
+   `release.mjs --git` would fail. The only way back: with the owner's consent `git reset --hard HEAD~1` (restores the changesets and the
+   old version), fix the cause, rerun.
+5. **Push `main` only**, after the owner's word: `git push origin main`. **Do not push a tag** — CI makes it (step 6). Never
    `git push --tags`, `--all` or `--mirror` (the local repo has `refs/orca/checkpoints/*` that must not leave the machine), and never
    a `--force` / tag move.
-7. **GitHub Actions** (`release.yml`, tag `v*`): `gh run list --workflow release --limit 3`, then `gh run watch <id>`. It verifies the pages are
-   committed under the tag and that the manifest version equals the tag, runs `bun run check:ci`, and creates the GitHub Release from the
-   `## X.Y.Z` section of `CHANGELOG.md`. Then `gh release view vX.Y.Z` — the notes are right, no assets (the pages are in the tag).
+6. **GitHub Actions** (`release.yml`, push to `main`): `gh run list --workflow release --limit 3`, then `gh run watch <id>`. When the
+   manifest version has no tag `vX.Y.Z` yet, the run: `bun run check:ci` (build → biome → tests) → build commit `release: bundle vX.Y.Z`
+   on a detached HEAD (by the github-actions bot, the same tree as the local trial commit) → annotated tag → push of that one tag →
+   GitHub Release from the `## X.Y.Z` section of `CHANGELOG.md`. A push without a new version ends in the `plan` step. A rerun is safe:
+   the tag on the same history is kept and only a missing Release is created; a tag on a foreign commit fails the run (nothing is moved).
+   After the run: `gh release view vX.Y.Z` — the notes are right, no assets (the pages are in the tag).
+   If a check fails, **no tag exists**: fix on `main`, the next push repeats the run (the version stays the same, no new release commit).
+7. **The catalog entry**: `orca plugin release-entry .` prints the `releases` entry (hashes of the committed files). It reads HEAD, so run it
+   on the tag commit: `git fetch origin tag vX.Y.Z && git switch --detach vX.Y.Z && orca plugin release-entry . ; git switch main && node tools/build.mjs`
+   (the pages are not in `main`: switching removes the built pages from disk, so rebuild them for dev). Check the version and that the entry
+   lists both panel pages.
 8. **The listing** — after 30–60 minutes check the orca.dev page of the plugin: the name "Sentry Integration for Orca", the version,
    the cover, all screenshots, the description, the capabilities list, "Unofficial". Also try
    `orca plugin install mrakofff/orca-sentry-plugin@vX.Y.Z` into a scratch Orca if the owner wants an installation check.
 9. Tell the owner: the tag, the release URL, the listing state. Linear: the release ticket → Done with a short comment.
+
+On GitHub: the tag ruleset `protect-release-tags` (`refs/tags/v*`) forbids only deletion and non-fast-forward updates, so creating a
+new tag needs no bypass. The repository's default `GITHUB_TOKEN` permission is read, hence `release.yml` declares `contents: write`
+explicitly in the `publish` job (the only one). The first real run on GitHub is unverified; if the tag push fails, the run is red with no
+tag and no Release — fix the cause and rerun the run.
 
 ## Wrong version or broken page in the listing
 
@@ -135,6 +147,6 @@ patch release `vX.Y.(Z+1)` through the same checklist; deleting a listed tag is 
 
 ## Workflow summary (for quick reference)
 
-`changesets in main` → `images checked` → `release.mjs --dry-run` → `validate --json (no warnings)` → `release.mjs --git`
-→ `release-entry` on the tag → owner's word → `git push origin main` + `git push origin vX.Y.Z` → Actions green → GitHub Release →
-orca.dev after 30–60 minutes.
+`changesets in main` → `images checked` → `release.mjs --dry-run` → `release.mjs --git` (version commit + local preflight, no tag) →
+owner's word → `git push origin main` (only) → `release.yml`: checks → build commit → tag → GitHub Release → `release-entry` on the
+tag → orca.dev after 30–60 minutes.
