@@ -4,7 +4,7 @@
   "execution": "trusted-worker",
   "id": "sentry",
   "name": "Sentry Issues for Orca",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Unofficial plugin, not affiliated with Sentry. Sentry issues in Orca: list, stack trace, tags, breadcrumbs and Sentry-style actions (Resolve, Archive, Assign, Bookmark); multiple connections (self-hosted and sentry.io), notifications about new issues. In the right sidebar and a full-screen tab.",
   "license": "MIT",
   "repository": "https://github.com/mrakofff/orca-sentry-plugin.git",
@@ -66,7 +66,9 @@
       {
         "id": "tab",
         "title": "Sentry",
-        "extensions": [".sentry"],
+        "extensions": [
+          ".sentry"
+        ],
         "entry": "panel/tab-built.html"
       }
     ],
@@ -77,8 +79,14 @@
         "description": "All: notify about every new unresolved issue of the active connection. Off: no notifications.",
         "type": "string",
         "default": "all",
-        "enum": ["all", "off"],
-        "enumLabels": ["All new issues", "Off"]
+        "enum": [
+          "all",
+          "off"
+        ],
+        "enumLabels": [
+          "All new issues",
+          "Off"
+        ]
       }
     ],
     "commands": [
@@ -102,11 +110,23 @@
     ]
   },
   "capabilities": [
-    { "kind": "workspace:read" },
-    { "kind": "workspace:write" },
-    { "kind": "notifications:show" },
-    { "kind": "storage:own" },
-    { "kind": "secrets:own" },
-    { "kind": "settings:own" }
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "workspace:write"
+    },
+    {
+      "kind": "notifications:show"
+    },
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "secrets:own"
+    },
+    {
+      "kind": "settings:own"
+    }
   ]
 }
