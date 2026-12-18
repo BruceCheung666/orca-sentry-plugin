@@ -154,14 +154,16 @@ subagent (Agent tool) on completion — silence with a shutdown_request via Send
 ## 4. Main: merges, pushes, tags, the plugin release
 
 - The coordinator does the merge into main personally, without asking; the gate before and after.
-- **A push to origin and a semver tag — only on the owner's word.** A tag = a plugin release.
+- **A push to origin — only on the owner's word; a semver tag is made by CI, never by hand** (ORC-57). A tag = a plugin release:
+  the push of `main` with the version commit starts it, `release.yml` tags after the checks.
   Tickets do not touch the version in `orca-plugin.json`: each ticket puts a changeset
   `.changeset/<slug>.md` (format and levels — `.changeset/README.md`, model —
   [../decisions/0002-release-model.md](../decisions/0002-release-model.md)); the release —
   `node tools/release.mjs` (applies changesets: version bump, `CHANGELOG.md`, deletion of the
   files) → the version commit `release: vX.Y.Z`; **the panel build does not go into `main`** — a separate release
-  commit under the tag `vX.Y.Z`. All of it in one call of `node tools/release.mjs --git` (clean tree, branch main; without
-  push); `orca plugin release-entry .` on the tag prints the entry for the catalog. The push of the branch and the tag — on the owner's word. Unclear — a picker: "1 — push", "2 — tag", "both".
+  commit under the tag `vX.Y.Z`, made by CI. Locally one call of `node tools/release.mjs --git` (clean tree, branch main; without
+  push) makes the version commit and runs the preflight on a trial commit, no tag. The owner's word covers the push of `main` only
+  (`git push origin main`); `orca plugin release-entry .` on the tag (after CI) prints the entry for the catalog.
 - The release order, the pre-tag checks and the listing check — [release-checklist.md](release-checklist.md); a wrong version in the
   listing — do not move the tag, ask the owner.
 - At acceptance (§3) check that the ticket's diff contains a changeset and that its text is in English; if not — return to the worker
