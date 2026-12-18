@@ -2,4 +2,4 @@
 level: patch
 ---
 
-Подключения и уведомления переведены на kit: экран `ConnectionsScreen` с мутациями `save`/`delete`/`setActive`/`test` (токен в `save`/`test` не попадает в store, кеш и логи), список подключений — один запрос на страницу, закрепление подключения таба — store `conn`, полоса уведомлений — компонент `NotifyBar` и store `notify`, проверка новых issues — мутация `notify.check` (внутреннее, вид и поведение не меняются).
+Connections and notifications moved to kit: a `ConnectionsScreen` with `save`/`delete`/`setActive`/`test` mutations (the token never reaches the store, cache or logs in `save`/`test`), the connection list as one query per page, the tab's pinned connection in the `conn` store, the notification bar as a `NotifyBar` component with a `notify` store, and the new-issue check as a `notify.check` mutation (internal, no visible change).

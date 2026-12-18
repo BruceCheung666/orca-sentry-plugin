@@ -2,4 +2,4 @@
 level: minor
 ---
 
-Интерфейс на русском и английском: язык берётся из настроек Orca (после смены языка перезагрузите панель). Тексты манифеста — на английском.
+The interface is available in English and Russian: the language follows the Orca settings (reload the panel after changing it). Manifest texts are in English.

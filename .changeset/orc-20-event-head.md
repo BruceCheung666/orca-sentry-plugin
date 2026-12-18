@@ -2,4 +2,4 @@
 level: minor
 ---
 
-Шапка события в карточке: короткий ID события с копированием, относительное время, ссылки «JSON» и «Событие в Sentry».
+Event header in the issue card: a short event ID with copy, relative time, and “JSON” and “Event in Sentry” links.

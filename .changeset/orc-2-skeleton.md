@@ -2,4 +2,4 @@
 level: minor
 ---
 
-Каркас плагина: манифест, воркер с хендлером `ping`, панель сайдбара с пустым состоянием, status bar «Sentry».
+Plugin skeleton: manifest, a worker with a `ping` handler, a sidebar panel with an empty state and a “Sentry” status bar item.

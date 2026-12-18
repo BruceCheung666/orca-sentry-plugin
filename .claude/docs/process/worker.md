@@ -34,7 +34,7 @@ Linear-разметка — [linear.md](linear.md). Каркас брифа — 
   `bun install` — `node tools/build.mjs` до `dev load`/`validate`.
 - **Тикет правит код и пишет changeset — не версии.** Каждое видимое пользователю
   или ломающее контракт изменение — файл `.changeset/<slug>.md` (frontmatter с уровнем
-  `patch|minor|major` + одна–три строки описания для CHANGELOG; формат —
+  `patch|minor|major` + одна–три строки описания для CHANGELOG **на английском**; формат —
   `.changeset/README.md`). Версию в `orca-plugin.json` и `CHANGELOG.md` не трогать —
   их поднимает `node tools/release.mjs` в релиз-коммите координатора
   ([../decisions/0002-release-model.md](../decisions/0002-release-model.md)).

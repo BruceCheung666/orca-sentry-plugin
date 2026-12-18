@@ -2,6 +2,5 @@
 level: minor
 ---
 
-Карточка issue показывает график событий за период: столбики по времени, переключатель «События / Пользователи»,
-итог за период и подсказка по наведению; период по умолчанию — как в фильтре списка, меняется в самом графике.
-У выпадающих фильтров списка стрелка своя, правый отступ равен левому.
+The issue card shows an event graph for a period: bars over time, an “Events / Users” switch, the total for the period and a hover tooltip; the default period matches the list filter and can be changed in the graph itself.
+The list filter dropdowns now have their own arrow, and the right padding equals the left one.

@@ -2,4 +2,4 @@
 level: minor
 ---
 
-Уведомления о новых issues: воркер раз в 3 минуты проверяет активное подключение и показывает системное уведомление (до 5 за цикл; настройка `notifyNewIssues`), в status bar — «Sentry · N new» и время проверки. Кнопка и команда «Проверить сейчас».
+Notifications about new issues: the worker checks the active connection every 3 minutes and shows a system notification (up to 5 per cycle; the `notifyNewIssues` setting); the status bar shows “Sentry · N new” and the time of the last check. A “Check now” button and command.

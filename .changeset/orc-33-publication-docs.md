@@ -2,4 +2,4 @@
 level: patch
 ---
 
-Оформление к публикации: LICENSE, английский README с описанием capabilities, обложка и скриншоты, название «Sentry for Orca» (неофициальный плагин).
+Publication polish: LICENSE, an English README describing the capabilities, a cover image and screenshots, and the name “Sentry Issues for Orca” (unofficial plugin).

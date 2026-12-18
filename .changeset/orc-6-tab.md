@@ -2,6 +2,5 @@
 level: minor
 ---
 
-Полноэкранный таб Sentry: список issues слева, карточка справа (в узком табе список открывается боковой шторкой).
-Открывается кликом по «Sentry» в status bar, командой «Sentry: open tab» и кнопкой в сайдбаре — сразу на открытой там
-issue. Таб держит своё подключение и не переключается, когда активное меняют в сайдбаре.
+Full-screen Sentry tab: the issue list on the left and the issue card on the right (in a narrow tab the list opens as a side drawer).
+It opens from the “Sentry” status bar item, the “Sentry: open tab” command and a sidebar button, landing directly on the issue open there. The tab keeps its own connection and does not switch when the active one changes in the sidebar.

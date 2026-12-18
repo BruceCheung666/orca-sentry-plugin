@@ -2,5 +2,4 @@
 level: minor
 ---
 
-Список issues активного подключения: поиск по query-синтаксису Sentry, фильтры проекта, окружения и периода,
-сортировка, подгрузка по cursor («Ещё»), sparkline за 24 ч и переход в Sentry по shortId.
+Issue list for the active connection: search with Sentry query syntax, project, environment and period filters, sorting, cursor-based loading (“More”), a 24 h sparkline and a link to Sentry by shortId.

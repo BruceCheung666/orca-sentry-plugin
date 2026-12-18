@@ -2,4 +2,4 @@
 level: patch
 ---
 
-Список issues переведён на kit: компоненты `IssueList` и `IssueRow` в слоте списка (сайдбар `main`, таб `side`), страницы и «Ещё» через query-core (`observeInfinite`), справочники проектов и окружений — запросами, фильтры, выбор и прокрутка — в store `list`, обновление по фокусу — через `focusManager`; действия над issue и `issues.changed` правят кеш списка (внутреннее, вид и поведение не меняются).
+The issue list moved to kit: `IssueList` and `IssueRow` components in the list slot (sidebar `main`, tab `side`), pages and “More” through query-core (`observeInfinite`), project and environment lookups as queries, filters, selection and scroll in the `list` store, and refresh on focus through `focusManager`; issue actions and `issues.changed` update the list cache (internal, no visible change).

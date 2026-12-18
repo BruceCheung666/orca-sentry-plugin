@@ -2,6 +2,4 @@
 level: minor
 ---
 
-Действия над issue из карточки и списка (кнопки, «⋯» и правый клик): Resolve (сейчас / в следующем релизе), Archive (до
-нарастания, на 1 ч / 24 ч / 7 дней, навсегда), Unresolve, Assign (мне, участнику, команде, снять), Bookmark, Mark as
-seen. Результат виден сразу, при ошибке откатывается.
+Issue actions from the card and the list (buttons, “⋯” and right click): Resolve (now / in the next release), Archive (until escalating, for 1 h / 24 h / 7 days, forever), Unresolve, Assign (to me, a member, a team, unassign), Bookmark and Mark as seen. The result shows immediately and is rolled back on error.

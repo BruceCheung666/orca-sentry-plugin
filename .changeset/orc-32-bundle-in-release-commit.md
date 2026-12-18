@@ -2,4 +2,4 @@
 level: patch
 ---
 
-Сборка панели больше не лежит в `main`: она едет в релизном коммите под тегом (внутреннее, вид не меняется).
+The built panel pages no longer live in `main`: they ship in the release commit under the tag (internal, no visible change).

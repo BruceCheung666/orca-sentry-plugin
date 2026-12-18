@@ -2,5 +2,4 @@
 level: minor
 ---
 
-Подключения к Sentry: несколько подключений (self-hosted и sentry.io), выбор активного и проверка токена
-и scopes; токен хранится только в системной связке ключей (OS keyring).
+Sentry connections: multiple connections (self-hosted and sentry.io), choosing the active one, and token and scope checks; the token is stored only in the system keyring (OS keyring).

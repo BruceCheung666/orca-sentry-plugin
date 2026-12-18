@@ -2,4 +2,4 @@
 level: patch
 ---
 
-Сборка панели встраивает query-core (внутреннее, вид не меняется).
+The panel build now embeds query-core (internal, no visible change).

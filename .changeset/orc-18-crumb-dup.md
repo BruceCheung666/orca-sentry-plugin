@@ -2,5 +2,5 @@
 level: patch
 ---
 
-Раскрытый breadcrumb больше не показывает один и тот же JSON дважды.
-Текст строк без кнопки раскрытия выровнен по строкам с шевроном.
+An expanded breadcrumb no longer shows the same JSON twice.
+Text of rows without an expand button is now aligned with rows that have a chevron.

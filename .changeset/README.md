@@ -1,27 +1,31 @@
 # Changesets
 
-Один markdown-файл на видимое пользователю или ломающее контракт изменение. Кладётся в
-тикете, версию и `CHANGELOG.md` тикет не трогает: их поднимает координатор командой
-`node tools/release.mjs` (решение — `.claude/docs/decisions/0002-release-model.md`).
+One markdown file per user-visible or contract-breaking change. It is added in the ticket; the ticket
+does not touch the version or `CHANGELOG.md` — the coordinator bumps them with `node tools/release.mjs`
+(decision: `.claude/docs/decisions/0002-release-model.md`).
 
-Формат — frontmatter с уровнем, затем описание (одна–три строки, едет в CHANGELOG):
+**The changeset text is written in English** (owner decision, 2026-12-18): it goes verbatim into `CHANGELOG.md`.
+Describe the change for plugin users, in release-notes style; mark purely internal changes with
+`(internal, no visible change)`.
+
+Format — frontmatter with the level, then the description (one to three lines, goes into the CHANGELOG):
 
 ```markdown
 ---
 level: minor
 ---
 
-Список issues с поиском, фильтрами и cursor-пагинацией.
+Issue list with search, filters and cursor pagination.
 ```
 
-Имя файла — любой slug, рекомендовано `orc-N-<что>.md`.
+The file name is any slug; `orc-N-<what>.md` is recommended.
 
-Уровни для 0.x:
+Levels for 0.x:
 
-- `patch` — багфикс или совместимое изменение;
-- `minor` — новая фича или смена контракта хендлеров, storage-ключей, настроек;
-- `major` — ломающее изменение после 1.0.
+- `patch` — a bug fix or a compatible change;
+- `minor` — a new feature or a change in the contract of handlers, storage keys or settings;
+- `major` — a breaking change after 1.0.
 
-Чисто внутренние правки (тесты, доки, рефакторинг без смены поведения) — без changeset.
-Уровень релиза — максимальный среди файлов. `node tools/release.mjs --dry-run` печатает
-план без записи; `--root <dir>` — другой корень.
+Purely internal changes (tests, docs, refactoring without behavior change) need no changeset.
+The release level is the maximum across files. `node tools/release.mjs --dry-run` prints the plan
+without writing; `--root <dir>` sets another root.

@@ -2,4 +2,4 @@
 level: patch
 ---
 
-Миграция панели на kit завершена: `core/state.js` и переходный `LegacyView` удалены, версия воркера в шапке — запрос `ping`, ошибки чтения подключений и подсказка «выберите issue» в табе — компонент `Notice`; в гейт добавлены проверки «вьюхи не ищут по документу» и «граф импортов без циклов» (внутреннее, вид и поведение не меняются).
+Panel migration to kit is complete: `core/state.js` and the transitional `LegacyView` are removed, the worker version in the header is a `ping` query, connection read errors and the “select an issue” hint in the tab are a `Notice` component; the gate gained checks that views do not search the document and that the import graph has no cycles (internal, no visible change).

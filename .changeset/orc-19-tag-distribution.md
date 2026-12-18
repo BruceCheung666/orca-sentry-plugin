@@ -2,5 +2,4 @@
 level: minor
 ---
 
-Карточка issue показывает распределение тегов по всем событиям: полосу долей топ-значений и самое частое значение для
-ключевых тегов (environment, release, browser, os, url, user); по клику — топ-10 значений с процентами.
+The issue card shows tag distribution across all events: a bar with the shares of the top values and the most frequent value for key tags (environment, release, browser, os, url, user); click to see the top 10 values with percentages.
