@@ -19,3 +19,6 @@ export function errText(e) {
 }
 
 export const errCode = (e) => ERROR_PREFIX.exec(e?.message || '')?.[1];
+
+/** A timeout or a network failure: the data on screen is probably fine, just not refreshed (ORC-58). */
+export const isStaleError = (e) => ['timeout', 'network_error'].includes(errCode(e));

@@ -134,6 +134,7 @@
     "scopesHint": "Проверьте scopes токена: для списка issues нужен event:read.",
     "empty": "Issues не найдены",
     "emptyHint": "Измените запрос, фильтры или период.",
+    "stale": "Данные могли устареть — Sentry не ответил",
     "loadMore": "Ещё",
     "loadingMore": "Загрузка…",
     "skippedShow_one": "Скрыто {{count, number}} · Показать",

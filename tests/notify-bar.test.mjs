@@ -108,7 +108,7 @@ test('NotifyBar: "N new" refetches the lists of the panel connection (invalidate
   obs.destroy();
 });
 
-test('notify.check: 40 s timeout, the button greys out during the request, a repeat click sends no second one, success — time and toast', async () => {
+test('notify.check: 50 s timeout (30 s poll + 15 s regressions + margin), the button greys out during the request, a repeat click sends no second one, success — time and toast', async () => {
   const gate = deferred();
   const { ctx, calls, toasts } = setup({ [REQ.notifyCheck]: () => gate.promise });
   const bar = mountBar(ctx);
@@ -116,7 +116,7 @@ test('notify.check: 40 s timeout, the button greys out during the request, a rep
   checkBtn(bar).emit('click');
   await tick();
   assert.equal(checks(calls).length, 1);
-  assert.deepEqual(checks(calls)[0].slice(1), [{}, 40000]);
+  assert.deepEqual(checks(calls)[0].slice(1), [{}, 50000]);
   assert.equal(isOff(bar), true);
   assert.equal(checkBtn(bar).text, 'notify.checking');
   gate.resolve({ fresh: 2, checkedAt: 777 });

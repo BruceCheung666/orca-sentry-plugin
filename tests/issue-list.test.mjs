@@ -172,7 +172,9 @@ test('queries: the list key is the handler name plus the request input; the curs
   assert.deepEqual(keys.issuesOf('c1'), [REQ.issuesList, { connectionId: 'c1' }]);
   assert.deepEqual(keys.projects('c1'), [REQ.projectsList, { connectionId: 'c1' }]);
   assert.deepEqual(keys.environments('c1'), [REQ.environmentsList, { connectionId: 'c1' }]);
-  assert.equal(timeoutOf(REQ.issuesList), 20000);
+  // The worker waits 30 s for the list and the new-issues poll: the panel keeps at least 5 s on top.
+  assert.equal(timeoutOf(REQ.issuesList), 35000);
+  assert.ok(timeoutOf(REQ.notifyCheck) >= 35000);
 });
 
 test('queries: listItems — an id at the page seam appears once; mapListRows does not touch rows that fn returned unchanged', () => {
@@ -212,7 +214,7 @@ test('IssueList: a skeleton before the response, then rows; the request goes wit
   assert.deepEqual(rowIds(view), ['1', '2', '3']);
   assert.equal(view.$$('.issue-skel').length, 0);
   assert.equal(view.$('.more-row'), null, 'no next page — "More" is not shown');
-  assert.deepEqual(listCalls(calls), [[REQ.issuesList, keys.issues('c1', DEFAULT_FILTERS).at(1), 20000]]);
+  assert.deepEqual(listCalls(calls), [[REQ.issuesList, keys.issues('c1', DEFAULT_FILTERS).at(1), 35000]]);
   view.destroy();
   assert.deepEqual(ctx.stores.ui.get().refreshKeys.main, [], 'the keys are removed on leaving');
 });
@@ -386,7 +388,7 @@ test('IssueList: a repeated request error with data — the old list stays, one 
   const { ctx, toasts, query } = setup({
     [REQ.issuesList]: (_input, n) => {
       if (n > 1) {
-        throw fail('network_error', 'down');
+        throw fail('sentry_unavailable', 'down');
       }
       return page(['1', '2']);
     },
@@ -397,10 +399,67 @@ test('IssueList: a repeated request error with data — the old list stays, one 
   await tick();
   assert.deepEqual(rowIds(view), ['1', '2'], 'the old list remained');
   assert.equal(view.$$('.empty').length, 0, 'no error screen');
-  assert.deepEqual(toasts, [['[network_error] down', 'error']]);
+  assert.equal(staleBar(view).hidden, true, 'not a timeout: the toast, not the stale bar');
+  assert.deepEqual(toasts, [['[sentry_unavailable] down', 'error']]);
   query.set(keys.issuesOf('c1'), (old) => mapListRows(old, (r) => (r.id === '2' ? { ...r, hasSeen: true } : r)));
   await tick();
   assert.equal(toasts.length, 1, 'a cache edit does not repeat the toast');
+});
+
+const staleBar = (view) => view.$('.stale-bar');
+
+test('IssueList: a background refresh timeout or network error with rows — the stale bar instead of a toast; the button re-reads and a success hides it', async () => {
+  for (const code of ['timeout', 'network_error']) {
+    reset();
+    let down = false;
+    const { ctx, toasts, calls } = setup({
+      [REQ.issuesList]: () => {
+        if (down) {
+          throw fail(code, 'slow');
+        }
+        return page(['1', '2']);
+      },
+    });
+    const view = show(ctx);
+    await tick();
+    assert.equal(staleBar(view).hidden, true, 'no bar while the list is fresh');
+    down = true;
+    await ctx.query.refetch(keys.issuesOf('c1'));
+    await tick();
+    assert.deepEqual(rowIds(view), ['1', '2'], `${code}: the rows stay`);
+    assert.equal(staleBar(view).hidden, false, `${code}: the bar is shown`);
+    assert.deepEqual(toasts, [], `${code}: no toast`);
+    assert.equal(view.$$('.empty').length, 0, 'no error screen');
+    down = false;
+    const before = listCalls(calls).length;
+    staleBar(view).children.at(-1).emit('click');
+    await tick();
+    assert.equal(listCalls(calls).length, before + 1, `${code}: the button re-requests the list`);
+    assert.equal(staleBar(view).hidden, true, `${code}: a success hides the bar`);
+    assert.deepEqual(toasts, []);
+  }
+});
+
+test('IssueList: a "More" timeout stays a toast, and the stale bar does not appear on later redraws', async () => {
+  reset();
+  const { ctx, toasts, query } = setup({
+    [REQ.issuesList]: ({ cursor }) => {
+      if (cursor) {
+        throw fail('timeout', 'slow');
+      }
+      return page(['1', '2'], { cursor: 'p2' });
+    },
+  });
+  const view = show(ctx);
+  await tick();
+  view.$('.more-row').children[0].emit('click');
+  await tick();
+  assert.deepEqual(toasts, [['[timeout] slow', 'error']]);
+  assert.equal(staleBar(view).hidden, true);
+  query.set(keys.issuesOf('c1'), (old) => mapListRows(old, (r) => (r.id === '2' ? { ...r, hasSeen: true } : r)));
+  await tick();
+  assert.equal(staleBar(view).hidden, true, 'a redraw after the failed page does not turn it into a refresh error');
+  assert.equal(toasts.length, 1);
 });
 
 test('IssueList: an empty list — a message; an empty response after a non-empty one replaces the rows', async () => {

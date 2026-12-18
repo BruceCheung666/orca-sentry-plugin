@@ -4,7 +4,11 @@ import { REQUESTS } from './protocol.mjs';
 import { orgPath, request } from './sentry-api.mjs';
 import { toRelease, trimEvent } from './trim-event.mjs';
 
-export const ISSUES_LIMIT = 50;
+// Page size of the official Sentry UI; 50 rows with sparkline stats were too slow for some self-hosted hosts (ORC-58).
+export const ISSUES_LIMIT = 25;
+// The issue list (and the new-issues poll) is the heaviest Sentry query: more room than the 15 s default.
+// The panel timeouts (panel/core/queries.js) must stay at least 5 s above this.
+export const LIST_REQUEST_TIMEOUT_MS = 30_000;
 export const DEFAULT_QUERY = 'is:unresolved';
 export const DEFAULT_PERIOD = '24h';
 export const LOOKUP_TTL_MS = 60_000;
@@ -219,7 +223,7 @@ export function createIssues(connections, { now = Date.now } = {}) {
       limit: ISSUES_LIMIT,
       cursor: input.cursor ? str(input.cursor) : undefined,
     };
-    const res = await request(conn, orgPath(conn.org, 'issues/'), { query });
+    const res = await request(conn, orgPath(conn.org, 'issues/'), { query, timeoutMs: LIST_REQUEST_TIMEOUT_MS });
     const items = Array.isArray(res.data) ? res.data.map((it) => toIssue(it, conn)) : [];
     return { items, next: res.next?.results ? { cursor: res.next.cursor } : null };
   }

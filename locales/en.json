@@ -132,6 +132,7 @@
     "scopesHint": "Check the token scopes: the issue list needs event:read.",
     "empty": "No issues found",
     "emptyHint": "Change the query, filters or period.",
+    "stale": "Data may be out of date — Sentry did not answer",
     "loadMore": "More",
     "loadingMore": "Loading…",
     "skippedShow_one": "{{count, number}} skipped · Show",

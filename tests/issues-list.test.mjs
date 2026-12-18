@@ -7,7 +7,7 @@ import { issueFixture, startFakeSentry } from './helpers/fake-sentry.mjs';
 
 const TOKEN = 'sntryu_dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
 const ISSUES = 'GET /api/0/organizations/acme/issues/';
-const PAGE2 = '0:50:0';
+const PAGE2 = `0:${ISSUES_LIMIT}:0`;
 
 let sentry;
 before(async () => {
@@ -18,7 +18,7 @@ before(async () => {
     const link = (results, cursor) =>
       `<${sentry.url}/api/0/organizations/acme/issues/?cursor=${cursor}>; rel="next"; results="${results}"; cursor="${cursor}"`;
     const items = second
-      ? [issueFixture(51, { permalink: undefined, stats: {}, assignedTo: null, count: 'x' })]
+      ? [issueFixture(ISSUES_LIMIT + 1, { permalink: undefined, stats: {}, assignedTo: null, count: 'x' })]
       : Array.from({ length: ISSUES_LIMIT }, (_, i) => issueFixture(i + 1));
     return {
       body: items,
@@ -97,6 +97,25 @@ const lastQuery = (key = ISSUES) => {
   return r.query;
 };
 
+test('issues.list: the Sentry request waits 30 s; the lookups keep the 15 s default', async () => {
+  const { call } = await setup();
+  const realTimeout = AbortSignal.timeout;
+  const waits = [];
+  AbortSignal.timeout = (ms) => {
+    waits.push(ms);
+    return realTimeout.call(AbortSignal, ms);
+  };
+  try {
+    await call(REQUESTS.issuesList, {});
+    assert.deepEqual(waits, [30_000]);
+    waits.length = 0;
+    await call(REQUESTS.projectsList, {});
+    assert.deepEqual(waits, [15_000, 15_000], 'projects: two pages at the default timeout');
+  } finally {
+    AbortSignal.timeout = realTimeout;
+  }
+});
+
 test('issues.list: two pages via Link, next.cursor on the first, null on the second', async () => {
   const { call } = await setup();
   const first = await call(REQUESTS.issuesList, {});
@@ -104,7 +123,8 @@ test('issues.list: two pages via Link, next.cursor on the first, null on the sec
   assert.deepEqual(first.next, { cursor: PAGE2 });
   const q = lastQuery();
   assert.equal(q.get('query'), 'is:unresolved', 'default query');
-  assert.equal(q.get('limit'), '50');
+  assert.equal(ISSUES_LIMIT, 25, 'the page size of the official UI');
+  assert.equal(q.get('limit'), '25');
   assert.equal(q.get('statsPeriod'), '24h');
   assert.equal(q.get('sort'), 'date');
   assert.equal(q.has('project'), false, 'an empty project is not passed');
@@ -153,7 +173,7 @@ test('issues.list: an item has contract fields only, count as a number, stats as
 
   // Second page: no permalink/stats, assignedTo null, count is not a number.
   const { items: page2 } = await call(REQUESTS.issuesList, { cursor: PAGE2 });
-  assert.equal(page2[0].permalink, `${sentry.url}/organizations/acme/issues/1051/`);
+  assert.equal(page2[0].permalink, `${sentry.url}/organizations/acme/issues/${1000 + ISSUES_LIMIT + 1}/`);
   assert.deepEqual(page2[0].stats, []);
   assert.equal(page2[0].assignedTo, null);
   assert.equal(page2[0].count, 0);

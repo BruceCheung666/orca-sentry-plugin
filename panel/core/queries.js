@@ -9,15 +9,16 @@ const UPDATE_TIMEOUT_MS = 40000;
 // Chart and tags are secondary blocks: they run in parallel with the card and do not block it.
 const STATS_TIMEOUT_MS = 20000;
 const TAGS_TIMEOUT_MS = 20000;
-// The list and lookups (members, teams, "Me") go to Sentry page by page; the worker timeout is 15 s.
-export const LIST_TIMEOUT_MS = 20000;
+// The list request has a 30 s worker timeout (LIST_REQUEST_TIMEOUT_MS); keep ≥ 5 s above it. Lookups use the 15 s default.
+export const LIST_TIMEOUT_MS = 35000;
 // Fix in worktree: the host creates the worktree, may run its setup and starts the agent before answering.
 const FIX_START_TIMEOUT_MS = 120000;
 // Resolve after a merge: re-read, release lookup, PUT, re-read, comment — each up to 15 s, with retries on 429/5xx.
 const MERGE_RESOLVE_TIMEOUT_MS = 120000;
-// Connection test: two Sentry requests at 15 s each; new-issues check: one poller pass over the connections.
+// Connection test: two Sentry requests at 15 s each.
 const TEST_TIMEOUT_MS = 40000;
-const CHECK_TIMEOUT_MS = 40000;
+// New-issues check: the poll request is 30 s in the worker (LIST_REQUEST_TIMEOUT_MS) plus the regressions request at 15 s.
+const CHECK_TIMEOUT_MS = 50000;
 
 const withoutEmpty = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v !== ''));
 

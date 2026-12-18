@@ -1,7 +1,7 @@
 import { t } from '../i18n.js';
 import { Component } from '../../kit/panel/component.js';
 import { clear, h, icon } from '../core/dom.js';
-import { errCode, errText } from '../core/errors.js';
+import { errCode, errText, isStaleError } from '../core/errors.js';
 import {
   CONNECTIONS_OPTS,
   keys,
@@ -161,6 +161,18 @@ export class IssueList extends Component {
       onClick: () => this.ctx.stores.list.set((s) => ({ showSkipped: !s.showSkipped }), 'list/showSkipped'),
     });
     this.skipBar = h('div', { class: 'skip-bar', hidden: true }, this.skipBtn);
+    // A failed background refresh with rows on screen (ORC-58): the click re-reads the list; draw hides it after a success.
+    this.staleBar = h(
+      'div',
+      { class: 'stale-bar', role: 'status', hidden: true },
+      h('span', {}, t('issues.stale')),
+      h(
+        'button',
+        { class: 'btn sm', type: 'button', onClick: () => this.issues.refetch() },
+        icon('refresh', 12),
+        t('common.refresh'),
+      ),
+    );
     // "Linked" (ORC-48): only issues linked to the current workspace; the search text is not used while it is on.
     this.linkedChip = h(
       'button',
@@ -194,6 +206,7 @@ export class IssueList extends Component {
         h('div', { class: 'slot-root merge-slot' }),
       ),
       this.skipBar,
+      this.staleBar,
       h('div', { class: 'issue-list' }),
     );
   }
@@ -207,6 +220,7 @@ export class IssueList extends Component {
     this.loadingMore = false;
     this.moreGen = 0;
     this.toasted = null;
+    this.moreError = null;
     this.pendingScroll = list.get().scroll;
     this.track(() => clearTimeout(this.searchTimer));
     this.track(() => list.set({ scroll: this.slot.scrollTop }, 'list/scroll'));
@@ -341,6 +355,7 @@ export class IssueList extends Component {
     const linkedOnly = this.ctx.stores.list.get().linkedOnly;
     // "Linked" mode: until the links are known, or with none for this workspace, the list is not asked at all (an empty `ids` would be "everything").
     if (linkedOnly && (this.shownLinks === undefined || sets.here.length === 0)) {
+      this.staleBar.hidden = true;
       this.drawSkipBar(0);
       this.dropRows();
       clear(this.listEl);
@@ -354,6 +369,7 @@ export class IssueList extends Component {
       return;
     }
     if (r.data === undefined) {
+      this.staleBar.hidden = true;
       this.drawSkipBar(0);
       this.dropRows();
       clear(this.listEl);
@@ -363,7 +379,14 @@ export class IssueList extends Component {
     // The previous key's rows stay on screen while the "Linked" list loads (keepPrevious): only the linked ones are kept.
     const here = new Set(sets.here);
     const items = listItems(r.data).filter((it) => !linkedOnly || here.has(it.id));
-    if (r.error) {
+    // A background refetch that timed out or lost the network (ORC-58): rows stay, a quiet "may be stale" bar instead of a toast.
+    // A "More" error is told apart by loadingMore (the listener fires before fetchNext settles) and stays a toast.
+    if (r.error && this.loadingMore) {
+      this.moreError = r.error;
+    }
+    const stale = !!r.error && items.length > 0 && isStaleError(r.error) && r.error !== this.moreError;
+    this.staleBar.hidden = !stale;
+    if (r.error && !stale) {
       // A refetch or "More" error with data present: the list stays, a toast on top (one per error).
       if (r.error !== this.toasted) {
         this.toasted = r.error;
@@ -471,6 +494,13 @@ export class IssueList extends Component {
       if (gen === this.moreGen && !this.destroyed) {
         this.loadingMore = false;
         this.drawMore();
+        // The query listener is batched and may run after this point: mark the page error as ours and redraw, so it
+        // is a toast whenever draw ran, not the "stale" bar of a refresh.
+        const { error } = this.issues.result;
+        if (error && error !== this.moreError) {
+          this.moreError = error;
+          this.draw();
+        }
       }
     }
   }

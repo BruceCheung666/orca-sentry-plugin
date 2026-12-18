@@ -108,6 +108,23 @@ test('notify: the request is cheap (collapse=stats, sort=new, limit=25, is:unres
   }
 });
 
+test('notify: the new-issues request waits 30 s', async () => {
+  const t = await setup();
+  const realTimeout = AbortSignal.timeout;
+  const waits = [];
+  AbortSignal.timeout = (ms) => {
+    waits.push(ms);
+    return realTimeout.call(AbortSignal, ms);
+  };
+  try {
+    await t.notifier.check();
+    assert.deepEqual(waits, [30_000]);
+  } finally {
+    AbortSignal.timeout = realTimeout;
+    await t.done();
+  }
+});
+
 test('notify: storage notify.v1:<id> has only knownIds and checkedAt, no title/culprit; the token is nowhere', async () => {
   const t = await setup({ issues: range(1, 2) });
   try {

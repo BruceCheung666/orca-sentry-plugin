@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { createI18n, pickLocale } from '../panel/i18n.js';
 import { SentryError } from './errors.mjs';
-import { DEFAULT_QUERY, MAX_GROUP_IDS, toIssue } from './issues.mjs';
+import { DEFAULT_QUERY, LIST_REQUEST_TIMEOUT_MS, MAX_GROUP_IDS, toIssue } from './issues.mjs';
 import { diffNew, diffRegressed, FIRST_DELAY_MS, MAX_NOTIFY, POLL_MS } from './poller.mjs';
 import { EVENTS, REQUESTS } from './protocol.mjs';
 import { orgPath, request } from './sentry-api.mjs';
@@ -220,6 +220,7 @@ export function createNotifier(orca, connections, options = {}) {
     try {
       const res = await request(conn, orgPath(conn.org, 'issues/'), {
         query: { query: DEFAULT_QUERY, sort: 'new', limit: LIST_LIMIT, collapse: 'stats' },
+        timeoutMs: LIST_REQUEST_TIMEOUT_MS,
       });
       const items = Array.isArray(res.data) ? res.data.map((it) => toIssue(it, conn)) : [];
       const t = now();
