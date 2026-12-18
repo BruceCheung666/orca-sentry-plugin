@@ -12,7 +12,7 @@
   "icon": "assets/icon.png",
   "cover": {
     "path": "assets/cover.png",
-    "alt": "Sentry Integration for Orca: unofficial plugin for self-hosted Sentry and sentry.io, several connections; an issue with graph, tags and stack trace"
+    "alt": "Sentry Integration for Orca, unofficial plugin: self-hosted and sentry.io, multiple connections, Sentry-style actions, new-issue alerts; issue view"
   },
   "screenshots": [
     {
