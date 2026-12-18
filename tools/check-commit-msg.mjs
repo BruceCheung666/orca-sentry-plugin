@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const TYPES = ['feat', 'bug', 'fix', 'docs', 'chore', 'refactor', 'test'];
+const TYPES = ['feat', 'bug', 'fix', 'docs', 'chore', 'refactor', 'test', 'release'];
 const SCOPES = ['orc', 'lsdpl']; // lsdpl — the old Platform scope, allowed
 
 // "type(orc-N): action" or "type: action"

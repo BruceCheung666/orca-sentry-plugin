@@ -234,7 +234,7 @@ test('release --git: main gets only the version commit, the tag is on the releas
 
     assert.equal(git(root, 'symbolic-ref', '--short', 'HEAD'), 'main');
     assert.deepEqual(git(root, 'rev-list', `${base}..main`).split('\n').length, 1, 'one new commit on main');
-    assert.equal(git(root, 'log', '-1', '--format=%s', 'main'), 'chore: release 0.2.0');
+    assert.equal(git(root, 'log', '-1', '--format=%s', 'main'), 'release: 0.2.0');
     assert.equal(git(root, 'status', '--porcelain'), '');
     const mainFiles = git(root, 'ls-tree', '-r', '--name-only', 'main').split('\n');
     assert.ok(!mainFiles.some((f) => f.startsWith('panel/')), 'no pages in main');
@@ -269,7 +269,7 @@ test('release --git: the release commit check failed — no tag, the branch is o
     assert.throws(() => releaseGit(plan, { root, build: NODE_BUILD, checks: [failing] }));
     assert.equal(git(root, 'tag', '--list'), '');
     assert.equal(git(root, 'symbolic-ref', '--short', 'HEAD'), 'main');
-    assert.equal(git(root, 'log', '-1', '--format=%s', 'main'), 'chore: release 0.2.0');
+    assert.equal(git(root, 'log', '-1', '--format=%s', 'main'), 'release: 0.2.0');
     assert.equal(readFileSync(join(root, 'panel', 'tab-built.html'), 'utf8'), 'tab 0.2.0');
   } finally {
     rmSync(root, { recursive: true });

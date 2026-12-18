@@ -121,7 +121,7 @@ export function releaseBundle({ root, to, build = BUILD, checks = CHECKS }) {
   try {
     run(root, build);
     git(root, 'add', '-f', '--', ...PAGES);
-    git(root, 'commit', '-m', `chore: release bundle ${tag}`);
+    git(root, 'commit', '-m', `release: bundle ${tag}`);
     const sha = git(root, 'rev-parse', 'HEAD');
     const files = git(root, 'ls-tree', '-r', '--name-only', 'HEAD').split('\n');
     const missing = PAGES.filter((p) => !files.includes(p));
@@ -152,7 +152,7 @@ export function releaseGit(plan, { root, ...rest }) {
   }
   applyRelease(plan, { root });
   git(root, 'add', '-A', '--', 'orca-plugin.json', 'CHANGELOG.md', '.changeset');
-  git(root, 'commit', '-m', `chore: release ${plan.to}`);
+  git(root, 'commit', '-m', `release: ${plan.to}`);
   return releaseBundle({ root, to: plan.to, ...rest });
 }
 
@@ -190,7 +190,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     } else if (opts.git) {
       const { sha, tag } = releaseGit(plan, { root: opts.root });
       console.log(`released ${plan.to}: version commit on the branch, tag ${tag} on release commit ${sha.slice(0, 9)}`);
-      console.log('not pushed: git push origin <branch> && git push origin ' + tag + " — only on the owner's word");
+      console.log(`not pushed: git push origin <branch> && git push origin ${tag} — only on the owner's word`);
     } else {
       applyRelease(plan, { root: opts.root });
       console.log(`released ${plan.to}: orca-plugin.json and CHANGELOG.md updated, changesets removed`);

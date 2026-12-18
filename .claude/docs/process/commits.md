@@ -6,7 +6,8 @@ the final commit belongs to the coordinator. The gate before a commit: build + t
 
 ## Message format
 
-`feat/bug/fix/docs/chore/refactor/test(orc-N): <action>`; without a ticket — `type: <action>`.
+`feat/bug/fix/docs/chore/refactor/test/release(orc-N): <action>`; without a ticket — `type: <action>`.
+The `release` type is for release commits only (`release: X.Y.Z`, `release: bundle vX.Y.Z`), made by `tools/release.mjs`.
 The scope is `orc-N` in lowercase from the ticket number (ORC-7 → `feat(orc-7): …`).
 
 - **English**, the message describes the action (`add issue actions menu`,
