@@ -4,7 +4,8 @@
 //   node tools/release.mjs [--dry-run] [--root <dir>] [--git]
 // Without --git, git is not touched. With --git (ADR 0002, ORC-32): a version commit on the current branch and a separate release commit
 // with the built panel pages on a detached HEAD + an annotated tag vX.Y.Z; the branch does not move past the version
-// commit, push is manual, only on the owner's word.
+// commit, push is manual, only on the owner's word. Before the tag: `orca plugin validate --json` must have no errors and no
+// warnings, and `orca plugin release-entry` must succeed (see .claude/docs/process/release-checklist.md).
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -94,8 +95,38 @@ export function applyRelease(plan, { root }) {
 
 const PAGES = ['panel/sidebar.html', 'panel/tab-built.html'];
 const BUILD = [process.execPath, 'tools/build.mjs'];
+
+const hasWarnings = (v) =>
+  Array.isArray(v)
+    ? v.some(hasWarnings)
+    : v !== null &&
+      typeof v === 'object' &&
+      Object.entries(v).some(([k, x]) => (k === 'warnings' && x?.length) || hasWarnings(x));
+
+/**
+ * Checks `orca plugin validate --json` output: Orca has no strict flag and exits 0 with warnings, so a bad tag
+ * (it is indexed by orca.dev, first seen version wins) is stopped here: invalid, any error or any `warnings` is a refusal.
+ */
+export function assertCleanValidation(stdout) {
+  let out;
+  try {
+    out = JSON.parse(stdout);
+  } catch {
+    throw new Error('orca plugin validate --json: the output is not JSON');
+  }
+  const r = out?.result;
+  if (out?.ok !== true || r?.valid !== true || r?.errors?.length) {
+    throw new Error(`orca plugin validate: the plugin is not valid: ${JSON.stringify(r?.errors ?? out?.error ?? out)}`);
+  }
+  if (hasWarnings(out)) {
+    throw new Error('orca plugin validate reported warnings — fix them before tagging (warnings are errors)');
+  }
+}
+
+// A check is a command or { cmd, verify }: verify gets stdout and throws to refuse the tag. Any non-zero exit of a check
+// (1 error, 2 invalid, 3 approval_required — not expected from `validate`) or a missing `orca` is a refusal too.
 const CHECKS = [
-  ['orca', 'plugin', 'validate', '.'],
+  { cmd: ['orca', 'plugin', 'validate', '.', '--json'], verify: assertCleanValidation },
   ['orca', 'plugin', 'release-entry', '.'],
 ];
 
@@ -129,7 +160,9 @@ export function releaseBundle({ root, to, build = BUILD, checks = CHECKS }) {
       throw new Error(`release commit ${sha} is missing ${missing.join(', ')}`);
     }
     for (const check of checks) {
-      run(root, check);
+      const { cmd, verify } = Array.isArray(check) ? { cmd: check } : check;
+      const stdout = run(root, cmd);
+      verify?.(stdout);
     }
     git(root, 'tag', '-a', tag, '-m', `Release ${tag}`, sha);
     return { sha, tag };

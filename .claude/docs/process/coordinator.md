@@ -162,6 +162,8 @@ subagent (Agent tool) on completion — silence with a shutdown_request via Send
   files) → the version commit `release: X.Y.Z`; **the panel build does not go into `main`** — a separate release
   commit under the tag `vX.Y.Z`. All of it in one call of `node tools/release.mjs --git` (clean tree, branch main; without
   push); `orca plugin release-entry .` on the tag prints the entry for the catalog. The push of the branch and the tag — on the owner's word. Unclear — a picker: "1 — push", "2 — tag", "both".
+- The release order, the pre-tag checks and the listing check — [release-checklist.md](release-checklist.md); a wrong version in the
+  listing — do not move the tag, ask the owner.
 - At acceptance (§3) check that the ticket's diff contains a changeset and that its text is in English; if not — return to the worker
   or add it yourself at the merge (note it in the completion comment).
 - Someone else's uncommitted WIP in main — §3.

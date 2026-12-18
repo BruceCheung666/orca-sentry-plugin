@@ -29,7 +29,9 @@ the release assembles the version".
    `CHANGELOG.md` a section `## X.Y.Z — YYYY-MM-DD` with the descriptions, deletes the applied
    files. `--dry-run` prints the result without writing. With `--git` (ORC-32) the script itself makes the commit
    `release: X.Y.Z` and a release commit with the panel build under the tag `vX.Y.Z`
-   (ADR 0011, ORC-21 addendum); push — the coordinator, on the owner's word (coordinator.md §4).
+   (ADR 0011, ORC-21 addendum); push — the coordinator, on the owner's word (coordinator.md §4). Before the tag the script
+   refuses on `orca plugin validate --json` errors or warnings; the order of steps and the listing check —
+   [process/release-checklist.md](../process/release-checklist.md) (ORC-54).
 4. **Acceptance** checks for a changeset in the ticket's diff (coordinator.md §3–4).
 5. **The first release is `1.0.0`** (owner, 2026-12-17). The manifest in development stays
    `0.1.0`; before the first release the coordinator adds a `major` changeset ("first

@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { applyRelease, planRelease, releaseBundle, releaseGit } from '../tools/release.mjs';
+import { applyRelease, assertCleanValidation, planRelease, releaseBundle, releaseGit } from '../tools/release.mjs';
 
 const SCRIPT = new URL('../tools/release.mjs', import.meta.url).pathname;
 const NOW = new Date('2026-12-16T23:30:00Z');
@@ -271,6 +271,76 @@ test('release --git: the release commit check failed — no tag, the branch is o
     assert.equal(git(root, 'symbolic-ref', '--short', 'HEAD'), 'main');
     assert.equal(git(root, 'log', '-1', '--format=%s', 'main'), 'release: 0.2.0');
     assert.equal(readFileSync(join(root, 'panel', 'tab-built.html'), 'utf8'), 'tab 0.2.0');
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
+const validation = (extra = {}, result = {}) =>
+  JSON.stringify({ ok: true, result: { valid: true, errors: [], plugin: { name: 'x' }, ...result }, ...extra });
+
+test('release: assertCleanValidation passes a clean result and refuses errors, warnings and garbage', () => {
+  assert.doesNotThrow(() => assertCleanValidation(validation()));
+  assert.doesNotThrow(() => assertCleanValidation(validation({}, { plugin: { warnings: [] } })));
+  assert.throws(() => assertCleanValidation(validation({}, { valid: false })), /not valid/);
+  assert.throws(() => assertCleanValidation(validation({}, { errors: ['bad icon'] })), /bad icon/);
+  assert.throws(() => assertCleanValidation(JSON.stringify({ ok: false, error: { message: 'boom' } })), /boom/);
+  assert.throws(() => assertCleanValidation(validation({}, { warnings: ['icon is small'] })), /warnings/);
+  assert.throws(() => assertCleanValidation(validation({}, { plugin: { warnings: ['x'] } })), /warnings/);
+  assert.throws(() => assertCleanValidation('not json'), /not JSON/);
+});
+
+test('release --git: validation with warnings (an injected runner, no Orca) — no tag, the branch stays on the version commit', () => {
+  const root = gitFixture();
+  try {
+    const plan = planRelease({ root, now: NOW });
+    const body = validation({}, { warnings: ['something'] });
+    const cmd = [process.execPath, '-e', `console.log(${JSON.stringify(body)})`];
+    assert.throws(
+      () => releaseGit(plan, { root, build: NODE_BUILD, checks: [{ cmd, verify: assertCleanValidation }] }),
+      /warnings/,
+    );
+    assert.equal(git(root, 'tag', '--list'), '');
+    assert.equal(git(root, 'symbolic-ref', '--short', 'HEAD'), 'main');
+    assert.equal(git(root, 'log', '-1', '--format=%s', 'main'), 'release: 0.2.0');
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
+test('release --git: exit 3 (approval_required) or a missing orca binary — refused, no tag', () => {
+  const root = gitFixture();
+  try {
+    const plan = planRelease({ root, now: NOW });
+    const exit3 = { cmd: [process.execPath, '-e', 'process.exit(3)'], verify: assertCleanValidation };
+    assert.throws(() => releaseGit(plan, { root, build: NODE_BUILD, checks: [exit3] }));
+    assert.equal(git(root, 'tag', '--list'), '');
+
+    // The branch is on the version commit after the first refusal; a new fixture gives a clean tree for the second case.
+    const root2 = gitFixture();
+    try {
+      const missing = { cmd: ['orca-no-such-binary-for-test', 'plugin', 'validate'], verify: assertCleanValidation };
+      assert.throws(
+        () => releaseGit(planRelease({ root: root2, now: NOW }), { root: root2, build: NODE_BUILD, checks: [missing] }),
+        /orca-no-such-binary-for-test/,
+      );
+      assert.equal(git(root2, 'tag', '--list'), '');
+      assert.equal(git(root2, 'symbolic-ref', '--short', 'HEAD'), 'main');
+    } finally {
+      rmSync(root2, { recursive: true });
+    }
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
+test('release --git: a clean validation result lets the tag through', () => {
+  const root = gitFixture();
+  try {
+    const plan = planRelease({ root, now: NOW });
+    const cmd = [process.execPath, '-e', `console.log(${JSON.stringify(validation())})`];
+    const { tag } = releaseGit(plan, { root, build: NODE_BUILD, checks: [{ cmd, verify: assertCleanValidation }] });
+    assert.equal(git(root, 'tag', '--list'), tag);
   } finally {
     rmSync(root, { recursive: true });
   }

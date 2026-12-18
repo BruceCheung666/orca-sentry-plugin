@@ -13,6 +13,7 @@ file in [incidents/](incidents/) with a one-line link from the rule.
 | [linear.md](linear.md) | Linear: where tasks live, ticket formulation, statuses, markup, readback, CLI quirks |
 | [commits.md](commits.md) | commit format, trailer ban, merge granularity |
 | [workspaces.md](workspaces.md) | workspaces: delegation, creation, card statuses, closing |
+| [release-checklist.md](release-checklist.md) | the plugin release and catalog listing: images, pre-tag validation, tag, push, listing check |
 | [autonomous.md](autonomous.md) | autonomous epic pipeline: queue, coordinator boundaries, dev slot and smoke, finale |
 
 Related docs: ticket template — [../../templates/ticket.md](../../templates/ticket.md);

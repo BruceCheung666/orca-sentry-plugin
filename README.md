@@ -88,12 +88,19 @@ organization-scoped equivalent, `GET /api/0/users/me/` (who the token belongs to
 
 - **The token lives in the OS keyring** (`secrets:own`). It is never written to the plugin storage, settings, files or
   logs, and it is never sent to the panel — the worker adds it to requests on its side.
-- **No telemetry, analytics or tracking.** The only network traffic is requests to the Sentry URLs of the connections you
-  added.
+- **Only your Sentry hosts are contacted.** All network requests are made by the plugin's worker, and they go to the URL of a
+  connection you added (sentry.io, a regional host such as `https://de.sentry.io`, or your self-hosted URL), under
+  `/api/0/`. Redirects follow the standard `fetch` rules, which drop the `Authorization` header on a cross-origin redirect. The panel makes no network requests of its own; “Open in Sentry” and “Event in Sentry” open the link in your
+  browser only when you click them.
+- **No telemetry, analytics or tracking**, and no third-party hosts. Nothing from your workspace is sent to Sentry: the
+  repository mapping reads the Git remotes of the workspace locally and only compares them with what Sentry returns.
 - **Text from Sentry is untrusted**: issue titles, culprits, tags, messages and breadcrumbs are rendered as plain text,
   never as HTML.
-- The plugin stores only the connection list (name, URL, organization slug, checked scopes) and the ids of issues it
-  has already notified about, in its own Orca storage.
+- **What is stored locally**, in the plugin's own Orca storage and settings: the connection list (name, URL, organization
+  slug, active connection, checked token scopes — no tokens), the ids of issues already notified about and the language
+  for notifications, the local “Skip for 24 h” list (issue ids with an expiry time, per connection), and the
+  `Notify about new issues` setting. A connection's token is only in the OS keyring (above). The tab marker file
+  `Sentry.sentry` is described under Capabilities.
 - Large events are trimmed in the worker (without frame variables) so they fit the panel; the card says when that happened.
 - The plugin has no dependencies at runtime: plain JavaScript, no bundled third-party code except the vendored
   `@tanstack/query-core` (MIT) inlined into the panel pages.
