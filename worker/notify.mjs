@@ -19,6 +19,7 @@ const STATUS_REFRESH_MS = 60_000;
 const CONSENT_RETRY_MS = 10_000;
 const MAX_PAUSE_MS = 3_600_000;
 const TOOLTIP_MAX = 256;
+const TITLE_MAX = 160;
 
 // Sentry text and the connection name go into the notification and tooltip only as a flat string of bounded length.
 const clean = (s, max) => {
@@ -27,6 +28,16 @@ const clean = (s, max) => {
     .replace(/\s+/g, ' ')
     .trim();
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+};
+
+// Cuts at the last space; a single long word with no usable space is cut hard.
+const cutAtWord = (text, max) => {
+  if (text.length <= max) {
+    return text;
+  }
+  const part = text.slice(0, max - 1);
+  const space = part.lastIndexOf(' ');
+  return `${(space > max / 2 ? part.slice(0, space) : part).trimEnd()}…`;
 };
 
 const readCatalogs = () => ({
@@ -134,10 +145,13 @@ export function createNotifier(orca, connections, options = {}) {
 
   async function show(issue, kind = 'new') {
     const { t } = tr();
-    const slug = clean(issue.project.slug, 40);
-    const prefix = kind === 'regressed' ? 'notify.regressed' : 'notify';
-    const title = slug ? t(`${prefix}.title`, { project: slug }) : t(`${prefix}.titleNoProject`);
-    const body = clean(`${issue.shortId} ${issue.title}`, 160);
+    const title = t(kind === 'regressed' ? 'notify.regressed.title' : 'notify.title');
+    // Orca prefixes the title with the plugin id itself. The only line breaks are ours, joined after each part went through clean;
+    // the title goes last because it may be long.
+    const head = [clean(issue.project.slug, 40), clean(issue.shortId, 40), clean(issue.level, 20)]
+      .filter(Boolean)
+      .join(' · ');
+    const body = [head, cutAtWord(clean(issue.title, 4 * TITLE_MAX), TITLE_MAX)].filter(Boolean).join('\n');
     try {
       await orca.host.call('notifications.show', { title, body });
     } catch (e) {

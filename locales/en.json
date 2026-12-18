@@ -27,7 +27,7 @@
     "connectionAdded": "Connection added",
     "connectionSaved": "Connection saved",
     "connectionDeleted": "Connection deleted",
-    "workerNoReply": "The worker is not responding: {{error}}"
+    "workerNoReply": "The plugin background process is not responding: {{error}}"
   },
   "scopes": {
     "eventRead": {
@@ -49,15 +49,15 @@
       "gives": "Assign to a team"
     },
     "hint": "Permission needed: {{section}}: {{level}} ({{scope}}) — {{gives}}",
-    "hintUnknown": "Scope {{scope}} is required",
+    "hintUnknown": "Permission {{scope}} is required",
     "notChecked": "not checked",
     "notCheckedHint": "Token permissions are not checked — use “Test” in the connection menu",
     "missing": "missing: {{list}}",
     "required": " (required)",
     "sectionNeeds": "{{section}}: {{level}} needed{{required}} — {{gives}}",
     "warning": {
-      "orgToken": "An Organization Token (sntrys_) only has the org:ci scope — issues need a Personal Token (sntryu_).",
-      "missingScope": "The token lacks the {{scope}} scope"
+      "orgToken": "An Organization Token (sntrys_) only has the org:ci permission — reading issues needs a Personal Token (sntryu_).",
+      "missingScope": "The token lacks the {{scope}} permission"
     },
     "helpSummary": "Which permissions to pick when creating the token",
     "colSection": "Form section",
@@ -84,9 +84,9 @@
     "testOrg": "Organization: {{name}} ({{slug}})",
     "testUser": "User: {{name}}",
     "testNoUser": "Token without a user (internal integration)",
-    "testScopes": "Scopes: {{list}}",
+    "testScopes": "Permissions: {{list}}",
     "testWarn": "Connected, but there are warnings",
-    "testBad": "The token does not fit",
+    "testBad": "The token was not accepted",
     "testOk": "The connection works",
     "working": "{{name}}: the connection works",
     "workingOrg": "{{name}}: the connection works ({{org}})",
@@ -129,10 +129,10 @@
     "noLink": "No link to the issue",
     "openCancelled": "Opening cancelled",
     "loadFailed": "Could not load issues",
-    "scopesHint": "Check the token scopes: the issue list needs event:read.",
+    "scopesHint": "Check the token permissions: the issue list needs event:read.",
     "empty": "No issues found",
     "emptyHint": "Change the query, filters or period.",
-    "stale": "Data may be out of date — Sentry did not answer",
+    "stale": "Data may be out of date — Sentry did not respond",
     "loadMore": "More",
     "loadingMore": "Loading…",
     "skippedShow_one": "{{count, number}} skipped · Show",
@@ -248,11 +248,9 @@
     "tooltipRegressed_one": "{{count}} linked issue regressed",
     "tooltipRegressed_other": "{{count}} linked issues regressed",
     "regressed": {
-      "title": "Linked Sentry issue regressed · {{project}}",
-      "titleNoProject": "Linked Sentry issue regressed"
+      "title": "Issue regressed"
     },
-    "title": "New Sentry issue · {{project}}",
-    "titleNoProject": "New Sentry issue",
+    "title": "New issue",
     "tooltipIdle": "Sentry: open tab",
     "tooltipChecked": "{{connection}} — checked {{time}}",
     "tooltipError": "{{connection}} — check failed {{time}}: {{error}}",
@@ -311,7 +309,7 @@
       "unbookmarked": "Bookmark removed",
       "seen": "Marked as seen",
       "undone": "Action undone",
-      "skipped": "Hidden for 24 h",
+      "skipped": "Skipped for 24 h",
       "unskipped": "Back in the list",
       "linked": "Linked to the current workspace",
       "unlinked": "Unlinked from the current workspace",
@@ -323,7 +321,7 @@
     "link": "Link to current workspace",
     "linkHint": "Remember that this issue is handled in the current workspace. Nothing changes in Sentry.",
     "unlink": "Unlink from current workspace",
-    "badge": "linked",
+    "badge": "Linked",
     "badgeTitle": "Linked to an Orca workspace",
     "filter": "Linked",
     "filterHint": "Only issues linked to the current workspace (the search text is not used)",
@@ -407,9 +405,9 @@
     "invalid_url": "Invalid Sentry URL: it must start with https:// or http:// and contain no username or password",
     "invalid_org": "Enter the organization slug (as in the Sentry URL: …/organizations/<slug>/)",
     "invalid_token": "The token is missing or invalid — enter it in the connection settings",
-    "secrets_unavailable": "Secret storage is unavailable (no OS keyring) — the token cannot be saved",
+    "secrets_unavailable": "Secret storage is unavailable (no system keychain) — the token cannot be saved",
     "sentry_unauthorized": "Sentry rejected the token — it is invalid or expired",
-    "sentry_forbidden": "Access denied — the token lacks permissions. Check its scopes (the permissions table is in the connection form)",
+    "sentry_forbidden": "Access denied — the token lacks permissions. Check its permissions (the table is in the connection form)",
     "sentry_not_found": "Not found — check the URL and the organization slug",
     "sentry_rate_limited": "Too many requests to Sentry — try again in a minute",
     "sentry_unavailable": "Sentry server error — try again later",

@@ -134,8 +134,8 @@ test('regressions: a transition of a linked issue to regressed — one notificat
     await t.notifier.check();
     assert.equal(t.f.shown().length, 1);
     assert.deepEqual(t.f.shown()[0], {
-      title: 'Linked Sentry issue regressed · web',
-      body: 'ACME-5 TypeError: boom 5',
+      title: 'Issue regressed',
+      body: 'web · ACME-5 · error\nTypeError: boom 5',
     });
     assert.equal(t.f.bar().tone, 'warning');
     assert.match(t.f.bar().text, /1 regressed/);

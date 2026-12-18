@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createI18n, pickLocale } from '../panel/i18n.js';
 import { KIT, MODULES } from '../tools/build.mjs';
@@ -144,6 +144,70 @@ test('panel modules: no Cyrillic outside comments; all literal t() keys exist in
   assert.ok(keys.length > 50, 'keys found');
   for (const key of keys) {
     assert.ok(en.has(key) || [...en.keys()].some((k) => base(k) === key), `t('${key}') is missing from en.json`);
+  }
+});
+
+// A key is alive when its full name (or the plural base) appears as a string literal in the panel or worker code, or
+// belongs to a family built at runtime (the prefixes are the places that compose the key from a value).
+const DYNAMIC_PREFIXES = [
+  'error.',
+  'mcp.problem.',
+  'card.statuses.',
+  'card.substatuses.',
+  'card.priorities.',
+  'periods.',
+  'sorts.',
+  'fix.hint.',
+  'fix.agents.',
+];
+
+test('catalogs: every key is referenced in the code (literal or a dynamic family)', () => {
+  const files = [
+    'panel/i18n.js',
+    ...MODULES.map((f) => `panel/${f}`),
+    ...readdirSync(new URL('../worker/', import.meta.url))
+      .filter((f) => f.endsWith('.mjs'))
+      .map((f) => `worker/${f}`),
+  ];
+  const literals = new Set();
+  for (const file of files) {
+    for (const m of stripComments(read(file)).matchAll(/(['"`])([A-Za-z][\w]*(?:\.[\w]+)+)\1/g)) {
+      literals.add(m[2]);
+    }
+  }
+  const dead = [...en.keys(), ...ru.keys()].filter(
+    (k) => !literals.has(k) && !literals.has(base(k)) && !DYNAMIC_PREFIXES.some((p) => k.startsWith(p)),
+  );
+  assert.deepEqual([...new Set(dead)], [], 'keys with no reference in the code (delete them or add a reference)');
+});
+
+test('catalogs: no word mixes Latin and Cyrillic letters', () => {
+  const mixed = /(?=\p{L}*\p{Script=Latin})(?=\p{L}*\p{Script=Cyrillic})\p{L}+/gu;
+  for (const [name, map] of [
+    ['en', en],
+    ['ru', ru],
+  ]) {
+    for (const [k, v] of map) {
+      const text = v.replace(/\{\{[^}]*\}\}/g, ' ');
+      assert.deepEqual(text.match(mixed) ?? [], [], `${name} ${k}: Latin and Cyrillic in one word`);
+    }
+  }
+});
+
+test('catalogs: plural forms are complete per locale (ru one/few/many/other, en one/other)', () => {
+  for (const [name, map, want] of [
+    ['en', en, ['one', 'other']],
+    ['ru', ru, ['few', 'many', 'one', 'other']],
+  ]) {
+    const groups = new Map();
+    for (const k of map.keys()) {
+      if (PLURAL.test(k)) {
+        groups.set(base(k), [...(groups.get(base(k)) ?? []), PLURAL.exec(k)[2]]);
+      }
+    }
+    for (const [b, forms] of groups) {
+      assert.deepEqual(forms.sort(), want, `${name} ${b}: plural forms`);
+    }
   }
 });
 

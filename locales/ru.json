@@ -27,14 +27,14 @@
     "connectionAdded": "Подключение добавлено",
     "connectionSaved": "Подключение сохранено",
     "connectionDeleted": "Подключение удалено",
-    "workerNoReply": "Воркер не отвечает: {{error}}"
+    "workerNoReply": "Фоновый процесс плагина не отвечает: {{error}}"
   },
   "scopes": {
     "eventRead": {
-      "gives": "список issues, события, стектрейсы, теги, breadcrumbs"
+      "gives": "список проблем, события, стектрейсы, теги, хлебные крошки"
     },
     "eventWrite": {
-      "gives": "Resolve, Archive, Unresolve, Assign, Bookmark, Mark as seen"
+      "gives": "Решить, В архив, Вернуть в нерешённые, Назначить, В закладки, Отметить просмотренной"
     },
     "orgRead": {
       "gives": "проверка подключения, данные организации"
@@ -43,32 +43,32 @@
       "gives": "фильтр и имена проектов"
     },
     "memberRead": {
-      "gives": "список участников для Assign"
+      "gives": "список участников для «Назначить»"
     },
     "teamRead": {
-      "gives": "Assign на команду"
+      "gives": "«Назначить» на команду"
     },
     "hint": "Нужно право {{section}}: {{level}} ({{scope}}) — {{gives}}",
-    "hintUnknown": "Нужен scope {{scope}}",
+    "hintUnknown": "Нужно право {{scope}}",
     "notChecked": "не проверено",
     "notCheckedHint": "Права токена не проверены — «Проверить» в меню подключения",
     "missing": "нет прав: {{list}}",
     "required": " (обязательно)",
     "sectionNeeds": "{{section}}: нужен {{level}}{{required}} — {{gives}}",
     "warning": {
-      "orgToken": "Organization Token (sntrys_) имеет только scope org:ci — для issues нужен Personal Token (sntryu_).",
-      "missingScope": "У токена нет scope {{scope}}"
+      "orgToken": "Organization Token (sntrys_) даёт только право org:ci — чтобы читать проблемы, нужен Personal Token (sntryu_).",
+      "missingScope": "У токена нет права {{scope}}"
     },
     "helpSummary": "Какие права выбрать при создании токена",
     "colSection": "Раздел формы",
     "colChoose": "Выбрать",
     "colGives": "Что даёт в плагине",
-    "helpNote": "* обязательно — без них issues не загрузятся; остальное включает отдельные действия. «Assign to me» — только Personal Token."
+    "helpNote": "* обязательно — без них проблемы не загрузятся; остальное включает отдельные действия. «Назначить на меня» — только с Personal Token."
   },
   "connections": {
     "title": "Подключения",
     "empty": "Нет подключений",
-    "emptyText": "Подключите self-hosted Sentry или sentry.io, чтобы видеть issues.",
+    "emptyText": "Подключите self-hosted Sentry или sentry.io, чтобы видеть проблемы.",
     "loadFailed": "Не удалось загрузить подключения",
     "newTitle": "Новое подключение",
     "editTitle": "Изменить подключение",
@@ -84,7 +84,7 @@
     "testOrg": "Организация: {{name}} ({{slug}})",
     "testUser": "Пользователь: {{name}}",
     "testNoUser": "Токен без пользователя (internal integration)",
-    "testScopes": "Scopes: {{list}}",
+    "testScopes": "Права: {{list}}",
     "testWarn": "Подключено, но есть предупреждения",
     "testBad": "Токен не подходит",
     "testOk": "Подключение работает",
@@ -128,11 +128,11 @@
     "eventsIn24h_few": "{{count, number}} события за 24 ч",
     "eventsIn24h_many": "{{count, number}} событий за 24 ч",
     "eventsIn24h_other": "{{count, number}} события за 24 ч",
-    "noLink": "Нет ссылки на issue",
+    "noLink": "Нет ссылки на проблему",
     "openCancelled": "Открытие отменено",
-    "loadFailed": "Не удалось загрузить issues",
-    "scopesHint": "Проверьте scopes токена: для списка issues нужен event:read.",
-    "empty": "Issues не найдены",
+    "loadFailed": "Не удалось загрузить проблемы",
+    "scopesHint": "Проверьте права токена: для списка проблем нужно право event:read.",
+    "empty": "Проблемы не найдены",
     "emptyHint": "Измените запрос, фильтры или период.",
     "stale": "Данные могли устареть — Sentry не ответил",
     "loadMore": "Ещё",
@@ -141,19 +141,19 @@
     "skippedShow_few": "Скрыто {{count, number}} · Показать",
     "skippedShow_many": "Скрыто {{count, number}} · Показать",
     "skippedShow_other": "Скрыто {{count, number}} · Показать",
-    "skippedHide_one": "Скрыто {{count, number}} · Спрятать",
-    "skippedHide_few": "Скрыто {{count, number}} · Спрятать",
-    "skippedHide_many": "Скрыто {{count, number}} · Спрятать",
-    "skippedHide_other": "Скрыто {{count, number}} · Спрятать",
-    "search": "Поиск issues",
+    "skippedHide_one": "Скрыто {{count, number}} · Скрыть",
+    "skippedHide_few": "Скрыто {{count, number}} · Скрыть",
+    "skippedHide_many": "Скрыто {{count, number}} · Скрыть",
+    "skippedHide_other": "Скрыто {{count, number}} · Скрыть",
+    "search": "Поиск проблем",
     "searchHint": "Синтаксис поиска Sentry: is:unresolved, level:error, assigned:me, release:latest, свободный текст",
-    "backToList": "К списку issues"
+    "backToList": "К списку проблем"
   },
   "card": {
     "back": "Назад",
-    "issueFailed": "Не удалось загрузить issue",
+    "issueFailed": "Не удалось загрузить проблему",
     "eventFailed": "Не удалось загрузить событие",
-    "issueNotFound": "Issue не найден — возможно, удалён или объединён с другим",
+    "issueNotFound": "Проблема не найдена — возможно, удалена или объединена с другой",
     "eventNotFound": "Событие не найдено — удалено или вышло за срок хранения",
     "eventTrimmed": "Событие слишком большое — часть данных урезана, чтобы уместиться в панели. Полностью — в Sentry.",
     "loadingEvent": "Загрузка события…",
@@ -192,8 +192,8 @@
     "tagDist": "Распределение тегов",
     "tagDistFailed": "Не удалось загрузить распределение тегов: {{error}}",
     "tagDistOther": "Остальные значения",
-    "tagDistMore": "Ещё теги: {{count}}",
-    "tagDistLess": "Скрыть теги",
+    "tagDistMore": "Показать ещё теги ({{count}})",
+    "tagDistLess": "Показать меньше тегов",
     "tagDistLead": "{{pct}} {{value}}",
     "graph": "График событий",
     "graphFailed": "Не удалось загрузить график событий: {{error}}",
@@ -207,7 +207,7 @@
     "graphUsersCount_few": "{{count, number}} пользователя",
     "graphUsersCount_many": "{{count, number}} пользователей",
     "graphUsersCount_other": "{{count, number}} пользователя",
-    "breadcrumbs": "Breadcrumbs",
+    "breadcrumbs": "Хлебные крошки",
     "crumbsTrimmed": "Показаны последние {{kept}} из {{total}}",
     "crumbTime": "Время",
     "crumbCategory": "Категория",
@@ -217,8 +217,8 @@
     "crumbExpand": "Развернуть",
     "crumbCollapse": "Свернуть",
     "request": "Запрос",
-    "query": "Query",
-    "fragment": "Fragment",
+    "query": "Параметры запроса",
+    "fragment": "Фрагмент",
     "contentType": "Тип содержимого",
     "headers": "Заголовки",
     "body": "Тело",
@@ -253,24 +253,22 @@
   },
   "notify": {
     "status": "Sentry",
-    "statusNew_one": "Sentry · {{count}} новый",
-    "statusNew_few": "Sentry · {{count}} новых",
+    "statusNew_one": "Sentry · {{count}} новая",
+    "statusNew_few": "Sentry · {{count}} новые",
     "statusNew_many": "Sentry · {{count}} новых",
-    "statusNew_other": "Sentry · {{count}} новых",
+    "statusNew_other": "Sentry · {{count}} новой",
     "statusRegressed_one": "{{count}} регрессия",
     "statusRegressed_few": "{{count}} регрессии",
     "statusRegressed_many": "{{count}} регрессий",
-    "statusRegressed_other": "{{count}} регрессий",
-    "tooltipRegressed_one": "{{count}} привязанная issue вернулась (regressed)",
-    "tooltipRegressed_few": "{{count}} привязанные issues вернулись (regressed)",
-    "tooltipRegressed_many": "{{count}} привязанных issues вернулись (regressed)",
-    "tooltipRegressed_other": "{{count}} привязанных issues вернулись (regressed)",
+    "statusRegressed_other": "{{count}} регрессии",
+    "tooltipRegressed_one": "{{count}} привязанная проблема вернулась (регрессия)",
+    "tooltipRegressed_few": "{{count}} привязанные проблемы вернулись (регрессия)",
+    "tooltipRegressed_many": "{{count}} привязанных проблем вернулись (регрессия)",
+    "tooltipRegressed_other": "{{count}} привязанной проблемы вернулась (регрессия)",
     "regressed": {
-      "title": "Привязанная issue Sentry вернулась · {{project}}",
-      "titleNoProject": "Привязанная issue Sentry вернулась"
+      "title": "Проблема вернулась"
     },
-    "title": "Новый issue Sentry · {{project}}",
-    "titleNoProject": "Новый issue Sentry",
+    "title": "Новая проблема",
     "tooltipIdle": "Sentry: открыть таб",
     "tooltipChecked": "{{connection}} — проверено {{time}}",
     "tooltipError": "{{connection}} — проверка не удалась {{time}}: {{error}}",
@@ -278,16 +276,16 @@
     "checkNow": "Проверить сейчас",
     "checking": "Проверка…",
     "checkedAt": "Проверено {{time}}",
-    "newIssues_one": "{{count}} новый",
-    "newIssues_few": "{{count}} новых",
+    "newIssues_one": "{{count}} новая",
+    "newIssues_few": "{{count}} новые",
     "newIssues_many": "{{count}} новых",
-    "newIssues_other": "{{count}} новых",
-    "newIssuesHint": "Показать новые issues",
-    "checkNone": "Новых issues нет",
-    "checkDone_one": "{{count}} новый issue",
-    "checkDone_few": "{{count}} новых issues",
-    "checkDone_many": "{{count}} новых issues",
-    "checkDone_other": "{{count}} новых issues",
+    "newIssues_other": "{{count}} новой",
+    "newIssuesHint": "Показать новые проблемы",
+    "checkNone": "Новых проблем нет",
+    "checkDone_one": "{{count}} новая проблема",
+    "checkDone_few": "{{count}} новые проблемы",
+    "checkDone_many": "{{count}} новых проблем",
+    "checkDone_other": "{{count}} новой проблемы",
     "checkFailed": "Проверка не удалась: {{error}}"
   },
   "actions": {
@@ -306,7 +304,7 @@
     "archiveForDays_other": "На {{count, number}} дня",
     "archiveForever": "Навсегда",
     "archiveForeverTitle": "Архивировать навсегда?",
-    "archiveForeverText": "Issue останется в архиве, даже если начнёт нарастать, — новые события не вернут её в список нерешённых.",
+    "archiveForeverText": "Проблема останется в архиве, даже если начнёт нарастать, — новые события не вернут её в список нерешённых.",
     "archiveForeverOk": "В архив навсегда",
     "assign": "Назначить",
     "assignMe": "Назначить на меня",
@@ -321,11 +319,11 @@
     "unbookmark": "Убрать из закладок",
     "markSeen": "Отметить просмотренной",
     "undo": "Отменить",
-    "undoUnavailable": "Отмена недоступна: issue уже изменён",
+    "undoUnavailable": "Отмена недоступна: проблема уже изменена",
     "skip": "Скрыть на 24 ч",
-    "skipHint": "Скрыть issue из вашего списка на 24 часа. В Sentry ничего не меняется.",
+    "skipHint": "Скрыть проблему из вашего списка на 24 часа. В Sentry ничего не меняется.",
     "unskip": "Вернуть в список",
-    "timeoutRechecked": "Sentry не ответил вовремя — действие могло примениться; перечитываю issue",
+    "timeoutRechecked": "Sentry не ответил вовремя — действие могло примениться; перечитываю проблему",
     "done": {
       "resolved": "Решено",
       "resolvedNextRelease": "Решено в следующем релизе",
@@ -342,29 +340,29 @@
       "linked": "Привязано к текущему workspace",
       "unlinked": "Привязка к текущему workspace снята",
       "alreadyLinked": "Уже привязано к текущему workspace",
-      "nothingToUnlink": "Отвязывать нечего — issue не привязана к текущему workspace"
+      "nothingToUnlink": "Отвязывать нечего — проблема не привязана к текущему workspace"
     }
   },
   "links": {
     "link": "Привязать к текущему workspace",
-    "linkHint": "Запомнить, что эта issue разбирается в текущем workspace. В Sentry ничего не меняется.",
+    "linkHint": "Запомнить, что эта проблема разбирается в текущем workspace. В Sentry ничего не меняется.",
     "unlink": "Отвязать от текущего workspace",
-    "badge": "привязано",
+    "badge": "Привязано",
     "badgeTitle": "Привязано к workspace Orca",
     "filter": "Привязанные",
-    "filterHint": "Только issues, привязанные к текущему workspace (текст поиска не используется)",
-    "emptyLinked": "Нет привязанных issues",
-    "emptyLinkedHint": "Привяжите issue из её меню (⋯), и она появится здесь.",
+    "filterHint": "Только проблемы, привязанные к текущему workspace (текст поиска не используется)",
+    "emptyLinked": "Нет привязанных проблем",
+    "emptyLinkedHint": "Привяжите проблему из её меню (⋯), и она появится здесь.",
     "loadFailed": "Не удалось загрузить привязки"
   },
   "fix": {
     "button": "Починить в worktree",
-    "buttonHint": "Создать worktree для этой issue и запустить в нём агента",
+    "buttonHint": "Создать worktree для этой проблемы и запустить в нём агента",
     "hint": {
-      "checking": "Проверяем, разрешает ли это Orca…",
+      "checking": "Проверяю, разрешает ли это Orca…",
       "no_method": "Нужна более новая Orca: эта версия не умеет создавать workspace из плагинов",
       "no_consent": "Нужно разрешение: разрешите плагину создавать workspace и запускать агентов в настройках плагинов Orca",
-      "maybe_no_consent": "Создать worktree для этой issue и запустить в нём агента. Orca может отказать, если права плагина не одобрены",
+      "maybe_no_consent": "Создать worktree для этой проблемы и запустить в нём агента. Orca может отказать, если права плагина не одобрены",
       "checkFailed": "Не удалось проверить, разрешает ли это Orca, — повторите позже"
     },
     "title": "Починить {{id}} в worktree",
@@ -378,36 +376,36 @@
       "none": "Без агента (только создать worktree)"
     },
     "prompt": "Промпт",
-    "promptHint": "По умолчанию — только id и ссылка на issue. Можно править; то, что агент прочитает в Sentry, — недоверенные данные.",
+    "promptHint": "По умолчанию — только id и ссылка на проблему. Можно править; то, что агент прочитает в Sentry, — недоверенные данные.",
     "start": "Запустить",
-    "starting": "Создаём worktree…",
-    "busy": "Worktree для этой issue уже создаётся",
-    "started": "Worktree {{name}} создан и привязан к issue",
-    "startedNoLink": "Worktree {{name}} создан, но привязку к issue сохранить не удалось"
+    "starting": "Создаю worktree…",
+    "busy": "Worktree для этой проблемы уже создаётся",
+    "started": "Worktree {{name}} создан и привязан к проблеме",
+    "startedNoLink": "Worktree {{name}} создан, но привязку к проблеме сохранить не удалось"
   },
   "merge": {
     "banner": "Ветка {{branch}} влита — решить {{issue}}?",
-    "bannerHint": "Ветка worktree, связанного с этим issue, влита в {{target}} (коммит {{commit}}). В Sentry ничего не изменится, пока вы не нажмёте «Решить».",
-    "bannerHintTree": "Изменения worktree, связанного с этим issue, уже в {{target}} (squash- или rebase-слияние; в момент обнаружения {{target}} была на {{commit}}). В Sentry ничего не изменится, пока вы не нажмёте «Решить».",
+    "bannerHint": "Ветка worktree, связанного с этой проблемой, влита в {{target}} (коммит {{commit}}). В Sentry ничего не изменится, пока вы не нажмёте «Решить».",
+    "bannerHintTree": "Изменения worktree, связанного с этой проблемой, уже в {{target}} (squash- или rebase-слияние; в момент обнаружения {{target}} была на {{commit}}). В Sentry ничего не изменится, пока вы не нажмёте «Решить».",
     "resolve": "Решить",
     "resolving": "Решаю…",
-    "dismiss": "Скрыть",
+    "dismiss": "Закрыть",
     "dismissHint": "Больше не предлагать",
-    "done": "{{issue}} решён после merge",
-    "doneNoComment": "{{issue}} решён, но комментарий добавить не удалось",
-    "notUnresolved": "{{issue}} уже не в статусе unresolved — ничего не изменено",
+    "done": "{{issue}} решена после слияния",
+    "doneNoComment": "{{issue}} решена, но комментарий добавить не удалось",
+    "notUnresolved": "Статус {{issue}} уже не «Не решено» — ничего не изменено",
     "failed": "Не удалось решить {{issue}}: {{error}}",
-    "dismissFailed": "Не удалось скрыть предложение: {{error}}",
-    "toggle": "Предлагать решить после merge",
-    "toggleHint": "Репозиторий {{repo}}. По умолчанию выключено. Когда включено, плагин периодически делает fetch origin и проверяет, влиты ли ветки связанных worktree; он только предлагает и пишет в Sentry лишь по вашему клику на «Решить».",
+    "dismissFailed": "Не удалось закрыть предложение: {{error}}",
+    "toggle": "Предлагать решить после слияния",
+    "toggleHint": "Репозиторий {{repo}}. По умолчанию выключено. Когда включено, плагин периодически выполняет git fetch origin и проверяет, влиты ли ветки связанных worktree; он только предлагает и пишет в Sentry лишь по вашему клику на «Решить».",
     "toggleFailed": "Не удалось изменить настройку: {{error}}"
   },
   "tab": {
     "open": "Открыть в табе",
     "opened": "Таб Sentry открыт",
-    "pickIssue": "Выберите issue в списке",
-    "pickIssueHint": "Здесь появятся её стектрейс, теги и breadcrumbs.",
-    "toggleList": "Список issues"
+    "pickIssue": "Выберите проблему в списке",
+    "pickIssueHint": "Здесь появятся её стектрейс, теги и хлебные крошки.",
+    "toggleList": "Список проблем"
   },
   "frame": {
     "open": "Открыть в редакторе: {{path}}",
@@ -435,9 +433,9 @@
     "invalid_url": "Неверный URL Sentry: он должен начинаться с https:// или http:// и не содержать логин и пароль",
     "invalid_org": "Укажите slug организации (как в URL Sentry: …/organizations/<slug>/)",
     "invalid_token": "Токен не указан или не подходит — введите его в настройках подключения",
-    "secrets_unavailable": "Хранилище секретов недоступно (нет OS keyring) — токен сохранить нельзя",
+    "secrets_unavailable": "Хранилище секретов недоступно (нет системной связки ключей) — токен сохранить нельзя",
     "sentry_unauthorized": "Sentry отклонил токен — он неверный или истёк",
-    "sentry_forbidden": "Нет доступа — у токена не хватает прав. Проверьте scopes (таблица прав — в форме подключения)",
+    "sentry_forbidden": "Нет доступа — у токена не хватает прав. Проверьте права токена (таблица прав — в форме подключения)",
     "sentry_not_found": "Не найдено — проверьте URL и slug организации",
     "sentry_rate_limited": "Слишком много запросов к Sentry — повторите через минуту",
     "sentry_unavailable": "Ошибка сервера Sentry — повторите позже",
@@ -449,7 +447,7 @@
     "invalid_params": "Неверные параметры запроса",
     "workspace_not_found": "Не найден workspace для таба — выберите workspace в Orca и повторите",
     "workspace_remote": "Workspace на другом хосте — таб Sentry и файлы открываются только в workspace на этом компьютере",
-    "links_limit": "Слишком много привязанных issues — сначала отвяжите часть",
+    "links_limit": "Слишком много привязанных проблем — сначала отвяжите часть",
     "tab_open_failed": "Orca не смогла открыть таб Sentry — повторите",
     "marker_not_file": "Sentry.sentry в корне workspace — ссылка или папка, а не файл. Удалите его и повторите",
     "file_open_failed": "Orca не смогла открыть файл в редакторе — повторите",
@@ -457,8 +455,8 @@
     "fix_unavailable": "Orca не разрешает плагину создавать workspace и запускать агентов — проверьте права плагина в Orca (или обновите Orca)",
     "fix_no_project": "Текущий workspace не относится к Git-проекту — выберите workspace репозитория, который нужно починить",
     "fix_failed": "Orca не смогла создать worktree",
-    "fix_agent_failed": "Worktree создан и привязан к issue, но агент не запустился — откройте worktree в Orca и запустите агента там",
-    "merge_not_found": "Это предложение уже закрыто — issue решён, предложение скрыто или связь удалена",
+    "fix_agent_failed": "Worktree создан и привязан к проблеме, но агент не запустился — откройте worktree в Orca и запустите агента там",
+    "merge_not_found": "Это предложение уже недействительно — проблема решена, предложение закрыто или связь удалена",
     "merge_no_repo": "Текущий workspace — не локальный Git-репозиторий с remote"
   }
 }

@@ -79,7 +79,10 @@ test('notify: first cycle has 0 notifications; 7 new ones give exactly 5 notific
     const next = await t.notifier.check();
     assert.equal(next.fresh, 7);
     assert.equal(t.f.shown().length, MAX_NOTIFY);
-    assert.deepEqual(t.f.shown()[0], { title: 'New Sentry issue · web', body: 'ACME-10 TypeError: boom 10' });
+    assert.deepEqual(t.f.shown()[0], {
+      title: 'New issue',
+      body: 'web · ACME-10 · error\nTypeError: boom 10',
+    });
 
     // known is updated: the next cycle with no new ones stays silent
     assert.equal((await t.notifier.check()).fresh, 0);
@@ -281,7 +284,7 @@ test('notify: notification language comes from notify.locale (ru), is stored and
     await t.notifier.check();
     t.state.issues = range(1, 2);
     await t.notifier.check();
-    assert.equal(t.f.shown()[0].title, 'Новый issue Sentry · web');
+    assert.equal(t.f.shown()[0].title, 'Новая проблема');
 
     const again = createNotifier(t.f.orca, createConnections(t.f.orca), { pollMs: 1e9, firstDelayMs: 1e9 });
     again.start();
@@ -296,17 +299,50 @@ test('notify: notification language comes from notify.locale (ru), is stored and
   }
 });
 
-test('notify: Sentry text in a notification is a flat string of bounded length', async () => {
-  const evil = issueFixture(1, { title: `Line1\nLine2‮${'x'.repeat(500)}`, project: { id: '1', slug: 'p\nq' } });
+test('notify: untrusted parts are cleaned; the only line break is the one between the two body lines', async () => {
+  const evil = issueFixture(1, {
+    title: `Line1\nLine2‮${'x'.repeat(500)}`,
+    culprit: `culprit\n${'c'.repeat(200)}`,
+    level: 'err\nor',
+    shortId: 'AC\nME-1',
+    project: { id: '1', slug: 'p\nq' },
+  });
   const t = await setup({ issues: [] });
   try {
     await t.notifier.check();
     t.state.issues = [evil];
     await t.notifier.check();
     const [n] = t.f.shown();
-    assert.ok(!/[\n‮]/.test(n.title + n.body));
-    assert.ok(n.body.length <= 160);
-    assert.equal(n.title, 'New Sentry issue · p q');
+    assert.ok(!/[\n‮]/.test(n.title));
+    assert.equal(n.title, 'New issue');
+    const lines = n.body.split('\n');
+    assert.equal(lines.length, 2, 'no culprit line');
+    assert.ok(!/‮|culprit/.test(n.body));
+    assert.equal(lines[0], 'p q · AC ME-1 · err or');
+    assert.ok(lines[1].length <= 160 && lines[1].startsWith('Line1 Line2'));
+  } finally {
+    await t.done();
+  }
+});
+
+test('notify: body skips missing parts; the title is cut at a word boundary, up to 160 characters', async () => {
+  const words = Array.from({ length: 60 }, (_, i) => `word${i}`).join(' ');
+  const t = await setup({ issues: [] });
+  try {
+    await t.notifier.check();
+    t.state.issues = [
+      issueFixture(1, { level: '', project: { id: '1', slug: '' }, title: words }),
+      issueFixture(2, { title: '' }),
+    ];
+    await t.notifier.check();
+    const bodies = t.f.shown().map((n) => n.body);
+    const long = bodies.find((b) => b.startsWith('ACME-1\n'));
+    const [id, title] = long.split('\n');
+    assert.equal(id, 'ACME-1', 'no project, no level: only the short id');
+    assert.ok(title.length <= 160 && title.endsWith('…'));
+    assert.ok(words.startsWith(title.slice(0, -1)));
+    assert.match(words.slice(title.length - 1), /^ /, 'the cut falls on a word boundary');
+    assert.ok(bodies.includes('web · ACME-2 · error'), 'no title: one line');
   } finally {
     await t.done();
   }
