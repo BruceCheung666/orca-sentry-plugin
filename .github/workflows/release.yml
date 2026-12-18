@@ -68,4 +68,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" --verify-tag --title "Sentry Issues for Orca $TAG" --notes-file release-notes.md
+        run: gh release create "$TAG" --verify-tag --title "$TAG" --notes-file release-notes.md
