@@ -1,16 +1,16 @@
-# 0002 — Релизная модель: changesets без зависимостей
+# 0002 — Release model: changesets without dependencies
 
-Дата: 2026-12-16. Решил: владелец («перенести в адаптированном виде, без npm — в этом и
-была идея»). Контекст: в Platform изменения описываются changeset-файлами
-(`@changesets/cli`, `bun run release`); при переносе процесса это было свёрнуто до
-«версию поднимает координатор», что потеряло принцип «тикет описывает изменение,
-релиз собирает версию».
+Date: 2026-12-16. Decided by: the owner ("port it in an adapted form, without npm — that was
+the whole idea"). Context: in Platform, changes are described by changeset files
+(`@changesets/cli`, `bun run release`); when the process was ported this was collapsed to
+"the coordinator bumps the version", which lost the principle "a ticket describes the change,
+the release assembles the version".
 
-## Решение
+## Decision
 
-1. **Один артефакт — одна версия**: `version` в `orca-plugin.json`. Тикеты её не трогают.
-2. **Changeset в тикете**: каждое видимое пользователю или ломающее контракт
-   изменение — файл `.changeset/<slug>.md`:
+1. **One artifact — one version**: `version` in `orca-plugin.json`. Tickets do not touch it.
+2. **Changeset in a ticket**: every user-visible or contract-breaking
+   change is a file `.changeset/<slug>.md`:
    ```markdown
    ---
    level: minor
@@ -18,41 +18,41 @@
 
    Issue list with search, filters and cursor pagination.
    ```
-   **Текст changeset и CHANGELOG — на английском** (владелец, 2026-12-18): он едет в
-   CHANGELOG как есть; чисто внутренние изменения помечаются `(internal, no visible change)`.
-   Уровни для 0.x: `patch` — багфикс/совместимое; `minor` — новая фича или смена
-   контракта хендлеров/storage-ключей/настроек; `major` — после 1.0 для ломающих.
-   Чисто внутренние правки (тесты, доки, рефакторинг без изменения поведения) —
-   без changeset.
-3. **Релиз** — `node tools/release.mjs` (Node, без зависимостей): читает
-   `.changeset/*.md`, берёт максимальный уровень, бампит `version`, добавляет в
-   `CHANGELOG.md` секцию `## X.Y.Z — YYYY-MM-DD` с описаниями, удаляет применённые
-   файлы. `--dry-run` печатает результат без записи. С `--git` (ORC-32) скрипт сам делает коммит
-   `chore: release X.Y.Z` и релизный коммит со сборкой панели под тегом `vX.Y.Z`
-   (ADR 0011, дополнение ORC-21); push — координатор по слову владельца (coordinator.md §4).
-4. **Приёмка** проверяет наличие changeset в диффе тикета (coordinator.md §3–4).
-5. **Первый релиз — `1.0.0`** (владелец, 2026-12-17). Манифест в разработке остаётся
-   `0.1.0`; к первому релизу координатор кладёт changeset уровня `major` («первый
-   публичный релиз MVP»), и `release.mjs` даёт `0.1.0 → 1.0.0`; накопленные `minor`
-   changesets тикетов входят в его CHANGELOG-секцию.
+   **The changeset and CHANGELOG text is in English** (owner, 2026-12-18): it goes into
+   CHANGELOG as is; purely internal changes are marked `(internal, no visible change)`.
+   Levels for 0.x: `patch` — bugfix/compatible; `minor` — a new feature or a change of the
+   contract of handlers/storage keys/settings; `major` — after 1.0 for breaking changes.
+   Purely internal edits (tests, docs, refactoring without a behavior change) —
+   no changeset.
+3. **Release** — `node tools/release.mjs` (Node, no dependencies): reads
+   `.changeset/*.md`, takes the maximum level, bumps `version`, adds to
+   `CHANGELOG.md` a section `## X.Y.Z — YYYY-MM-DD` with the descriptions, deletes the applied
+   files. `--dry-run` prints the result without writing. With `--git` (ORC-32) the script itself makes the commit
+   `chore: release X.Y.Z` and a release commit with the panel build under the tag `vX.Y.Z`
+   (ADR 0011, ORC-21 addendum); push — the coordinator, on the owner's word (coordinator.md §4).
+4. **Acceptance** checks for a changeset in the ticket's diff (coordinator.md §3–4).
+5. **The first release is `1.0.0`** (owner, 2026-12-17). The manifest in development stays
+   `0.1.0`; before the first release the coordinator adds a `major` changeset ("first
+   public MVP release"), and `release.mjs` gives `0.1.0 → 1.0.0`; the accumulated `minor`
+   changesets of tickets go into its CHANGELOG section.
 
-## Публикация
+## Publication
 
-Репозиторий `https://github.com/mrakofff/orca-sentry-plugin` публичный, публикуется весь `main` как есть — вместе с `.claude/`
-(процессные доки и хуки), `CLAUDE.md`, `tests/` и `.changeset/` (решение владельца, 2026-12-18; ничего не удаляется и не
-переносится). Сборка панели в `main` не входит — она только в релизном коммите под тегом `vX.Y.Z`. CI — `.github/workflows/`:
-`check.yml` (push в `main`, PR) — три параллельных job: `lint`, `test`, `build`; `release.yml` (тег `v*`) гоняет `bun run check:ci`
-(агрегат build → biome → тесты), после чего job `release` (`contents: write`) создаёт GitHub release: заметки — секция `## X.Y.Z`
-из `CHANGELOG.md`, ассетов нет. `orca plugin validate` в Actions нет, он локальный.
+The repository `https://github.com/mrakofff/orca-sentry-plugin` is public, the whole `main` is published as is — together with `.claude/`
+(process docs and hooks), `CLAUDE.md`, `tests/` and `.changeset/` (owner decision, 2026-12-18; nothing is deleted or
+moved). The panel build is not in `main` — it is only in the release commit under the tag `vX.Y.Z`. CI — `.github/workflows/`:
+`check.yml` (push to `main`, PR) — three parallel jobs: `lint`, `test`, `build`; `release.yml` (tag `v*`) runs `bun run check:ci`
+(aggregate build → biome → tests), after which the `release` job (`contents: write`) creates a GitHub release: the notes are the
+`## X.Y.Z` section from `CHANGELOG.md`, no assets. There is no `orca plugin validate` in Actions, it is local.
 
-## Отвергнуто
+## Rejected
 
-- `@changesets/cli` как dev-зависимость — нарушает guardrail 1 ради одного пакета;
-  функциональность на нашем объёме — 60 строк Node.
-- Ручной CHANGELOG в релиз-коммите «по памяти» — теряет связь с тикетами.
+- `@changesets/cli` as a dev dependency — violates guardrail 1 for the sake of a single package;
+  the functionality at our scale is 60 lines of Node.
+- A manual CHANGELOG in the release commit "from memory" — loses the link to tickets.
 
-## Последствия
+## Consequences
 
-- Тикет [devex] на `.changeset/README.md`, `tools/release.mjs`, `tests/release.test.mjs`,
-  пустой `CHANGELOG.md`; команда — в CLAUDE.md. Шаблоны тикета и брифа напоминают
-  про changeset.
+- A [devex] ticket for `.changeset/README.md`, `tools/release.mjs`, `tests/release.test.mjs`,
+  an empty `CHANGELOG.md`; the command is in CLAUDE.md. The ticket and brief templates remind
+  about the changeset.

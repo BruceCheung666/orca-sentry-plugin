@@ -1,31 +1,31 @@
-# 0003 — UI на чистом HTML/JS, без фреймворка
+# 0003 — UI in plain HTML/JS, without a framework
 
-Дата: 2026-12-16. Решил: владелец (вопрос «чистый HTML или React?», принята рекомендация
-координатора с дополнением про собственные обвязки).
+Date: 2026-12-16. Decided by: the owner (the question "plain HTML or React?", the coordinator's
+recommendation was accepted with an addition about own helpers).
 
-## Контекст
+## Context
 
-Orca даёт панели `ui: html` (свой документ) и `ui: components` (декларативное дерево
-компонентов Orca). Плагины грузятся без бандлера: бареимпорты npm отклоняются
-(research/orca-plugin-testing §2), web-клиент грузит фрейм одним документом
-(pitfalls). React в `ui: html` потребовал бы вендорить ~140 KB и собирать JSX;
-`components` не дают своей вёрстки стектрейса. Эталон Git Control — чистый JS с
-`h()`-хелпером.
+Orca provides `ui: html` panels (own document) and `ui: components` (a declarative tree of
+Orca components). Plugins are loaded without a bundler: bare npm imports are rejected
+(research/orca-plugin-testing §2), the web client loads the frame as a single document
+(pitfalls). React in `ui: html` would require vendoring ~140 KB and building JSX;
+`components` do not provide their own stack trace layout. The Git Control reference is plain JS with an
+`h()` helper.
 
-## Решение
+## Decision
 
-1. Панель и таб — чистый HTML/CSS/JS (`panel/app.js`), рендер через `h()` над
-   `createElement` + `textContent` (guardrail 5), примитивы `toast/dialog/menu`
-   по образцу эталона (research/git-control-panel §3, §8).
-2. **Собственные обвязки допустимы по прецеденту**: когда появляются «полотна»
-   похожих манипуляций с DOM, выносить их в небольшие хелперы/классы в `app.js`
-   (упрощённый аналог jQuery: выборка, классы, события, делегирование, список →
-   узлы). Заводить абстракцию заранее «на вырост» — нет; три повтора — да.
-3. React/Preact/lit и любой сборщик JSX — не используются; пересмотр — новый ADR
-   с исключением из guardrail 1.
+1. The panel and tab are plain HTML/CSS/JS (`panel/app.js`), rendering via `h()` over
+   `createElement` + `textContent` (guardrail 5), `toast/dialog/menu` primitives
+   modeled on the reference (research/git-control-panel §3, §8).
+2. **Own helpers are allowed by precedent**: when "sheets" of similar DOM manipulations
+   appear, extract them into small helpers/classes in `app.js` (a simplified jQuery
+   analog: selection, classes, events, delegation, list → nodes). Introducing an abstraction
+   in advance "for growth" — no; three repeats — yes.
+3. React/Preact/lit and any JSX bundler are not used; a revision is a new ADR
+   with an exception to guardrail 1.
 
-## Последствия
+## Consequences
 
-- Логика панели по возможности живёт в DOM-независимых функциях (тестируются в
-  Node, research/orca-plugin-testing §6 п.4); DOM-слой тонкий.
-- Ревью следит за дублированием DOM-кода между вьюхами как за сигналом к обвязке.
+- Panel logic lives, where possible, in DOM-independent functions (tested in
+  Node, research/orca-plugin-testing §6 item 4); the DOM layer is thin.
+- Review watches for DOM code duplication between views as a signal for a helper.

@@ -1,37 +1,37 @@
-# 0009 — Опрос новых issues и язык уведомлений
+# 0009 — Polling for new issues and the notification language
 
-Дата: 2026-12-17. Предложил: воркер ORC-8; принял координатор (импорт `../panel/i18n.js`, каталоги через `readFileSync`, хранение `notify.locale` в storage — запрет брифа касался только тел issues).
+Date: 2026-12-17. Proposed by: the ORC-8 worker; accepted by the coordinator (importing `../panel/i18n.js`, catalogs via `readFileSync`, keeping `notify.locale` in storage — the brief's prohibition concerned only issue bodies).
 
-## Контекст
+## Context
 
-Воркер живёт постоянно (есть `statusBarItems`) и раз в 3 минуты опрашивает активное подключение. Текст системного
-уведомления формирует воркер, а локали он не знает (ADR 0007: `window.orca.locale` — только во фрейме, события смены нет).
+The worker lives permanently (there is a `statusBarItems`) and polls the active connection once every 3 minutes. The text of the system
+notification is formed by the worker, but it does not know the locale (ADR 0007: `window.orca.locale` exists only in the frame, there is no change event).
 
-## Решение
+## Decision
 
-1. **Язык.** Панель при загрузке вызывает `notify.locale { locale: window.orca.locale }`; воркер делает `pickLocale`,
-   держит язык в памяти и рендерит текст через `createI18n(locale, catalogs)` из `panel/i18n.js` (чистый ESM, тот же
-   модуль и те же `locales/*.json` — копипасты i18n нет; каталоги воркер читает `readFileSync`). Ключи — область `notify.*`.
-2. **Хранение языка.** Выбранный язык пишется в storage `notify.locale` (`'en' | 'ru'`) и читается при старте воркера:
-   без этого после рестарта Orca уведомления шли бы по-английски до первого открытия панели. Язык не секрет и не данные
-   Sentry. Нет значения → `en`.
-3. **Опрос.** `POLL_MS = 180 000`, первый цикл через `FIRST_DELAY_MS = 15 000` (тестовый override —
-   `ORCA_SENTRY_POLL_MS`), флаг `busy`, `deactivate()` чистит все таймеры. Запрос — `issues/` с `query=is:unresolved`,
-   `sort=new`, `limit=25`, `collapse=stats`. Только активное подключение; смена активного сбрасывает счётчик «N new».
-4. **Новое vs известное** — `diffNew` в `worker/poller.mjs` (первый цикл без уведомлений, `FORGET_AFTER_MS` 24 ч).
-   Storage `notify.v1:<connectionId>` = `{ knownIds, checkedAt }`, без тел issues. Запись — до показа уведомлений:
-   при сбое storage лучше пропустить уведомление, чем слать его каждый цикл.
-5. **429** — `pausedUntil = resetAt` (из `X-Sentry-Rate-Limit-Reset`, не дальше часа), плановые и ручные проверки
-   пропускаются, причина — в tooltip status bar.
-6. **Счётчик «N new»** копится в памяти воркера и сбрасывается первой страницей `issues.list` (без `cursor`) — воркер
-   оборачивает `handle` для `registerIssues`, `issues.mjs` не меняется. Панель по событию `issues.changed { fresh,
-   checkedAt }` показывает бейдж и время проверки, список сама не перезагружает (панель с `whenHidden: keep` иначе
-   сбросила бы счётчик, пока пользователь не смотрит).
-7. **Текст из Sentry** в уведомлении/tooltip — плоская строка: управляющие и невидимые символы заменены пробелом,
+1. **Language.** On load the panel calls `notify.locale { locale: window.orca.locale }`; the worker does `pickLocale`,
+   keeps the language in memory and renders the text via `createI18n(locale, catalogs)` from `panel/i18n.js` (pure ESM, the same
+   module and the same `locales/*.json` — no i18n copy-paste; the worker reads the catalogs with `readFileSync`). Keys — the `notify.*` area.
+2. **Storing the language.** The chosen language is written to storage `notify.locale` (`'en' | 'ru'`) and read at worker start:
+   without it, after an Orca restart notifications would come in English until the panel is first opened. The language is not a secret and not Sentry
+   data. No value → `en`.
+3. **Polling.** `POLL_MS = 180 000`, the first cycle after `FIRST_DELAY_MS = 15 000` (the test override is
+   `ORCA_SENTRY_POLL_MS`), a `busy` flag, `deactivate()` clears all timers. The request — `issues/` with `query=is:unresolved`,
+   `sort=new`, `limit=25`, `collapse=stats`. Only the active connection; changing the active one resets the "N new" counter.
+4. **New vs known** — `diffNew` in `worker/poller.mjs` (the first cycle without notifications, `FORGET_AFTER_MS` 24 h).
+   Storage `notify.v1:<connectionId>` = `{ knownIds, checkedAt }`, without issue bodies. The write is before showing notifications:
+   on a storage failure it is better to skip a notification than to send it every cycle.
+5. **429** — `pausedUntil = resetAt` (from `X-Sentry-Rate-Limit-Reset`, no further than an hour), scheduled and manual checks
+   are skipped, the reason is in the status bar tooltip.
+6. **The "N new" counter** accumulates in the worker's memory and is reset by the first page of `issues.list` (without `cursor`) — the worker
+   wraps `handle` for `registerIssues`, `issues.mjs` does not change. On the event `issues.changed { fresh,
+   checkedAt }` the panel shows a badge and the check time, and does not reload the list itself (a panel with `whenHidden: keep` would otherwise
+   reset the counter while the user is not looking).
+7. **Text from Sentry** in a notification/tooltip is a flat string: control and invisible characters are replaced with a space,
    `title` ≤ 160, `project.slug` ≤ 40.
 
-## Последствия
+## Consequences
 
-Новая область ключей `notify.*` в обоих каталогах; новые запросы `notify.check`, `notify.locale`, событие
-`issues.changed`; команда `checkNow`. Знание языка воркером ограничено тем, что хоть раз открывали панель. Storage очищается
-только по `FORGET_AFTER_MS` внутри ключа подключения; ключ `notify.v1:<id>` удалённого подключения остаётся (мелкий JSON).
+A new key area `notify.*` in both catalogs; new requests `notify.check`, `notify.locale`, the event
+`issues.changed`; the command `checkNow`. The worker's knowledge of the language is limited to the panel having been opened at least once. Storage is cleaned
+only by `FORGET_AFTER_MS` inside the connection key; the key `notify.v1:<id>` of a deleted connection remains (small JSON).

@@ -1,45 +1,45 @@
-# 0010 — Действия над issue: одна точка мутации, оптимизм с откатом
+# 0010 — Issue actions: a single mutation point, optimistic update with rollback
 
-Дата: 2026-12-17. Решил: воркер ORC-7 (техническое решение в рамках тикета; контракт `issues.update` и таблица
-маппинга действий заморожены в тикете).
+Date: 2026-12-17. Decided by: the ORC-7 worker (a technical decision within the ticket; the `issues.update` contract and the action
+mapping table are frozen in the ticket).
 
-## Контекст
+## Context
 
-`PUT organizations/{org}/issues/` без `id` в query применяет апдейт ко всем issues по фильтру — одна ошибка в сборке
-запроса массово меняет данные владельца. PUT отвечает только применёнными полями, а контракт обещает
-`updated: [<issue как в issues.get>]`. Действие меняет строку списка и карточку в двух панелях (сайдбар и таб).
+`PUT organizations/{org}/issues/` without `id` in the query applies the update to all issues matching the filter — one mistake in building the
+request changes the owner's data in bulk. The PUT responds only with the applied fields, while the contract promises
+`updated: [<issue as in issues.get>]`. An action changes a list row and the card in two panels (sidebar and tab).
 
-## Решение
+## Decision
 
-1. **Воркер** — `worker/actions.mjs` (`registerActions`): `issues.update`, `members.list`, `teams.list`, `users.me`.
-   Вход проверяется **до** `resolveConnection` и сети: `ids` — непустой массив числовых id групп (≤ 25, дубли
-   схлопываются), `patch` — только поля контракта со строгими значениями (`status` resolved|unresolved|ignored,
-   `substatus` archived_until_escalating|archived_forever, `statusDetails` только `inNextRelease: true` или
-   `ignoreDuration` в минутах, `assignedTo` `user:<id>|team:<id>|''`, булевы `isBookmarked/hasSeen`); прочее
-   (`merge`, `discard`, `priority`…) — ошибка, не тихий пропуск. Сочетания согласуются: `substatus` — только при
-   `ignored`, `inNextRelease` — только при `resolved`, `ignoreDuration` — только при `ignored` без `substatus`. Ошибка входа — `code` и `errorCode` `invalid_params`
-   (host-код Orca доходит до панели как есть).
-2. После успешного PUT — событие `issues.changed { ids, connectionId }` и перечитывание каждой issue (`GET issues/{id}/`, по 4
-   параллельно) в формат `issues.get`. Сбой перечитывания не отменяет успешный PUT: issue просто нет в `updated`.
-3. Справочники Assign кэшируются 5 мин по `kind|id|url|org`. `members.list` пропускает приглашённых без аккаунта
-   (`user: null`). `users.me` — путь `users/me/` вне org (так в тикете и research §5): 403 `user-required` /
-   «requires a user» → `null`, прочие ошибки — ошибка. Панель не спрашивает его у `tokenKind` integration/org и там же
-   скрывает Bookmark и Mark as seen (per-user у Sentry).
-4. **Панель** — patch строят только `actions.<name>(ids, arg)`; `updateIssues` снимает снимок полей действия у всех
-   копий issue (строка списка, карточка), применяет оптимистичное состояние, на ответ сливает в строку только поля
-   действия (в `issues.get` нет `level/stats` строки), карточку заменяет целиком. Ошибка — откат и `toast(errText)`;
-   на 403 — плюс подсказка `scopeHint('event:write')`; на таймаут — не откат, а перечитывание `issues.get` (PUT мог
-   дойти). Пока по id идёт действие, новое не принимается, кнопки и пункты меню неактивны (двойной клик по Resolve
-   иначе послал бы и Unresolve). `connectionId` фиксируется при рисовании кнопки/меню и передаётся третьим аргументом
-   `actions.<name>(ids, arg, connectionId)`; сменили подключение, пока открыт confirm или меню, — PUT не уходит,
-   ответ и откат применяются только к копиям того же подключения.
-5. `issues.changed` чужого подключения панель пропускает; своего PUT — игнорирует (id помечаются до запроса, 60 с): иначе Resolve сразу убрал
-   бы строку из `is:unresolved`. Чужое (другая панель) — перечитать затронутые строки и карточку через `issues.get`
-   (≤ 10). Решённая/архивная строка до рефреша списка — зачёркнута со статусом.
-6. `menu()` получил `title` у пункта и `opts.search` (поле фильтра сверху); подменю Archive и Assign — новое меню на
-   том же якоре. Archive forever — через `confirmBox()`.
+1. **Worker** — `worker/actions.mjs` (`registerActions`): `issues.update`, `members.list`, `teams.list`, `users.me`.
+   The input is checked **before** `resolveConnection` and the network: `ids` — a non-empty array of numeric group ids (≤ 25, duplicates
+   are collapsed), `patch` — only the contract's fields with strict values (`status` resolved|unresolved|ignored,
+   `substatus` archived_until_escalating|archived_forever, `statusDetails` only `inNextRelease: true` or
+   `ignoreDuration` in minutes, `assignedTo` `user:<id>|team:<id>|''`, booleans `isBookmarked/hasSeen`); anything else
+   (`merge`, `discard`, `priority`…) is an error, not a silent skip. Combinations are consistent: `substatus` — only with
+   `ignored`, `inNextRelease` — only with `resolved`, `ignoreDuration` — only with `ignored` without `substatus`. An input error — `code` and `errorCode` `invalid_params`
+   (an Orca host code reaches the panel as is).
+2. After a successful PUT — the event `issues.changed { ids, connectionId }` and re-reading each issue (`GET issues/{id}/`, 4
+   in parallel) into the `issues.get` format. A re-read failure does not cancel a successful PUT: the issue is simply not in `updated`.
+3. The Assign reference data is cached for 5 min by `kind|id|url|org`. `members.list` skips invited members without an account
+   (`user: null`). `users.me` — the path `users/me/` outside the org (so in the ticket and research §5): 403 `user-required` /
+   "requires a user" → `null`, other errors are an error. The panel does not ask it for `tokenKind` integration/org and there also
+   hides Bookmark and Mark as seen (per-user in Sentry).
+4. **Panel** — the patch is built only by `actions.<name>(ids, arg)`; `updateIssues` takes a snapshot of the action's fields for all
+   copies of the issue (list row, card), applies the optimistic state, on the response merges into the row only the action's
+   fields (`issues.get` has no row `level/stats`), and replaces the card entirely. An error — rollback and `toast(errText)`;
+   on 403 — plus the hint `scopeHint('event:write')`; on timeout — not a rollback but a re-read of `issues.get` (the PUT may
+   have gone through). While an action is in progress for an id, a new one is not accepted, buttons and menu items are inactive (a double click on Resolve
+   would otherwise send Unresolve too). `connectionId` is fixed when the button/menu is drawn and passed as the third argument
+   `actions.<name>(ids, arg, connectionId)`; if the connection was switched while a confirm or menu was open, the PUT is not sent,
+   and the response and rollback are applied only to copies of the same connection.
+5. The panel skips `issues.changed` of another connection; for its own PUT it ignores it (ids are marked before the request, 60 s): otherwise Resolve would immediately remove
+   the row from `is:unresolved`. For someone else's (another panel) — re-read the affected rows and the card via `issues.get`
+   (≤ 10). A resolved/archived row before the list refresh is struck through with its status.
+6. `menu()` got a `title` on an item and `opts.search` (a filter field on top); the Archive and Assign submenus — a new menu on
+   the same anchor. Archive forever — via `confirmBox()`.
 
-## Последствия
+## Consequences
 
-Новое действие — строка в `actions` панели и, если нужно новое поле PUT, правка whitelist `checkPatch` и теста;
-массовые действия потребуют снять потолок 25 id и перечитывание по одному (Sentry принимает до 1000 id).
+A new action is a row in the panel's `actions` and, if a new PUT field is needed, an edit of the `checkPatch` whitelist and of the test;
+bulk actions will require lifting the 25-id ceiling and re-reading one by one (Sentry accepts up to 1000 ids).

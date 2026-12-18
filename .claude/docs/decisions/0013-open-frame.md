@@ -1,57 +1,57 @@
-# 0013 — Открыть кадр стектрейса в редакторе: суффиксный поиск, `orca file open`, фолбэк `editor.open`
+# 0013 — Open a stack trace frame in the editor: suffix search, `orca file open`, fallback `editor.open`
 
-Дата: 2026-12-17. Решил: воркер ORC-14 (контракт `frame.open` заморожен тикетом; переход на строку через CLI — решение
-владельца 2026-12-17 по ресёрчу ORC-12).
+Date: 2026-12-17. Decided by: the ORC-14 worker (the `frame.open` contract is frozen by the ticket; jumping to a line via the CLI is an owner
+decision of 2026-12-17 based on the ORC-12 research).
 
-## Контекст
+## Context
 
-Кадр Sentry не знает, где лежит код у пользователя: `abs_path` — путь сборки CI (`/home/ci/build/src/a.py`), URL бандла
-(`https://cdn/static/js/main.js`), виртуальная схема (`webpack:///./src/a.ts`, `app:///src/a.ts`); `filename` —
-относительный (`./src/a.ts`); у JVM пакет есть только в `module` (`com.example.Foo` + `Foo.java`). Хостовый
-`editor.open { workspaceId, path }` строку не принимает (`orca-host.d.ts`) — позицию умеет только CLI
-`orca file open --line/--column`.
+A Sentry frame does not know where the code lies on the user's machine: `abs_path` is the CI build path (`/home/ci/build/src/a.py`), a bundle URL
+(`https://cdn/static/js/main.js`), a virtual scheme (`webpack:///./src/a.ts`, `app:///src/a.ts`); `filename` is
+relative (`./src/a.ts`); for the JVM the package is only in `module` (`com.example.Foo` + `Foo.java`). The host
+`editor.open { workspaceId, path }` does not accept a line (`orca-host.d.ts`) — only the CLI
+`orca file open --line/--column` can do a position.
 
-## Решение
+## Decision
 
-1. **Нормализация** (`pathSegments`): схема и хост URL срезаются вместе с query/hash, затем `%xx`-декодирование, `\` →
-   `/`, буква диска, сегменты `.` и `~`; `..` отсекает всё до себя (последнего) — суффикс не может подняться выше корня.
-   Пустое, NUL, длиннее 2048 — нет кандидата; глубина — последние 32 сегмента.
-2. **Кандидаты** от самого точного: `absPath`, `filename`, `module` → пакетный путь с расширением из `filename`
-   (`$Inner` срезается). Без расширения в `filename` module не угадывается (`.py`/`.java` не подставляем).
-3. **Поиск** — суффиксы **всех** кандидатов одной очередью от длинного к короткому (до базового имени; при равной
-   длине — порядок absPath → filename → module), `path.join(root, …)` + `stat`: первый **файл**, чей `realpath` внутри
-   `realpath` корня workspace, — ответ (симлинк наружу пропускается, поиск идёт дальше). Общая очередь — чтобы
-   одноимённый файл в корне (`Foo.java` из filename) не обгонял более точный путь (`com/example/Foo.java` из module). Дерево не обходится, файлы не читаются: максимум ~3 × 32 `stat`. Совпадение по одному базовому имени
-   допускается — другого источника правды нет, а ошибка видна сразу (открылся не тот файл).
-4. **Workspace** — `resolveWorkspace` из ADR 0012 (фокус Orca). `workspace_not_found`, неабсолютный путь корня или
-   корень не каталог/недоступен → ответ `{ opened: false, reason: 'no_workspace' }` (иначе суффиксы искались бы от cwd
-   воркера, а `realpath` бросил бы сырой ENOENT без кода); удалённый хост (`workspace_remote`) — ошибка с переводом,
-   общим с табом («таб Sentry и файлы открываются только в workspace на этом компьютере»): stat'ить чужой хост воркер
-   не может.
-5. **Открытие** — `execFile(<orca>, ['file', 'open', <абсолютный путь>, '--worktree', 'path:<корень>', '--line', N,
-   '--column', M, '--focus', '--json'])`, без shell, таймаут 15 с, успех — `ok: true` в JSON-выводе (как Git Control).
-   Бинарь (`orcaCliCandidates`): `ORCA_CLI_COMMAND` → `ORCA_CLI_BIN_DIR/orca` (Orca ставит их своим процессам) →
-   `process.resourcesPath/bin/orca` → от каталога `execPath` `resources/bin/orca` и `../bin/orca` (как Git Control).
-   `cwd` воркера не кандидат — произвольный каталог не должен подсовывать бинарь. Только абсолютный существующий путь;
-   `.cmd`/`.bat` пропускаются (без shell их не запустить, а shell мы не включаем).
-6. **Фолбэк** — CLI не найден, упал, вернул не-JSON или `ok: false` → `editor.open { workspaceId, path: <отн.> }`
-   (файл откроется без строки, ответ `line: null`, причина — в `orca.log`). Нет `editor.open` или он упал →
+1. **Normalization** (`pathSegments`): the URL scheme and host are stripped together with query/hash, then `%xx` decoding, `\` →
+   `/`, the drive letter, the segments `.` and `~`; `..` cuts off everything before it (the last one) — a suffix cannot rise above the root.
+   Empty, NUL, longer than 2048 — no candidate; depth — the last 32 segments.
+2. **Candidates** from the most precise: `absPath`, `filename`, `module` → a package path with the extension from `filename`
+   (`$Inner` is stripped). Without an extension in `filename` the module is not guessed (we do not substitute `.py`/`.java`).
+3. **Search** — the suffixes of **all** candidates in one queue from long to short (down to the base name; at equal
+   length — the order absPath → filename → module), `path.join(root, …)` + `stat`: the first **file** whose `realpath` is inside the
+   `realpath` of the workspace root is the answer (a symlink pointing outside is skipped, the search goes on). A shared queue — so that
+   a same-named file at the root (`Foo.java` from filename) does not outrun a more precise path (`com/example/Foo.java` from module). The tree is not walked, files are not read: at most ~3 × 32 `stat`s. A match by the base name alone
+   is allowed — there is no other source of truth, and the error is visible immediately (the wrong file opened).
+4. **Workspace** — `resolveWorkspace` from ADR 0012 (Orca focus). `workspace_not_found`, a non-absolute root path or
+   a root that is not a directory/inaccessible → the response `{ opened: false, reason: 'no_workspace' }` (otherwise suffixes would be searched from the worker's
+   cwd, and `realpath` would throw a raw ENOENT without a code); a remote host (`workspace_remote`) — an error with a translation
+   shared with the tab ("the Sentry tab and files open only in a workspace on this computer" — "таб Sentry и файлы открываются только в workspace на этом компьютере"): the worker
+   cannot stat a foreign host.
+5. **Opening** — `execFile(<orca>, ['file', 'open', <absolute path>, '--worktree', 'path:<root>', '--line', N,
+   '--column', M, '--focus', '--json'])`, no shell, a 15 s timeout, success is `ok: true` in the JSON output (as in Git Control).
+   The binary (`orcaCliCandidates`): `ORCA_CLI_COMMAND` → `ORCA_CLI_BIN_DIR/orca` (Orca sets them for its processes) →
+   `process.resourcesPath/bin/orca` → from the `execPath` directory `resources/bin/orca` and `../bin/orca` (as in Git Control).
+   The worker's `cwd` is not a candidate — an arbitrary directory must not be able to slip in a binary. Only an absolute existing path;
+   `.cmd`/`.bat` are skipped (they cannot be run without a shell, and we do not enable a shell).
+6. **Fallback** — the CLI not found, crashed, returned non-JSON or `ok: false` → `editor.open { workspaceId, path: <rel.> }`
+   (the file opens without a line, the response has `line: null`, the reason is in `orca.log`). No `editor.open` or it failed →
    `[file_open_failed]`.
-7. **Панель** (`views/frame-open.js`): у кадра с `absPath`/`filename` имя файла — кнопка (in-app и системные кадры
-   одинаково: решает найденность файла); клик не сворачивает кадр (`preventDefault` в `summary`). `not_found` /
-   `no_workspace` — тост `frame.*`, ошибка — `errText`. `connectionId` уходит в запрос по контракту, воркер его не
-   использует.
+7. **Panel** (`views/frame-open.js`): for a frame with `absPath`/`filename` the file name is a button (in-app and system frames
+   alike: whether the file is found decides); a click does not collapse the frame (`preventDefault` in `summary`). `not_found` /
+   `no_workspace` — a `frame.*` toast, an error — `errText`. `connectionId` goes into the request per the contract, the worker does not
+   use it.
 
-## Последствия
+## Consequences
 
-- Известное ограничение: проверяются только суффиксы пути кадра, поэтому файл, лежащий глубже, чем говорит кадр, не
-  находится — `not_found`. Так бывает в Maven/Gradle (`module` даёт `com/example/Foo.java`, а файл в
-  `src/main/java/com/example/Foo.java`) и в монорепо, где CI собирал из другого префикса (`/ci/app/src/a.ts`, а в
-  workspace `packages/app/src/a.ts`).
-- Монорепо с одинаковыми хвостами путей (`packages/*/src/index.ts`) может открыть не тот пакет, если префикс CI не
-  совпал ни на одном длинном суффиксе. Оба случая лечатся только знанием корня сборки (настройка «префикс пути» у
-  подключения) — не в MVP.
-- Smoke (2026-12-17): `frame.open` проверен через `dev request` (CLI открыл файлы на строке и колонке). Сам клик мышью
-  в панели не проверен: `shot --act` html-панели не принимает и требует свёрнутого окна. Владелец кликнет после мержа.
-- Workspace берётся по фокусу Orca, а не по табу/сайдбару, из которого кликнули: при нескольких окнах откроется в
-  фокусном.
+- A known limitation: only the suffixes of the frame path are checked, so a file lying deeper than the frame says is not
+  found — `not_found`. This happens in Maven/Gradle (`module` gives `com/example/Foo.java`, while the file is in
+  `src/main/java/com/example/Foo.java`) and in monorepos where CI built from a different prefix (`/ci/app/src/a.ts`, while in the
+  workspace it is `packages/app/src/a.ts`).
+- A monorepo with identical path tails (`packages/*/src/index.ts`) may open the wrong package if the CI prefix did not
+  match on any long suffix. Both cases are cured only by knowing the build root (a "path prefix" setting on the
+  connection) — not in the MVP.
+- Smoke (2026-12-17): `frame.open` was checked via `dev request` (the CLI opened files at the line and column). The mouse click itself
+  in the panel was not checked: `shot --act` does not accept an html panel and requires a collapsed window. The owner will click after the merge.
+- The workspace is taken by Orca focus, not by the tab/sidebar the click came from: with several windows it will open in the
+  focused one.

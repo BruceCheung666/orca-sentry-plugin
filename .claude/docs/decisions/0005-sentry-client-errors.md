@@ -1,41 +1,41 @@
-# 0005 — Клиент Sentry API: форма ошибок и подключений
+# 0005 — Sentry API client: shape of errors and connections
 
-Дата: 2026-12-17. Решил: воркер ORC-3 (техническое решение в рамках тикета); отдельный модуль
-`worker/connections.mjs` — одобрен координатором.
+Date: 2026-12-17. Decided by: the ORC-3 worker (a technical decision within the ticket); the separate module
+`worker/connections.mjs` — approved by the coordinator.
 
-## Контекст
+## Context
 
-Критерий ORC-3: «`detail` строка|объект → `SentryError { status, detail, code }`». Поле `code`
-у `SentryError` (ORC-2) — host error code Orca: по нему Orca решает, с каким кодом ошибка
-дойдёт до панели (не из списка host-кодов → `action_failed`). Sentry тоже отдаёт `code`
-(`sso-required`, `2fa-required`…) внутри объектного `detail`.
+ORC-3 criterion: "`detail` string|object → `SentryError { status, detail, code }`". The `code` field
+of `SentryError` (ORC-2) is the Orca host error code: Orca uses it to decide which code the error
+will reach the panel with (not from the host code list → `action_failed`). Sentry also returns a `code`
+(`sso-required`, `2fa-required`…) inside an object `detail`.
 
-## Решение
+## Decision
 
-1. `SentryError.code` остаётся host-кодом (`action_failed`); код Sentry — в `detail.code`.
-   `detail` — строка как у Sentry, либо объект, ужатый до `{ code, message }` (`extra` бывает
-   большим и уходит в панель). Текст detail обрезается до 300 символов; токен из текста
-   вырезается (`***`), даже если сервер эхом вернул заголовок.
-2. `request(conn, path, opts)` → `{ status, data, next, previous }`; `next`/`previous` —
-   `{ cursor, results }` из `Link` или `null`. Путь — относительно `/api/0/`; org-scoped пути
-   собирает `orgPath(org, rest)`.
-3. 429 → `resetAt` в **миллисекундах** epoch (из `X-Sentry-Rate-Limit-Reset`, секунды) —
-   сравнивается с `Date.now()` без пересчёта.
-4. Сеть/таймаут → `status: 0`. Не-JSON на 2xx (страница логина, чужой сайт) — ошибка
-   «ответ не похож на Sentry API», а не пустые данные.
-5. Логика подключений — `worker/connections.mjs` (`createConnections`/`registerConnections`);
-   `main.mjs` только регистрирует. `resolveConnection({ connectionId })` →
-   `{ id, name, url, org, token }` — точка входа для `issues.*`-хендлеров
-   (`input.connectionId ?? activeId`). Мутации storage сериализуются очередью.
-6. `connections.test` с org-токеном `sntrys_`: 403 на `organizations/{org}/` не бросается —
-   ответ `{ ok: false, org: null, warnings: ['organization token has only org:ci scope'] }`;
-   остальные ошибки бросаются. `ok` = обе проверки прошли; предупреждения о scopes `ok` не
-   снимают.
+1. `SentryError.code` stays a host code (`action_failed`); the Sentry code is in `detail.code`.
+   `detail` is a string as in Sentry, or an object squeezed to `{ code, message }` (`extra` can be
+   large and goes to the panel). The detail text is truncated to 300 characters; the token is cut out of the text
+   (`***`), even if the server echoed the header back.
+2. `request(conn, path, opts)` → `{ status, data, next, previous }`; `next`/`previous` are
+   `{ cursor, results }` from `Link` or `null`. The path is relative to `/api/0/`; org-scoped paths
+   are built by `orgPath(org, rest)`.
+3. 429 → `resetAt` in **milliseconds** epoch (from `X-Sentry-Rate-Limit-Reset`, seconds) —
+   compared with `Date.now()` without conversion.
+4. Network/timeout → `status: 0`. Non-JSON on 2xx (a login page, a foreign site) is an error
+   "the response does not look like the Sentry API" ("ответ не похож на Sentry API"), not empty data.
+5. Connection logic — `worker/connections.mjs` (`createConnections`/`registerConnections`);
+   `main.mjs` only registers. `resolveConnection({ connectionId })` →
+   `{ id, name, url, org, token }` — the entry point for `issues.*` handlers
+   (`input.connectionId ?? activeId`). Storage mutations are serialized by a queue.
+6. `connections.test` with an org token `sntrys_`: a 403 on `organizations/{org}/` is not thrown —
+   the response is `{ ok: false, org: null, warnings: ['organization token has only org:ci scope'] }`;
+   other errors are thrown. `ok` = both checks passed; scope warnings do not
+   clear `ok`.
 
-## Последствия
+## Consequences
 
-Панель различает причины по `e.status` (и `e.detail.code` для объектной формы), не по
-`e.code`. Следующие хендлеры ходят в Sentry только через `request()` и берут подключение
-через `resolveConnection`.
+The panel distinguishes causes by `e.status` (and `e.detail.code` for the object form), not by
+`e.code`. Subsequent handlers go to Sentry only via `request()` and get the connection
+via `resolveConnection`.
 
-Дополнение (ORC-11): стабильный код ошибки для перевода — отдельно от `code`, префиксом `[code] ` в `message` (`SentryError.errorCode`); см. [0007-i18n.md](0007-i18n.md).
+Addendum (ORC-11): a stable error code for translation — separate from `code`, as a `[code] ` prefix in `message` (`SentryError.errorCode`); see [0007-i18n.md](0007-i18n.md).

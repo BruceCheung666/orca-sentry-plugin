@@ -1,22 +1,22 @@
-# Decisions — архитектурные и продуктовые решения (ADR)
+# Decisions — architectural and product decisions (ADR)
 
-Одно решение — один файл `NNNN-<slug>.md`: контекст, решение, последствия, дата и
-кто решил. Решение владельца фиксируется сразу; пересмотр — новый ADR со ссылкой
-на старый (старый не переписывать, пометить «заменён NNNN»).
+One decision — one file `NNNN-<slug>.md`: context, decision, consequences, date and
+who decided. An owner decision is recorded immediately; a revision is a new ADR linking
+to the old one (do not rewrite the old one, mark it "superseded by NNNN").
 
-| ADR | Решение |
+| ADR | Decision |
 |---|---|
-| [0001-mvp-shape.md](0001-mvp-shape.md) | Форма MVP: сайдбар + таб через файл-маркер, HTML-UI, токены в `orca.secrets`, self-hosted ≥ 24.x, «триггерить» = действия над issue, уведомления о новых issue |
-| [0002-release-model.md](0002-release-model.md) | Changesets без npm: тикет кладёт `.changeset/<slug>.md`, релиз — `node tools/release.mjs` (бамп `version`, CHANGELOG), тег — по слову владельца |
-| [0003-ui-plain-js.md](0003-ui-plain-js.md) | UI — чистый HTML/JS с `h()`, без React и сборщика; свои DOM-обвязки (мини-jQuery) заводить по прецеденту повторов |
-| [0004-biome.md](0004-biome.md) | Biome — форматтер + линтер (`useBlockStatements`), единственная dev-зависимость; гейт `bun run format && bun run check`, pre-commit хук |
-| [0005-sentry-client-errors.md](0005-sentry-client-errors.md) | Клиент Sentry: `SentryError.code` — host-код Orca, код Sentry в `detail.code`; `request()` → `{ status, data, next, previous }`, `resetAt` в мс; подключения — `worker/connections.mjs` + `resolveConnection` |
-| [0006-token-scopes.md](0006-token-scopes.md) | Scopes токена: `scopes/tokenKind/checkedAt` в storage после «Проверить»; проверка в диалоге до save — кеш в памяти по sha256(url+токен); новый токен сбрасывает; `can()` — только для UI |
-| [0007-i18n.md](0007-i18n.md) | Переводы ru/en: язык из `window.orca.locale`, каталоги `locales/*.json` (i18next-подмножество), код ошибки воркера — префиксом `[code]` в `message`, воркер локали не знает |
-| [0008-event-trim.md](0008-event-trim.md) | Событие для карточки: `trimEvent` из whitelist-полей, лимиты по частям и бюджет 900 KiB по шагам, `truncated` — счётчики; кадры и исключения newest-first (кроме python); «Назад» — список без перезагрузки |
-| [0009-notify-poller.md](0009-notify-poller.md) | Опрос новых issues: `diffNew` + storage `notify.v1:<id>`, 429 → пауза до `resetAt`, язык уведомлений — панель шлёт `notify.locale`, воркер рендерит `createI18n` по каталогам и хранит `notify.locale` в storage |
-| [0010-issue-actions.md](0010-issue-actions.md) | Действия над issue: `issues.update` — строгий whitelist `ids`/`patch` до сети, PUT только с `id`, перечитывание в формат `issues.get`; панель — оптимизм с откатом, своё `issues.changed` игнорирует |
-| [0011-panel-modules-router.md](0011-panel-modules-router.md) | Панель: ESM-модули `core/` + `views/` + `shell.js`/`app.js`, build склеивает по явному `MODULES` в один `<script>` (срез `import`/`export`, дубли имён — ошибка); роутер `{ name, params }` со стеком «Назад» в самом роутере, не в `location`; сборка — блоки под баннерами файлов, в коммитах, свежесть — `build.mjs --check` в гейте (ORC-21) |
-| [0012-tab-marker-layout.md](0012-tab-marker-layout.md) | Таб: маркер `Sentry.sentry` (`tab.open`: workspace → git exclude через `commondir` → `editor.open`), событие `tab.show`, подменяемый `layout` в `shell.js` + `layouts/tab.js`, закреплённое подключение `pickConn` |
-| [0013-open-frame.md](0013-open-frame.md) | Кадр → редактор: нормализация пути кадра, суффиксы в корне workspace (`stat` + `realpath` внутри корня), `orca file open --line --column` через `execFile`, фолбэк `editor.open` без строки |
-| [0014-kit.md](0014-kit.md) | kit для панелей Orca-плагинов (`kit/panel/`): `Component` (один уровень наследования, поиск в `root`, автоотписка) и `Outlet`, `ctx` без контейнера, `createStore` + `select` (сериализуемо), `createQueryKit` над `@tanstack/query-core` (ключ = `[хендлер, вход]`, повторы по кодам, свой `focusManager`, инвалидация по событиям воркера), слоты раскладки, логгер/DevTools; сборка: вендор → `__kit` → панель; мутации с секретом без следа в кеше и логах; порядок миграции: слоты → карточка → список → подключения → удаление `core/state.js`; заменяет части 0011 п. 2–6 и 0012 п. 5–7 |
+| [0001-mvp-shape.md](0001-mvp-shape.md) | MVP shape: sidebar + tab via a marker file, HTML UI, tokens in `orca.secrets`, self-hosted ≥ 24.x, "trigger" = issue actions, notifications about new issues |
+| [0002-release-model.md](0002-release-model.md) | Changesets without npm: a ticket adds `.changeset/<slug>.md`, release is `node tools/release.mjs` (bump `version`, CHANGELOG), the tag is created on the owner's word |
+| [0003-ui-plain-js.md](0003-ui-plain-js.md) | UI is plain HTML/JS with `h()`, no React and no bundler; own DOM helpers (mini-jQuery) are introduced by the precedent of repeats |
+| [0004-biome.md](0004-biome.md) | Biome is the formatter + linter (`useBlockStatements`), the only dev dependency; gate `bun run format && bun run check`, pre-commit hook |
+| [0005-sentry-client-errors.md](0005-sentry-client-errors.md) | Sentry client: `SentryError.code` is the Orca host code, the Sentry code is in `detail.code`; `request()` → `{ status, data, next, previous }`, `resetAt` in ms; connections — `worker/connections.mjs` + `resolveConnection` |
+| [0006-token-scopes.md](0006-token-scopes.md) | Token scopes: `scopes/tokenKind/checkedAt` in storage after "Check" ("Проверить"); check in the dialog before save — in-memory cache by sha256(url+token); a new token resets it; `can()` is for UI only |
+| [0007-i18n.md](0007-i18n.md) | ru/en translations: language from `window.orca.locale`, catalogs `locales/*.json` (i18next subset), worker error code as a `[code]` prefix in `message`, the worker does not know the locale |
+| [0008-event-trim.md](0008-event-trim.md) | Event for the card: `trimEvent` from whitelisted fields, per-part limits and a 900 KiB budget by steps, `truncated` — counters; frames and exceptions newest-first (except python); "Back" — the list without reloading |
+| [0009-notify-poller.md](0009-notify-poller.md) | Polling for new issues: `diffNew` + storage `notify.v1:<id>`, 429 → pause until `resetAt`, notification language — the panel sends `notify.locale`, the worker renders with `createI18n` over the catalogs and keeps `notify.locale` in storage |
+| [0010-issue-actions.md](0010-issue-actions.md) | Issue actions: `issues.update` — strict whitelist of `ids`/`patch` before the network, PUT only with `id`, re-read into the `issues.get` format; the panel — optimistic update with rollback, ignores its own `issues.changed` |
+| [0011-panel-modules-router.md](0011-panel-modules-router.md) | Panel: ESM modules `core/` + `views/` + `shell.js`/`app.js`, the build concatenates by an explicit `MODULES` into one `<script>` (`import`/`export` stripped, duplicate names are an error); router `{ name, params }` with the "Back" stack in the router itself, not in `location`; build — blocks under file banners, in commits, freshness — `build.mjs --check` in the gate (ORC-21) |
+| [0012-tab-marker-layout.md](0012-tab-marker-layout.md) | Tab: marker `Sentry.sentry` (`tab.open`: workspace → git exclude via `commondir` → `editor.open`), event `tab.show`, replaceable `layout` in `shell.js` + `layouts/tab.js`, pinned connection `pickConn` |
+| [0013-open-frame.md](0013-open-frame.md) | Frame → editor: frame path normalization, suffixes at the workspace root (`stat` + `realpath` inside the root), `orca file open --line --column` via `execFile`, fallback `editor.open` without a line |
+| [0014-kit.md](0014-kit.md) | kit for Orca plugin panels (`kit/panel/`): `Component` (one level of inheritance, lookup in `root`, auto-unsubscribe) and `Outlet`, `ctx` without a container, `createStore` + `select` (serializable), `createQueryKit` over `@tanstack/query-core` (key = `[handler, input]`, retries by codes, own `focusManager`, invalidation by worker events), layout slots, logger/DevTools; build: vendor → `__kit` → panel; mutations with a secret leave no trace in the cache or logs; migration order: slots → card → list → connections → removal of `core/state.js`; supersedes parts of 0011 items 2–6 and 0012 items 5–7 |

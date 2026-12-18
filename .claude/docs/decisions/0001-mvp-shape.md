@@ -1,58 +1,58 @@
-# 0001 — Форма MVP Sentry-плагина
+# 0001 — MVP shape of the Sentry plugin
 
-Дата: 2026-12-16. Решил: владелец (пикер в сессии координатора) на основе проверки
-Orca plugin API, схемы манифеста v2, кода Git Control и docs.sentry.io
+Date: 2026-12-16. Decided by: the owner (a picker in the coordinator's session) based on a check of the
+Orca plugin API, the v2 manifest schema, the Git Control code and docs.sentry.io
 ([../pitfalls.md](../pitfalls.md)).
 
-## Контекст
+## Context
 
-Нужен плагин Orca для Sentry «в духе Git Control»: смотреть issues и детали, нажимать
-кнопки как в Sentry, несколько подключений. Открытые вопросы были: что значит
-«триггерить», какой Sentry, форма UI, где хранить токены.
+An Orca plugin for Sentry "in the spirit of Git Control" is needed: view issues and details, press
+buttons as in Sentry, multiple connections. The open questions were: what "trigger"
+means, which Sentry, the UI shape, where to keep tokens.
 
-## Решения
+## Decisions
 
-1. **«Триггерить» = действия над issue** кнопками как в Sentry: Resolve (now / in
-   next release), Archive (until escalating / forever / на срок), Unresolve, Assign
-   (me / участник / команда), Bookmark, Open in Sentry. Отправка тестовых событий
-   через DSN и запуск AI-агента по issue — **не MVP** (кандидаты этапа 3).
-2. **Sentry — self-hosted ≥ 24.x** как основной кейс (у владельца self-hosted, org
-   `sentry`); sentry.io и регионы поддерживаются вводом URL хоста. Только org-scoped
-   пути API; fallback на старые — отдельным решением.
-3. **UI — HTML (`ui: html`), не `components`**: сайдбар-панель (список, быстрые
-   действия) + полноэкранный таб (custom editor для `.sentry`) для стектрейсов и
-   деталей. Таб открывается через **файл-маркер `Sentry.sentry` в корне workspace**,
-   добавленный в `.git/info/exclude` (приём Git Control). Владелец согласен на этот
-   приём. Исходники `panel/index.html`, `panel/tab.html`, `style.css`, `app.js`;
-   build инлайнит CSS/JS в `sidebar.html`/`tab-built.html` для web-клиента.
-4. **Токены — в `orca.secrets`** (`secrets:own`, OS keyring), по ключу
-   `token:<connectionId>`; список подключений (`name`, `url`, `org`) — в
-   `orca.storage`. Не через `git credential`, не через `security`.
-5. **Уведомления о новых issues** — в MVP: воркер живёт постоянно благодаря
-   `statusBarItems`, опрашивает `issues/?query=is:unresolved&sort=new` раз в ~3 минуты
-   по активному подключению, шлёт `notifications.show` (до 5 за цикл), настройка
-   `notifyNewIssues` (all / off) в `contributes.settings`. Образец — опрос MR/PR в
+1. **"Trigger" = issue actions** via buttons as in Sentry: Resolve (now / in
+   next release), Archive (until escalating / forever / for a period), Unresolve, Assign
+   (me / member / team), Bookmark, Open in Sentry. Sending test events
+   via DSN and launching an AI agent on an issue are **not MVP** (stage 3 candidates).
+2. **Sentry — self-hosted ≥ 24.x** as the main case (the owner has self-hosted, org
+   `sentry`); sentry.io and regions are supported by entering the host URL. Only org-scoped
+   API paths; fallback to the old ones is a separate decision.
+3. **UI — HTML (`ui: html`), not `components`**: a sidebar panel (list, quick
+   actions) + a full-screen tab (custom editor for `.sentry`) for stack traces and
+   details. The tab opens via the **marker file `Sentry.sentry` at the workspace root**,
+   added to `.git/info/exclude` (the Git Control technique). The owner agrees to this
+   technique. Sources `panel/index.html`, `panel/tab.html`, `style.css`, `app.js`;
+   the build inlines CSS/JS into `sidebar.html`/`tab-built.html` for the web client.
+4. **Tokens — in `orca.secrets`** (`secrets:own`, OS keyring), under the key
+   `token:<connectionId>`; the connection list (`name`, `url`, `org`) is in
+   `orca.storage`. Not via `git credential`, not via `security`.
+5. **Notifications about new issues** — in the MVP: the worker lives permanently thanks to
+   `statusBarItems`, polls `issues/?query=is:unresolved&sort=new` about every 3 minutes
+   for the active connection, sends `notifications.show` (up to 5 per cycle), setting
+   `notifyNewIssues` (all / off) in `contributes.settings`. The model is the MR/PR polling in
    Git Control.
-6. **Без зависимостей**: plain JS, Node-встроенные модули, `fetch`; эталон Git Control
-   тоже без зависимостей.
+6. **No dependencies**: plain JS, Node built-in modules, `fetch`; the Git Control reference
+   is also dependency-free.
 
-## Этапы
+## Stages
 
-- **MVP**: подключения (список, проверка, переключатель), список issues (title,
-  culprit, shortId, count/users, sparkline, lastSeen, assignee; поиск, фильтры
-  project/environment/period/sort, пагинация cursor), карточка issue (стектрейс
-  с in-app развёрнутыми кадрами и context-строками, теги, breadcrumbs, prev/next
-  событие), действия из п. 1, уведомления из п. 5, status bar «Sentry».
-- **Этап 2**: привязка workspace → проект Sentry; клик по кадру открывает файл
-  (`editor.open`); массовые действия; комментарии (`notes`); счётчик в status bar;
-  уведомления о regressed.
-- **Этап 3**: Fix with AI (`llmFormat` → `agent.launch` с промптом), релизы, merge,
-  тестовое событие через DSN, crons.
+- **MVP**: connections (list, check, switcher), issue list (title,
+  culprit, shortId, count/users, sparkline, lastSeen, assignee; search, filters
+  project/environment/period/sort, cursor pagination), issue card (stack trace
+  with in-app expanded frames and context lines, tags, breadcrumbs, prev/next
+  event), the actions from item 1, the notifications from item 5, the "Sentry" status bar.
+- **Stage 2**: workspace → Sentry project binding; a click on a frame opens the file
+  (`editor.open`); bulk actions; comments (`notes`); a counter in the status bar;
+  notifications about regressed.
+- **Stage 3**: Fix with AI (`llmFormat` → `agent.launch` with a prompt), releases, merge,
+  a test event via DSN, crons.
 
-## Последствия
+## Consequences
 
-- Capabilities MVP: `workspace:read`, `workspace:write` (editor.open), `notifications:
-  show`, `storage:own`, `secrets:own`, `settings:own`. `agent:launch` — только с
-  этапом 3.
+- MVP capabilities: `workspace:read`, `workspace:write` (editor.open), `notifications:
+  show`, `storage:own`, `secrets:own`, `settings:own`. `agent:launch` — only with
+  stage 3.
 - `engines.orca >= 1.4.248` (statusBarItems, workspace:write).
-- Событие Sentry урезается в воркере + разбиение ответа на части (лимит 1 MiB).
+- The Sentry event is trimmed in the worker + the response is split into parts (1 MiB limit).
