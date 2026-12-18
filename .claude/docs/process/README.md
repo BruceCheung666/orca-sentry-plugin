@@ -1,23 +1,23 @@
-# Process — процессные правила
+# Process — process rules
 
-Перенесены из проекта Platform (LSD Inc.) 2026-12-16 и адаптированы под плагин:
-убрано bun/монорепо-специфичное, скрипты `scripts/agent/*` заменены ручными
-чек-листами (`.claude/commands/`). Один факт — один файл; новое правило —
-дописывание строк в подходящий файл по теме, прецедент-инцидент — отдельный
-файл в [incidents/](incidents/) со ссылкой в одну строку из правила.
+Carried over from the Platform project (LSD Inc.) on 2026-12-16 and adapted for the plugin:
+bun/monorepo-specific parts removed, `scripts/agent/*` scripts replaced with manual
+checklists (`.claude/commands/`). One fact — one file; a new rule is added as
+lines in the matching topic file; an incident that serves as precedent goes in a separate
+file in [incidents/](incidents/) with a one-line link from the rule.
 
-| Файл | Что здесь |
+| File | What is here |
 |---|---|
-| [worker.md](worker.md) | правила воркера: скоуп, итерации, доклад, вотчер писем |
-| [coordinator.md](coordinator.md) | правила координатора: церемония, запуск, мониторинг, приёмка, main/пуши, хуки |
-| [linear.md](linear.md) | Linear: где живут задачи, постановка, статусы, разметка, readback, квирки CLI |
-| [commits.md](commits.md) | формат коммитов, запрет трейлеров, гранула мержа |
-| [workspaces.md](workspaces.md) | воркспейсы: делегирование, создание, статусы карточек, закрытие |
-| [autonomous.md](autonomous.md) | автономный конвейер эпика: очередь, границы координатора, dev-слот и smoke, финал |
+| [worker.md](worker.md) | worker rules: scope, iterations, report, mail watcher |
+| [coordinator.md](coordinator.md) | coordinator rules: ceremony, launch, monitoring, acceptance, main/pushes, hooks |
+| [linear.md](linear.md) | Linear: where tasks live, ticket formulation, statuses, markup, readback, CLI quirks |
+| [commits.md](commits.md) | commit format, trailer ban, merge granularity |
+| [workspaces.md](workspaces.md) | workspaces: delegation, creation, card statuses, closing |
+| [autonomous.md](autonomous.md) | autonomous epic pipeline: queue, coordinator boundaries, dev slot and smoke, finale |
 
-Смежные дока: шаблон постановки — [../../templates/ticket.md](../../templates/ticket.md);
-роли помощников — [../team.md](../team.md); delivery-цикл — [../delivery.md](../delivery.md);
-проверки/гейты — [../verification.md](../verification.md).
+Related docs: ticket template — [../../templates/ticket.md](../../templates/ticket.md);
+helper roles — [../team.md](../team.md); delivery cycle — [../delivery.md](../delivery.md);
+checks/gates — [../verification.md](../verification.md).
 
-Правило: **память владельца — личные предпочтения и указатели; процессные
-правила — только в репо**, здесь.
+Rule: **the owner's memory holds personal preferences and pointers; process
+rules live only in the repo**, here.

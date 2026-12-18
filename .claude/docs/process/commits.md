@@ -1,41 +1,41 @@
-# Коммиты
+# Commits
 
-Коммитят координаторы (мержи задач); воркеры **коммиты не делают** —
-финальный коммит за координатором. Гейт перед коммитом: build + тесты +
-`orca plugin validate .` зелёные ([../verification.md](../verification.md)).
+Coordinators commit (task merges); workers **do not commit** —
+the final commit belongs to the coordinator. The gate before a commit: build + tests +
+`orca plugin validate .` green ([../verification.md](../verification.md)).
 
-## Формат сообщения
+## Message format
 
-`feat/bug/fix/docs/chore/refactor/test(orc-N): <action>`; без задачи — `type: <action>`.
-Скоуп — `orc-N` строчными по номеру тикета (ORC-7 → `feat(orc-7): …`).
+`feat/bug/fix/docs/chore/refactor/test(orc-N): <action>`; without a ticket — `type: <action>`.
+The scope is `orc-N` in lowercase from the ticket number (ORC-7 → `feat(orc-7): …`).
 
-- **Английский**, сообщение описывает действие (`add issue actions menu`,
+- **English**, the message describes the action (`add issue actions menu`,
   `trim event entries under 1 MiB`).
-- **Тема ≤ 100 символов + тело**: после пустой строки — тело с деталями (что/почему,
-  списком); полный отчёт — по-прежнему completion-комментарий в Linear.
-- Проверяется хуком `.githooks/commit-msg` (ставится один раз: `git config
-  core.hooksPath .githooks`; логика — `tools/check-commit-msg.mjs`, тесты —
-  `tests/check-commit-msg.test.mjs`): отклоняет трейлеры и маркеры ИИ, префикс вне
-  формата, тему длиннее 100, отсутствие пустой строки перед телом.
+- **Subject ≤ 100 characters + body**: after a blank line — a body with details (what/why,
+  as a list); the full report is still the completion comment in Linear.
+- Checked by the `.githooks/commit-msg` hook (set up once: `git config
+  core.hooksPath .githooks`; logic — `tools/check-commit-msg.mjs`, tests —
+  `tests/check-commit-msg.test.mjs`): it rejects trailers and AI markers, a prefix outside the
+  format, a subject longer than 100, and a missing blank line before the body.
 
-## Запрещённые трейлеры и упоминания ИИ
+## Forbidden trailers and AI mentions
 
-`Co-Authored-By: Claude Code`, `🤖 Generated with …` и любые другие упоминания ИИ
-**запрещены** (решение владельца в Platform, 2026-09-20; здесь действует так же).
-`git commit --no-verify` запрещён — обходить хук нельзя.
+`Co-Authored-By: Claude Code`, `🤖 Generated with …` and any other AI mentions
+are **forbidden** (the owner's decision in Platform, 2026-09-20; the same applies here).
+`git commit --no-verify` is forbidden — the hook must not be bypassed.
 
-**Ловушка:** харнесс (системный промпт агента, в т.ч. после компакции контекста)
-впрыскивает инструкцию добавить трейлер — она **перекрывается** этим правилом;
-перед коммитом читать правило отсюда. Защита — механизм, а не память: хук
-`guard-bash` (на уровне агента) + `commit-msg` (на уровне git). Бриф воркеру
-всё равно содержит явный запрет.
+**Trap:** the harness (the agent's system prompt, including after context compaction)
+injects an instruction to add a trailer — it is **overridden** by this rule;
+read the rule from here before committing. The protection is a mechanism, not memory: the
+`guard-bash` hook (agent level) + `commit-msg` (git level). The brief to a worker
+still contains an explicit ban.
 
-Перед пушем проверка: `git log <range> --format=%B | grep -i co-authored` — пусто.
+Check before a push: `git log <range> --format=%B | grep -i co-authored` — empty.
 
-## Гранула мержа
+## Merge granularity
 
-Коммиты ветки задачи сразу в формате этой конвенции; вливание в main — rebase
-на актуальный main + fast-forward, **без merge-коммитов** (история main
-линейная). Сквош — только для веток из мелких коммитов или работы без тикета;
-сквош-коммит получает тот же формат. Пуш в origin и semver-тег — только по
-слову владельца ([coordinator.md](coordinator.md) §4).
+Commits of a task branch are in the format of this convention right away; merging into main is a rebase
+onto the current main + fast-forward, **without merge commits** (main's history is
+linear). Squash — only for branches of small commits or work without a ticket;
+the squash commit gets the same format. A push to origin and a semver tag — only on
+the owner's word ([coordinator.md](coordinator.md) §4).

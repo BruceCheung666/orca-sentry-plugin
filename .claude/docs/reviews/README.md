@@ -1,4 +1,4 @@
-# Reviews — delivery- и архитектурные ревью
+# Reviews — delivery and architecture reviews
 
-`YYYY-MM-DD-<slug>.md`; структура — [../delivery.md](../delivery.md). Коммитятся
-только по явному запросу владельца. Пока пусто.
+`YYYY-MM-DD-<slug>.md`; structure — [../delivery.md](../delivery.md). Committed
+only on an explicit owner request. Empty for now.

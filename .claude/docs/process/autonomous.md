@@ -1,69 +1,69 @@
-# Автономный конвейер эпика
+# Autonomous epic pipeline
 
-Решение владельца 2026-12-17: координатор ведёт оставшиеся тикеты эпика ORC-1 без его участия, с прежними
-предохранителями. Этот файл — единственный источник плана: крон мониторинга координатора ссылается сюда, а не
-пересказывает план. Очередь и состояние тикетов — в Linear (статусы, `blocked-by`), здесь не дублируются.
+The owner's decision of 2026-12-17: the coordinator drives the remaining tickets of epic ORC-1 without the owner's involvement, with the same
+safeguards. This file is the only source of the plan: the coordinator's monitoring cron points here and does not
+retell the plan. The queue and ticket state live in Linear (statuses, `blocked-by`) and are not duplicated here.
 
-## Очередь
+## Queue
 
-Берётся из Linear: дети ORC-1 в Todo, у которых закрыты все `blocked-by`. Параллельно — всё, что не зависит друг от
-друга функционально (владелец: «чтобы не стояла работа»). Порядок на 2026-12-17: ORC-14 и ORC-15 (параллельно) →
-ORC-16 (стили: модули рядом с вьюхами, слой темы, `@layer`) → ORC-17 (вложенность CSS) → финал.
-Итог 2026-12-17: все дети ORC-1 приняты (второй заход — ORC-18…21 по замечаниям владельца, последний 8dc903a), эпик
-Done, `major` changeset в main (40df2fb). Владелец 2026-12-17: до первого релиза — рефакторинг (тикеты в эпик), после
-рефакторинга — первый релиз с общим CHANGELOG за всё накопленное (MVP + рефакторинг), а не по кускам. График событий
-в карточке (ORC-22, a5a285c) — до релиза по слову владельца. Дальше — линия эпика ORC-26 «Панель на kit»: ORC-23 (ADR)
-→ ORC-24 (вендор query-core) → ORC-25 (ядро kit), строго последовательно. ORC-23 принят (ADR 0014, dfb3cca); тикеты
-миграции вьюх заведены: ORC-27 (слоты + Outlet + LegacyView) → ORC-28 (карточка) → ORC-29 (список) → ORC-30 (подключения и
-уведомления) → ORC-31 (удаление `core/state.js`), blocked-by цепочкой после ORC-25.
-Вне цепочки рефакторинга (по слову владельца 2026-12-17): ORC-32 (сборка не в main, bundle в релизном коммите под тегом
-— слит, 8e47c41), ORC-33 (оформление к публикации: README, LICENSE, обложка и скриншоты; плагин позиционируется как
-неофициальный, правообладатель в LICENSE — Andrei Mrakoff), ORC-34 (id `sentry`, repository/homepage, CI, иконка, название, обложка —
-после ORC-31/32/33; сделан, репозиторий `mrakofff/orca-sentry-plugin`). Порядок: ORC-32 → ORC-25 → ORC-27…31 и ORC-33 → ORC-34.
-Пост-MVP ORC-12 («копия Sentry» в табе) в конвейер не входит — запуск по слову владельца.
+Taken from Linear: children of ORC-1 in Todo whose `blocked-by` are all closed. In parallel — everything that does not depend on each other
+functionally (owner: "so that work doesn't stand idle"). Order as of 2026-12-17: ORC-14 and ORC-15 (in parallel) →
+ORC-16 (styles: modules next to views, theme layer, `@layer`) → ORC-17 (CSS nesting) → finale.
+Outcome of 2026-12-17: all children of ORC-1 accepted (second pass — ORC-18…21 on the owner's remarks, the last 8dc903a), the epic is
+Done, a `major` changeset in main (40df2fb). Owner, 2026-12-17: refactoring before the first release (tickets into the epic), after
+the refactoring — the first release with one common CHANGELOG for everything accumulated (MVP + refactoring), not piecemeal. The events chart
+in the card (ORC-22, a5a285c) — before the release on the owner's word. Next — the line of epic ORC-26 "Panel on kit": ORC-23 (ADR)
+→ ORC-24 (vendor query-core) → ORC-25 (kit core), strictly sequentially. ORC-23 accepted (ADR 0014, dfb3cca); the view
+migration tickets are created: ORC-27 (slots + Outlet + LegacyView) → ORC-28 (card) → ORC-29 (list) → ORC-30 (connections and
+notifications) → ORC-31 (removal of `core/state.js`), blocked-by chained after ORC-25.
+Outside the refactoring chain (on the owner's word, 2026-12-17): ORC-32 (build not in main, bundle in the release commit under the tag
+— merged, 8e47c41), ORC-33 (publication polish: README, LICENSE, cover and screenshots; the plugin is positioned as
+unofficial, the copyright holder in LICENSE — Andrei Mrakoff), ORC-34 (id `sentry`, repository/homepage, CI, icon, name, cover —
+after ORC-31/32/33; done, repository `mrakofff/orca-sentry-plugin`). Order: ORC-32 → ORC-25 → ORC-27…31 and ORC-33 → ORC-34.
+Post-MVP ORC-12 ("a Sentry copy" in the tab) is not part of the pipeline — launched on the owner's word.
 
-Модель воркера — по правилу владельца (уточнено 2026-12-17): основная — sonnet; opus — только сложная планировка
-(задачи architect: ADR, контракты, дизайн); haiku — рефакторинг, фиксы, простое большое (в ORC-18 упирался в диалоги).
-Не opus «на всякий случай»: на стыке брать sonnet, если задача не про проектные решения.
+Worker model — per the owner's rule (clarified 2026-12-17): the default is sonnet; opus — only for complex planning
+(architect tasks: ADRs, contracts, design); haiku — refactoring, fixes, simple large work (in ORC-18 it ran into dialogs).
+Not opus "just in case": at the boundary take sonnet unless the task is about design decisions.
 
-## Координатор делает сам
+## The coordinator does by themselves
 
-- Запуск воркера по [coordinator.md](coordinator.md) §2 (auto mode, бриф, мониторинг), ответы воркерам в рамках тикета.
-- Одобрение fingerprint `dev load`, если `execution` и capabilities не изменились, а новые contributions — ровно из
-  тикета.
-- Ревью (агент-ревьюер; правки второго круга можно проверить самому), коммит, ff-мерж, гейт, закрытие по §3,
-  возврат dev-плагина владельца на main. Красный гейт — вернуть воркеру.
-- Новые тикеты из предложений владельца — заводить в эпик и ставить в очередь (blocked-by по горячим файлам).
+- Launching a worker per [coordinator.md](coordinator.md) §2 (auto mode, brief, monitoring), replies to workers within the ticket.
+- Approving the `dev load` fingerprint if `execution` and capabilities have not changed and the new contributions are exactly from
+  the ticket.
+- Review (a reviewer agent; second-round fixes may be checked personally), commit, ff-merge, gate, closing per §3,
+  returning the owner's dev plugin to main. A red gate — return to the worker.
+- New tickets from the owner's proposals — create in the epic and put in the queue (blocked-by on hot files).
 
-## Стоп и вопрос владельцу
+## Stop and ask the owner
 
-- Новая capability или npm-зависимость (даже dev).
-- Любое действие, меняющее данные в реальном Sentry владельца (его рабочее подключение; в доках условно `<owner-conn>`).
-- Повторно красный гейт; задача шире тикета.
-- Push, теги, релиз.
-- Диалоги разрешений и вопросы воркеров, касающиеся машины владельца (окно, фокус), — сообщить, не нажимать.
+- A new capability or npm dependency (even dev).
+- Any action that changes data in the owner's real Sentry (their working connection; in the docs conditionally `<owner-conn>`).
+- A repeatedly red gate; a task wider than its ticket.
+- Push, tags, release.
+- Permission dialogs and workers' questions concerning the owner's machine (window, focus) — report, do not click.
 
-## Dev-слот и smoke
+## Dev slot and smoke
 
-- Dev-папка на ключ плагина одна: грузит только один воркер, остальные ждут «можно» от координатора. Перед выдачей
-  слота другому — `dev unload` папки предыдущего и проверка storage (только <owner-conn>, активен).
-- `dev load` без `--approve` тоже перехватывает ключ (плагин уходит в pending) — так не делать даже ради fingerprint;
-  fingerprint и доступ сверять по `orca plugin inspect` и диффу манифеста.
-- В storage dev-ключа — реальное подключение владельца: к нему не обращаться. Smoke — только фейковый Sentry на
-  `127.0.0.1` (файлы сервера и снимки — в `.tmp/` воркспейса), smoke-подключение активным в первые 15 с после загрузки (поллер), все `dev request` с явным
-  `connectionId`, никаких PUT; после smoke `activeId` <owner-conn> — до `connections.delete` фейковых. `dev unload` воркерам
-  не делать.
-- `tab.open`, `frame.open` и другие запросы, зависящие от workspace, резолвят его **по фокусу Orca**: `orca worktree
-  activate` своего воркспейса перед каждым вызовом; файлы — только в своём воркспейсе.
+- There is one dev folder per plugin key: only one worker loads, the others wait for a "go" from the coordinator. Before handing the
+  slot to another — `dev unload` of the previous folder and a storage check (only <owner-conn>, active).
+- `dev load` without `--approve` also seizes the key (the plugin goes to pending) — do not do it even for the fingerprint;
+  check the fingerprint and access via `orca plugin inspect` and the manifest diff.
+- The dev key's storage holds the owner's real connection: do not touch it. Smoke — only a fake Sentry on
+  `127.0.0.1` (server files and snapshots — in the workspace's `.tmp/`), the smoke connection active within the first 15 s after loading (the poller), all `dev request` with an explicit
+  `connectionId`, no PUTs; after the smoke, `activeId` is <owner-conn> — before `connections.delete` of the fake ones. Workers do not do
+  `dev unload`.
+- `tab.open`, `frame.open` and other requests that depend on the workspace resolve it **by Orca's focus**: `orca worktree
+  activate` of your own workspace before each call; files — only in your own workspace.
 
-## Финал
+## Finale
 
-Когда очередь пуста: эпик ORC-1 → Done, `major` changeset, `node tools/release.mjs --dry-run`, показать владельцу итоговый
-`CHANGELOG.md` (1.0.0) и ждать его слова на релиз, push и тег.
+When the queue is empty: epic ORC-1 → Done, a `major` changeset, `node tools/release.mjs --dry-run`, show the owner the resulting
+`CHANGELOG.md` (1.0.0) and wait for their word on the release, push, and tag.
 
-**Публикация (решение владельца 2026-12-17):** репозиторий публичный, `https://github.com/mrakofff/orca-sentry-plugin`, публикуется весь `main`
-(с `.claude/`, `CLAUDE.md`, тестами): личного там нет, абсолютные пути рабочей машины убраны, email автора в истории — по GitHub-профилю, как есть.
-Push `main` в этот репозиторий — после завершения линии ORC-26 (ORC-27…31) и ORC-34; слово на push дано. Репозиторий создаёт координатор
-(`gh repo create`, нужен вход владельца в `gh`: сейчас `gh auth status` — токен недействителен, это вопрос владельцу). Тег и релиз — по-прежнему
-отдельным словом. Перед push — повторный поиск секретов по всей истории; тестовые токены вида `sntryu_` + 64 hex могут сработать на GitHub
-push protection — при блоке не обходить молча, сообщить владельцу.
+**Publication (the owner's decision of 2026-12-17):** the repository is public, `https://github.com/mrakofff/orca-sentry-plugin`, the whole `main` is published
+(with `.claude/`, `CLAUDE.md`, tests): nothing personal is there, absolute paths of the working machine are removed, the author's email in the history — per the GitHub profile, as is.
+The push of `main` to this repository — after the ORC-26 line (ORC-27…31) and ORC-34 are complete; the word to push is given. The repository is created by the coordinator
+(`gh repo create`, requires the owner's login to `gh`: at the moment `gh auth status` says the token is invalid, that is a question for the owner). The tag and release are still
+a separate word. Before the push — a repeated search for secrets across the whole history; test tokens of the form `sntryu_` + 64 hex may trigger GitHub
+push protection — on a block do not bypass silently, tell the owner.

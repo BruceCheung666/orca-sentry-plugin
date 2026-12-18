@@ -1,137 +1,137 @@
-# Исследование: панель Git Control (эталон для UI Sentry-плагина)
+# Research: the Git Control panel (the reference for the Sentry plugin's UI)
 
-Дата: 2026-12-16. Источник: `/tmp/orca-git-ext-src/repo` (SatangBudsai/orca-git-extension
-v0.17.1), номера строк — по `panel/app.js` и `panel/style.css` этого снапшота.
-Вопрос: как устроена панель эталона (транспорт, сайдбар vs таб, рендер, тема, тесты,
-сборка) и что из этого переносить в Orca Sentry.
+Date: 2026-12-16. Source: `/tmp/orca-git-ext-src/repo` (SatangBudsai/orca-git-extension
+v0.17.1), line numbers are by `panel/app.js` and `panel/style.css` of this snapshot.
+Question: how the reference's panel is built (transport, sidebar vs tab, rendering, theme, tests,
+build) and what of it to carry over into Orca Sentry.
 
-## Краткий ответ
+## Short answer
 
-Панель — один `panel/app.js` (plain JS, без зависимостей), общий для сайдбара
-(`index.html`) и таба (`tab.html`); отличие — константа
-`IN_TAB = hasOrca && !!window.orca.document`. Транспорт — одна функция `request()` поверх
-`orca.plugin.request` с fallback на `host.call('plugin.request')` и склейкой `__parts`.
-Рендер — `h()`-хелпер над `createElement` + `textContent` (экранирование не нужно),
-`innerHTML` только для статических SVG-иконок и собственного markdown. Тема — три
-`--orca-*` переменные → производные `color-mix`, светлый режим по яркости фона через
-`html.light`. Тесты — самописные PASS/FAIL-скрипты + puppeteer-core e2e с замоканным
+The panel is a single `panel/app.js` (plain JS, no dependencies), shared by the sidebar
+(`index.html`) and the tab (`tab.html`); the difference is the constant
+`IN_TAB = hasOrca && !!window.orca.document`. The transport is one `request()` function on top of
+`orca.plugin.request` with a fallback to `host.call('plugin.request')` and `__parts` stitching.
+Rendering is an `h()` helper over `createElement` + `textContent` (no escaping needed),
+`innerHTML` only for static SVG icons and its own markdown. Theme — three
+`--orca-*` variables → derived `color-mix`, light mode by background brightness via
+`html.light`. Tests — hand-written PASS/FAIL scripts + puppeteer-core e2e with a mocked
 `window.orca`.
 
-## 1. Транспорт (`app.js:177-203`)
+## 1. Transport (`app.js:177-203`)
 
 `request(name, input, timeoutMs = 30000)`:
-- `if (!hasOrca) throw` — вне Orca запросов нет.
-- `input = JSON.parse(JSON.stringify(input ?? {}))` — убирает `undefined` (Orca отклоняет
-  как invalid input). Воркер делает то же с ответом.
-- `send`: `window.orca.plugin?.request(name, input, { timeoutMs })`, иначе
+- `if (!hasOrca) throw` — outside Orca there are no requests.
+- `input = JSON.parse(JSON.stringify(input ?? {}))` — strips `undefined` (Orca rejects it
+  as invalid input). The worker does the same with the response.
+- `send`: `window.orca.plugin?.request(name, input, { timeoutMs })`, otherwise
   `host.call('plugin.request', { name, input, timeoutMs }).output`.
-- Склейка: `out.__parts → { id, count }`, `text = out.part`, цикл
-  `send('answer.part', { id, index })` для 1..count-1, `JSON.parse(text)`.
-- Ошибки: `e.code` в панели **не** разбирается — только `/changed or is no longer
-  approved/i` в `e.message` → баннер «плагин обновлён — Reload». Остальное — `toast(msg,
-  'error')` в `run()`.
-- Таймауты: 30 с дефолт, 120 с для сетевых операций, точечно 3/10/20 с.
-- Очереди/дедупликации запросов нет; есть дедуп рефреша: `refreshAll` — `refreshing`
-  promise + один отложенный повтор (`pendingRefresh`), гонки по смене контекста решаются
-  проверкой `if (repo !== state.repo) return` после `await`.
+- Stitching: `out.__parts → { id, count }`, `text = out.part`, a loop
+  `send('answer.part', { id, index })` for 1..count-1, `JSON.parse(text)`.
+- Errors: `e.code` is **not** parsed in the panel — only `/changed or is no longer
+  approved/i` in `e.message` → a banner "plugin updated — Reload". The rest is `toast(msg,
+  'error')` in `run()`.
+- Timeouts: 30 s default, 120 s for network operations, 3/10/20 s in specific spots.
+- There is no request queue/deduplication; there is refresh deduplication: `refreshAll` — a `refreshing`
+  promise + one deferred repeat (`pendingRefresh`), races on context change are solved
+  by the check `if (repo !== state.repo) return` after `await`.
 
-События воркера: `window.orca.plugin?.on?.('ui.show'|'reviews.changed', …)`; воркер шлёт
-`orca.panels.post`. Push дублируется pull-механизмом (`ui.pending` на старте и через
-800 мс); для скрытой панели событие откладывается в `queuedUi` и применяется при показе.
-Orca-события: `window.orca.on('workspace.changed', …)` + страховочные `setInterval`
-(«событие может не прийти»).
+Worker events: `window.orca.plugin?.on?.('ui.show'|'reviews.changed', …)`; the worker sends
+`orca.panels.post`. Push is duplicated by a pull mechanism (`ui.pending` on start and after
+800 ms); for a hidden panel the event is deferred into `queuedUi` and applied on show.
+Orca events: `window.orca.on('workspace.changed', …)` + safety `setInterval`s
+("the event may not arrive").
 
-## 2. Сайдбар vs таб
+## 2. Sidebar vs tab
 
-- `IN_TAB` (`app.js:179`). `index.html` — `body.side-panel`; `tab.html` — `body.wide` с
-  `aside#side` и `.wide-main`. Один `app.js` подключён к обоим.
-- Ветвления: набор табов, `renderSide()` только в табе, кнопка «открыть в табе» только в
-  сайдбаре → `request('tab.open', …)`, `body.compact` при `innerWidth <= 820` в табе
-  (узкий таб вёрстается как сайдбар, `style.css:1338`). Grid `.wide-body`
-  `var(--side-w,260px) 1fr`, `@media (max-width:820px)` — `#side` становится drawer'ом.
-- Документ таба: `window.orca.document.get()` → `JSON.parse(doc.content.text)` — таб
-  привязан к контексту из файла и **не** следует фокусу.
-- Видимость: `visibilitychange` + `ResizeObserver` (скрытый таб схлопывается до 0×0) +
+- `IN_TAB` (`app.js:179`). `index.html` — `body.side-panel`; `tab.html` — `body.wide` with
+  `aside#side` and `.wide-main`. One `app.js` is attached to both.
+- Branches: the set of tabs, `renderSide()` only in the tab, the "open in tab" button only in
+  the sidebar → `request('tab.open', …)`, `body.compact` at `innerWidth <= 820` in the tab
+  (a narrow tab is laid out like the sidebar, `style.css:1338`). Grid `.wide-body`
+  `var(--side-w,260px) 1fr`, `@media (max-width:820px)` — `#side` becomes a drawer.
+- The tab document: `window.orca.document.get()` → `JSON.parse(doc.content.text)` — the tab
+  is bound to the context from the file and does **not** follow focus.
+- Visibility: `visibilitychange` + `ResizeObserver` (a hidden tab collapses to 0×0) +
   `pagehide`; `isShown()` = visible && innerWidth>0 && innerHeight>0.
 
-## 3. Структура UI-кода
+## 3. UI code structure
 
-- `h(tag, props, ...children)` (`12-26`): `class`, объект `style`, `on*` → listener,
-  свойство если `k in el`, иначе атрибут; дети — `Node` или text node, `null/false`
-  пропускаются, массивы flat. `clear(el)` = `replaceChildren()`.
-- `innerHTML` только: `icon()` для статического `ICONS`, SVG-граф, markdown с локальным
+- `h(tag, props, ...children)` (`12-26`): `class`, a `style` object, `on*` → listener,
+  a property if `k in el`, otherwise an attribute; children — `Node` or a text node, `null/false`
+  are skipped, arrays are flattened. `clear(el)` = `replaceChildren()`.
+- `innerHTML` only: `icon()` for the static `ICONS`, the SVG graph, markdown with a local
   `esc` `[&<>"']`.
-- Роутинг: `state.tab` + таблица `views = { changes: viewChanges, … }`; каждая вьюха —
-  async-функция, возвращающая `div.view`; `renderSeq` защищает от «устаревшая вьюха
-  приземлилась поверх новой»; `data-editing` — форма с фокусом не перерисовывается фоновым
-  рефрешем; skeleton-строки при первом рендере.
-- `toast(msg, kind='ok'|'error', ms, action)` — `div.toast` в `#toasts`, 2.6 с / 9 с для
-  error, опциональная кнопка-действие.
-- `renderBanner()` — состояние/предупреждение над контентом.
-- `dialog({ title, message, fields, ok, danger, cancel, stack })` → Promise значений или
-  `null`; поля text/textarea/select/check + `suggestions`. `confirmBox()` → boolean.
-  Инфраструктура: `closeOverlays(sel)` зовёт `el.dispose`, `isTopOverlay` для Esc.
-  z-index лестница: backdrop 44 < drawer 45 < overlay 55 < stacked 56 < menu 57 < toast 60.
+- Routing: `state.tab` + a table `views = { changes: viewChanges, … }`; each view is an
+  async function returning a `div.view`; `renderSeq` protects against "a stale view
+  landed on top of a new one"; `data-editing` — a form with focus is not redrawn by a background
+  refresh; skeleton rows on the first render.
+- `toast(msg, kind='ok'|'error', ms, action)` — a `div.toast` in `#toasts`, 2.6 s / 9 s for
+  error, an optional action button.
+- `renderBanner()` — state/warning above the content.
+- `dialog({ title, message, fields, ok, danger, cancel, stack })` → a Promise of values or
+  `null`; fields text/textarea/select/check + `suggestions`. `confirmBox()` → boolean.
+  Infrastructure: `closeOverlays(sel)` calls `el.dispose`, `isTopOverlay` for Esc.
+  The z-index ladder: backdrop 44 < drawer 45 < overlay 55 < stacked 56 < menu 57 < toast 60.
 - `menu(anchor, items)`: items `{label, icon, onClick, danger, disabled, hint, badge,
-  items}` | `'-'` | `{header}`; anchor — элемент или `{x,y}` (ПКМ); клавиатура ↑↓→← Esc.
-- Своя зум-система CSS `zoom` и свои тултипы — для Sentry лишнее.
+  items}` | `'-'` | `{header}`; anchor — an element or `{x,y}` (right click); keyboard ↑↓→← Esc.
+- Its own CSS `zoom` system and its own tooltips — excessive for Sentry.
 
-## 4. Тема (`style.css:9-79`, `app.js:9230-9243`)
+## 4. Theme (`style.css:9-79`, `app.js:9230-9243`)
 
 - `--bg: var(--orca-background, #111216)`, `--fg: var(--orca-foreground, #e6e7ea)`,
-  `--danger: var(--orca-destructive, …)`. Поверхности — `color-mix(in srgb, var(--fg) N%,
+  `--danger: var(--orca-destructive, …)`. Surfaces — `color-mix(in srgb, var(--fg) N%,
   var(--bg))`: `--raised` 3.5%, `--card` 6%, `--card-hi` 10%, `--line` 10%, `--line-hi`
-  18%; текст `--t1/--t2/--t3` = 92/62/42%. `html:not(.light)` смягчает тёмную тему,
-  `html.light` переопределяет акценты + `color-scheme: light`. Шрифт `12.5px/1.45
+  18%; text `--t1/--t2/--t3` = 92/62/42%. `html:not(.light)` softens the dark theme,
+  `html.light` overrides the accents + `color-scheme: light`. Font `12.5px/1.45
   system-ui`, `--mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas`.
-- `syncTheme()`: скрытый probe-div с `background: var(--orca-background, var(--bg))` →
-  `getComputedStyle` → относительная яркость (sRGB linearize) →
-  `html.classList.toggle('light', lum > 0.4)`; пропуск при alpha 0. Подписки:
-  `MutationObserver` на `<html>` (style/data-theme) и `<head>` (Orca может переписать
+- `syncTheme()`: a hidden probe div with `background: var(--orca-background, var(--bg))` →
+  `getComputedStyle` → relative luminance (sRGB linearize) →
+  `html.classList.toggle('light', lum > 0.4)`; skipped at alpha 0. Subscriptions:
+  `MutationObserver` on `<html>` (style/data-theme) and `<head>` (Orca may rewrite
   `<style>`), `matchMedia('(prefers-color-scheme: light)')`.
 
-## 5. Состояние и настройки
+## 5. State and settings
 
-- Панель **не** трогает `orca.storage`/`settings` напрямую. UI-состояние — `localStorage`
-  с префиксом (`store.get/set`): текущий таб, плотность, кэши снапшотов.
-- `settings`/`storage` читает только воркер через `host.call`; `onDidChange` не
-  используется нигде — реакция на изменения через перечитывание при следующем действии.
+- The panel does **not** touch `orca.storage`/`settings` directly. UI state is `localStorage`
+  with a prefix (`store.get/set`): the current tab, density, snapshot caches.
+- `settings`/`storage` are read only by the worker via `host.call`; `onDidChange` is not
+  used anywhere — changes are picked up by rereading on the next action.
 
-## 6. Тесты (`tests/`)
+## 6. Tests (`tests/`)
 
-Отдельный `package.json` с единственной dev-зависимостью `puppeteer-core`. Раннера нет:
-каждый файл — скрипт с `ok(cond, name)` → PASS/FAIL и exit code. Два уровня:
-- **Воркер без браузера**: импорт `worker/main.mjs`, вызов `default(fakeOrca)`, где
+A separate `package.json` with the single dev dependency `puppeteer-core`. No runner:
+each file is a script with `ok(cond, name)` → PASS/FAIL and an exit code. Two levels:
+- **Worker without a browser**: import `worker/main.mjs`, call `default(fakeOrca)`, where
   `fakeOrca = { panels: { handle: (n,f) => handlers[n]=f, post(){} }, host: { has: () =>
-  false, call: async () => ({}) }, commands, events, log }`; тест зовёт `handlers.X(...)`.
-- **E2E страницы**: тот же воркер в Node с мок-хостом, headless Chrome;
-  `page.exposeFunction('__orcaRequest', …)` проксирует в `handlers[name]`, ошибки
-  сериализуются `{ error, code }`; `evaluateOnNewDocument` ставит `window.orca =
+  false, call: async () => ({}) }, commands, events, log }`; the test calls `handlers.X(...)`.
+- **Page E2E**: the same worker in Node with a mock host, headless Chrome;
+  `page.exposeFunction('__orcaRequest', …)` proxies into `handlers[name]`, errors
+  are serialized `{ error, code }`; `evaluateOnNewDocument` sets `window.orca =
   Object.freeze({ api, plugin: { request }, document: { get, onDidChange }, host: { has,
-  call }, on })`; файлы панели отдаются через `setRequestInterception` с фейкового хоста
-  `http://gitx.test/`; ошибки консоли собираются.
+  call }, on })`; the panel files are served via `setRequestInterception` from a fake host
+  `http://gitx.test/`; console errors are collected.
 
-## 7. Сборка (`tools/build.mjs`, 42 строки)
+## 7. Build (`tools/build.mjs`, 42 lines)
 
-Читает `style.css`, `app.js`, локали; CSS: `</style` → `<\/style`; JS: `</script` →
-`<\/script`; в `tab.html`/`index.html` строго ожидаются `<link rel="stylesheet"
-href="style.css" />` и `<script type="module" src="app.js"></script>` (падает иначе) — они
-заменяются inline-блоками, в `<head>` добавляется комментарий «Generated… Do not edit».
-Выход закоммичен и указан в манифесте как `entry`. Исходные HTML остаются для dev/e2e.
+Reads `style.css`, `app.js`, the locales; CSS: `</style` → `<\/style`; JS: `</script` →
+`<\/script`; in `tab.html`/`index.html` it strictly expects `<link rel="stylesheet"
+href="style.css" />` and `<script type="module" src="app.js"></script>` (fails otherwise) — they
+are replaced by inline blocks, a "Generated… Do not edit" comment is added in `<head>`.
+The output is committed and specified in the manifest as `entry`. The source HTML stays for dev/e2e.
 
-## 8. Что перенимать / что лишнее для Sentry
+## 8. What to carry over / what is excessive for Sentry
 
-**Один-в-один**: `request()` целиком (guard, JSON-нормализация, fallback, `__parts`,
-детект «plugin updated»); `IN_TAB` + один `app.js` на два HTML; чтение контекста из
+**One-to-one**: the whole `request()` (guard, JSON normalization, fallback, `__parts`,
+detection of "plugin updated"); `IN_TAB` + one `app.js` for two HTMLs; reading the context from
 `document.get()`; `isShown()`; `queuedUi`; `h()/clear`, `toast`, `dialog/confirmBox`,
-`menu` (без подменю), z-index лестница; CSS-токены → `color-mix` и `syncTheme` с тремя
-подписками; `refreshAll` с одним отложенным повтором и проверкой «контекст сменился после
-await» (для Sentry — подключение/проект/issue вместо repo); build.mjs без локалей;
-тест-схема «воркер как модуль + fake orca + puppeteer».
+`menu` (without submenus), the z-index ladder; CSS tokens → `color-mix` and `syncTheme` with three
+subscriptions; `refreshAll` with one deferred repeat and the "context changed after
+await" check (for Sentry — connection/project/issue instead of repo); build.mjs without locales;
+the test scheme "worker as a module + fake orca + puppeteer".
 
-**Лишнее**: зум и свои тултипы; i18n; `followFocus`/pin репозитория; snapshot-кэш табов и
-`liveSlot`; `graph.visible`-репорт; `ui.pending` pull-дубль (достаточно `plugin.on` + один
-запрос состояния на старте); markdown через innerHTML; fake-CLI стабы — вместо них мок
-`fetch` к Sentry API.
+**Excessive**: zoom and its own tooltips; i18n; `followFocus`/repository pin; the tabs' snapshot cache and
+`liveSlot`; the `graph.visible` report; the `ui.pending` pull duplicate (`plugin.on` + one
+state request on start are enough); markdown via innerHTML; fake-CLI stubs — instead of them a mock
+`fetch` to the Sentry API.
 
-**Не найдено**: обработка `e.code` в панели; `storage`/`settings.onDidChange`; node:test.
+**Not found**: handling of `e.code` in the panel; `storage`/`settings.onDidChange`; node:test.

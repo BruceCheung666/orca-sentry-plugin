@@ -1,218 +1,218 @@
-# Координатор: правила ведения задач
+# Coordinator: rules for running tasks
 
-Координатор — сессия, ведущая тикеты: планирование, постановка, запуск воркеров,
-ревью и приёмка. Постановка и жизненный цикл — [linear.md](linear.md); воркспейсы —
-[workspaces.md](workspaces.md); коммиты и мержи — [commits.md](commits.md); роли
-помощников — [../team.md](../team.md); delivery-цикл — [../delivery.md](../delivery.md).
-Скриптов запуска/сдачи/приёмки (как `scripts/agent/*` в Platform) здесь пока нет —
-ритуалы исполняются по чек-листам `.claude/commands/{start,finish,accept}.md`;
-их автоматизация — отдельный тикет, когда процесс устоится.
+The coordinator is the session that runs tickets: planning, formulation, launching workers,
+review, and acceptance. Formulation and lifecycle — [linear.md](linear.md); workspaces —
+[workspaces.md](workspaces.md); commits and merges — [commits.md](commits.md); helper
+roles — [../team.md](../team.md); the delivery cycle — [../delivery.md](../delivery.md).
+There are no launch/handover/acceptance scripts here yet (like `scripts/agent/*` in Platform) —
+the rituals are performed by the checklists `.claude/commands/{start,finish,accept}.md`;
+automating them is a separate ticket, once the process settles.
 
-## 1. Минимум церемонии
+## 1. Minimum ceremony
 
-- Тикет — только по прямой команде владельца после полного согласования
-  ([linear.md](linear.md)); никаких оркестраций и артефактов вокруг обсуждений.
-  Перед каждым действием: это нужно владельцу или процедуре?
-- Пока владелец обсуждает/уточняет план — **не работать** (файлы, коммиты, тикеты):
-  только отвечать и уточнять; старт — по явному «запускай N». Обсуждение ≠ старт.
-- Исследования — in-session Agent-вызовы без воркспейсов ([workspaces.md](workspaces.md)).
-- Малая правка кода или явное «сделай сам» владельца — прямо в main-дереве, без
-  воркспейса; в докладе отметить, что правка сделана без воркспейса и почему. Хук
-  `guard-edit` код в main блокирует — снимает владелец (`ORCA_SENTRY_HOOKS=off`),
-  координатор хук не обходит.
+- A ticket — only on a direct command from the owner after full agreement
+  ([linear.md](linear.md)); no orchestrations or artifacts around discussions.
+  Before every action: does the owner or the procedure need this?
+- While the owner is discussing/clarifying the plan — **do not work** (files, commits, tickets):
+  only answer and clarify; start — on an explicit "launch N". Discussion ≠ start.
+- Research — in-session Agent calls without workspaces ([workspaces.md](workspaces.md)).
+- A small code edit or an explicit "do it yourself" from the owner — straight in the main tree, without a
+  workspace; in the report note that the edit was made without a workspace and why. The
+  `guard-edit` hook blocks code in main — the owner lifts it (`ORCA_SENTRY_HOOKS=off`),
+  the coordinator does not bypass the hook.
 
-## 2. Воркеры
+## 2. Workers
 
-### 2.0. Запуск (чек-лист, пока нет скрипта)
+### 2.0. Launch (a checklist, until there is a script)
 
-1. Дубли (§2.6). 2. `orca worktree create --linear-issue ORC-N --setup skip
---base-branch main` (без `--agent`: агент стартует после брифа). 3. Статусы:
-карточка `in-progress`, тикет In Progress (`orca linear status set ORC-N --to "In
-Progress"`); эпик-родитель из Todo/Backlog → In Progress при первом ребёнке.
-4. Бриф по [../../templates/brief.md](../../templates/brief.md) → `.claude/BRIEF.md`
-воркспейса (в `.gitignore`). 5. Терминал: `orca terminal create --worktree path:<путь>
+1. Duplicates (§2.6). 2. `orca worktree create --linear-issue ORC-N --setup skip
+--base-branch main` (without `--agent`: the agent starts after the brief). 3. Statuses:
+card `in-progress`, ticket In Progress (`orca linear status set ORC-N --to "In
+Progress"`); the parent epic from Todo/Backlog → In Progress on the first child.
+4. The brief per [../../templates/brief.md](../../templates/brief.md) → `.claude/BRIEF.md`
+of the workspace (in `.gitignore`). 5. Terminal: `orca terminal create --worktree path:<path>
 --title "агент: ORC-N" --command "claude --permission-mode auto [--model
-'<id>']"` → `orca terminal wait --for tui-idle` → промпт `orca terminal send --enter`
-(«прочитай .claude/BRIEF.md и начинай»). 6. Мониторинг (§2.2) — запуск без него не
-завершён.
+'<id>']"` → `orca terminal wait --for tui-idle` → the prompt `orca terminal send --enter`
+("read .claude/BRIEF.md and start"). 6. Monitoring (§2.2) — a launch without it is not
+complete.
 
-Режим permission воркера — `auto` (решение владельца 2026-12-17, заменяет `acceptEdits`
-от 2026-12-16: тот останавливал воркеров на первой же команде с переменной окружения
-до часа простоя). Классификатор auto-режима сам пропускает безопасное и спрашивает о
-рискованном; allow-лист `.claude/settings.json` действует. `bypassPermissions` не использовать. Режим — флагом
-команды (`permissions.defaultMode` в settings Claude Code не применяет). Диалоги
-разбирает владелец, координатор одобрения не нажимает; частый повторяющийся запрос —
-кандидат в allow-лист через тикет/правку settings по слову владельца.
+The worker's permission mode is `auto` (the owner's decision of 2026-12-17, replaces `acceptEdits`
+of 2026-12-16: that one stopped workers at the very first command with an environment variable,
+with up to an hour of idle). The auto-mode classifier lets safe things through itself and asks about
+risky ones; the allow list of `.claude/settings.json` applies. Do not use `bypassPermissions`. The mode is set by a command
+flag (Claude Code's settings do not apply `permissions.defaultMode`). Dialogs
+are handled by the owner, the coordinator does not click approvals; a frequent recurring request is
+a candidate for the allow list via a ticket/a settings edit on the owner's word.
 
-### 2.1. Бриф (обязательный каркас)
+### 2.1. Brief (mandatory skeleton)
 
-Бриф обязан явно перечислять: скоуп (какие файлы трогать, какие НЕ трогать),
-«коммит не делай», полный гейт и точечные проверки, можно ли `orca plugin dev
-load` (одна dev-папка на ключ — [workspaces.md](workspaces.md)), формат доклада.
-Запрещая воркеру действие, указать, кто и когда его сделает; **не обещать
-непроверенное**. Ролевые дополнения — [../team.md](../team.md).
+The brief must explicitly list: the scope (which files to touch, which NOT to touch),
+"do not commit", the full gate and the targeted checks, whether `orca plugin dev
+load` is allowed (one dev folder per key — [workspaces.md](workspaces.md)), the report format.
+When forbidding the worker an action, say who will do it and when; **do not promise
+anything unverified**. Role additions — [../team.md](../team.md).
 
-### 2.2. Мониторинг — обязательный шаг запуска
+### 2.2. Monitoring — a mandatory launch step
 
-Запустив воркеров, координатор сам ведёт наблюдение — владелец не дёргает
-координатора за статусами.
+After launching workers, the coordinator runs the observation personally — the owner does not nudge
+the coordinator for statuses.
 
-- Сразу после запуска — фоновый `orca terminal wait --terminal <handle> --for
-  tui-idle --timeout-ms 570000` на каждого воркера **и** session-крон (CronCreate,
-  3–5 мин): orchestration inbox + `git diff --stat` воркспейсов + reflog main.
-- Результат wait читать по `wait.satisfied`: `false` → перезарядить; команды агенту
-  слать только при `true`. `tui-idle` срабатывает и на permission-диалоге — на
-  пробуждении проверить состояние (карточка, тикет, diff, `terminal read`).
-- Между ожиданиями — `orca orchestration check --peek/--unread`; пачку обработать
-  — ack `--ack <delivery_id>`. `check` потребляет очередь; история — `orca
-  orchestration inbox --full`. Комментарии тикета — только `orca linear issue
-  ORC-N --comments --json` (`--full` их не включает).
-- Доклады воркеров в chat-сессию координатора не доходят (ящик structured-чата
-  другой): источник истины — комментарий тикета и рост транскрипта воркспейса
-  (`~/Library/Application Support/orca/claude-profiles/<профиль>/home/projects/
-  -<путь-рабочей-папки-воркспейса>/*.jsonl`; имя папки — путь воркспейса с `-` вместо `/`).
-- Пробуждение после простоя: сначала восстановить картину (check, worktree/linear
-  списки), потом действовать.
+- Right after launch — a background `orca terminal wait --terminal <handle> --for
+  tui-idle --timeout-ms 570000` for each worker **and** a session cron (CronCreate,
+  3–5 min): orchestration inbox + `git diff --stat` of the workspaces + the main reflog.
+- Read the wait result by `wait.satisfied`: `false` → rearm; send commands to the agent
+  only on `true`. `tui-idle` also fires on a permission dialog — on waking up check the state
+  (card, ticket, diff, `terminal read`).
+- Between waits — `orca orchestration check --peek/--unread`; once a batch is processed
+  — ack `--ack <delivery_id>`. `check` consumes the queue; history — `orca
+  orchestration inbox --full`. Ticket comments — only `orca linear issue
+  ORC-N --comments --json` (`--full` does not include them).
+- Workers' reports do not reach the coordinator's chat session (the structured-chat
+  mailbox is different): the source of truth is the ticket comment and the growth of the workspace
+  transcript (`~/Library/Application Support/orca/claude-profiles/<profile>/home/projects/
+  -<path-of-the-workspace-working-folder>/*.jsonl`; the folder name is the workspace path with `-` in place of `/`).
+- Waking up after an idle: first restore the picture (check, worktree/linear
+  lists), then act.
 
-### 2.3. Выбор и смена модели воркера
+### 2.3. Choosing and changing the worker's model
 
-- Перед каждым запуском — вопрос владельцу пикером (AskUserQuestion) из доступных
-  моделей; названная прямо в команде запуска повторного вопроса не требует.
-- В orca `--model` — только полный id (`office/claude-code-fast`); голое имя не
-  резолвится.
-- Смена модели работающего воркера — на лету: `orca terminal send --terminal
-  <handle> --text "/model <модель>" --enter`, не стоп/пересоздание.
+- Before each launch — ask the owner with a picker (AskUserQuestion) from the available
+  models; a model named directly in the launch command needs no repeated question.
+- In orca `--model` takes only a full id (`office/claude-code-fast`); a bare name does not
+  resolve.
+- Changing the model of a running worker — on the fly: `orca terminal send --terminal
+  <handle> --text "/model <model>" --enter`, not stop/recreate.
 
-### 2.4. Доставка обновлений воркеру
+### 2.4. Delivering updates to the worker
 
-Два слоя: оперативное — `orca terminal send --terminal <handle> --text "…" --enter`
-(проверить `terminal read`: текст должен появиться как user-ход); долговременное
-— комментарий в тикете (источник правды, переживает компакты). `orca orchestration
-send` на терминального воркера в ящик ложится, но сам по себе не поднимается —
-только с отдельным typed prompt «прочитай ящик».
+Two layers: the operative one — `orca terminal send --terminal <handle> --text "…" --enter`
+(check with `terminal read`: the text must appear as a user turn); the durable one
+— a comment in the ticket (source of truth, survives compactions). `orca orchestration
+send` to a terminal worker lands in the mailbox but does not wake it by itself —
+only with a separate typed prompt "read the mailbox".
 
-### 2.5. Тайтлы вкладок
+### 2.5. Tab titles
 
-Координатор: `Куратор: ORC-N` (свои подчинённые тикеты через `·`, Done выпадает,
-пусто — `Куратор: —`). Агент: `агент: ORC-N`. **Свой хендл — только по двум
-независимым источникам**: `cliProvenance.callerTerminalHandle` своего воркспейса из
-`orca worktree list --json` и `to_handle` входящего доклада воркера; совпали —
-переименовывать, по одному признаку — не трогать (несколько сессий в одном
-main-дереве выглядят одинаково). Затёр чужой — стереть (`--title ""`) и доложить.
+Coordinator: `Куратор: ORC-N` (its own subordinate tickets joined with `·`, Done drops out,
+empty — `Куратор: —`). Agent: `агент: ORC-N`. **Your own handle — only by two
+independent sources**: `cliProvenance.callerTerminalHandle` of your own workspace from
+`orca worktree list --json` and `to_handle` of an incoming worker report; if they match —
+rename, on a single sign — do not touch (several sessions in one
+main tree look the same). If you overwrote someone else's — erase it (`--title ""`) and report.
 
-### 2.6. Перед запуском воркера: проверка дубля
+### 2.6. Before launching a worker: duplicate check
 
-1. `orca worktree list` — все хосты и родители, по `linkedIssue`/имени/ветке с `orc-N`;
-2. `orca terminal list`; 3. `git fetch` и `git branch -a | grep -i orc-N`;
-4. статус и комментарии тикета (In Progress / чужой assignee = занято).
-Нашёлся дубль — не запускать, спросить владельца; чужого воркера не закрывать.
+1. `orca worktree list` — all hosts and parents, by `linkedIssue`/name/branch with `orc-N`;
+2. `orca terminal list`; 3. `git fetch` and `git branch -a | grep -i orc-N`;
+4. the ticket's status and comments (In Progress / someone else's assignee = taken).
+A duplicate found — do not launch, ask the owner; do not close someone else's worker.
 
-## 3. Приёмка работы воркера
+## 3. Accepting the worker's work
 
-**Предусловие: main-дерево чистое** (`git status --short` пуст). Грязное дерево =
-чужая работа: не мержить, доложить владельцу и спросить пикером: ждать коммита либо
-`stash -u` → приёмка → `stash pop` (с предупреждением, если в дереве работает
-живая сессия); без выбора владельца не стешить и не коммитить за него.
+**Precondition: the main tree is clean** (`git status --short` is empty). A dirty tree =
+someone else's work: do not merge, report to the owner and ask with a picker: wait for the commit or
+`stash -u` → acceptance → `stash pop` (with a warning if a live session
+is working in the tree); without the owner's choice do not stash and do not commit for them.
 
-### 3.1. Ревью
+### 3.1. Review
 
-Порядок: (1) статическое ревью диффа по существу, сверка с чек-листом тикета;
-(2) контрактные места (манифест, имена хендлеров `panels.handle`, формат ответов
-панели, capabilities) глубже поверхности; (3) соло-прогон затронутых тестов +
-`orca plugin validate` в воркспейсе; (4) вердикт. Самопроверки агента — не
-доказательство: перепроверять независимо.
+Order: (1) a static review of the diff on the merits, checked against the ticket's checklist;
+(2) contract spots (manifest, `panels.handle` handler names, panel
+response formats, capabilities) deeper than the surface; (3) a solo run of the affected tests +
+`orca plugin validate` in the workspace; (4) the verdict. The agent's self-checks are not
+proof: re-verify independently.
 
-Дифф шире тикета — **сначала прочитать транскрипт воркера**: владелец часто даёт
-решения прямо в его терминале (AskUserQuestion) — они не попадают ни в тикет, ни
-в доклад. «Подтверждено владельцем» проверять так же, не отвергать с порога.
+A diff wider than the ticket — **first read the worker's transcript**: the owner often gives
+decisions right in its terminal (AskUserQuestion) — they land neither in the ticket nor
+in the report. Check "confirmed by the owner" the same way, do not reject it out of hand.
 
-Свежесть базы: «потери» против main могут оказаться stale-базой — `git rebase main`
-в воркспейсе до ревью.
+Base freshness: "losses" against main may turn out to be a stale base — `git rebase main`
+in the workspace before the review.
 
-### 3.2. Мерж и гейт
+### 3.2. Merge and gate
 
-Rebase ветки на main → `git merge --ff-only` в main-дерево → `node tools/build.mjs` в main-дереве (страниц панели в git нет: после мержа/смены ветки их нет или они устарели — dev-плагин владельца остался бы без панели) → гейт в main-дереве
-([../verification.md](../verification.md): build, тесты, validate; smoke в живой
-Orca — если тикет менял UI или манифест) → красный гейт: `git reset --hard
-<preMerge>` **только если дерево было чистым**, иначе чинить в воркспейсе.
-Собранные `panel/*.html` — часть коммита; расхождение с исходниками гейт ловит
-(`git diff --exit-code` после build).
+Rebase the branch onto main → `git merge --ff-only` into the main tree → `node tools/build.mjs` in the main tree (the panel pages are not in git: after a merge/branch switch they are missing or stale — the owner's dev plugin would be left without a panel) → the gate in the main tree
+([../verification.md](../verification.md): build, tests, validate; smoke in a live
+Orca — if the ticket changed the UI or the manifest) → a red gate: `git reset --hard
+<preMerge>` **only if the tree was clean**, otherwise fix in the workspace.
+The built `panel/*.html` are part of the commit; a divergence from the sources is caught by the gate
+(`git diff --exit-code` after build).
 
-### 3.3. Закрытие: приёмка = один шаг
+### 3.3. Closing: acceptance = one step
 
-После приёмки — тикет Done (`orca linear status set ORC-N --to Done`), глушение
-сессии (`orca terminal send` прощание → `orca terminal close --worktree path:<путь>
---all`), `orca plugin dev unload` воркспейса (если загружался) и `orca worktree rm
---force` — **одним шагом**. Владелец пользуется плагином как dev-загрузкой из main
-(решение 2026-12-17: установка из папки невозможна при `node_modules` внутри — pitfalls);
-dev-папка на ключ одна, smoke воркера её перехватывает — после закрытия вернуть
-`orca plugin dev load <main> --approve <fp>`. Сверка с владельцем — в момент приёмки отчётом (диф
-отревьюирован, гейт зелёный, мерж, Done). Отчёт владельцу — только по итогу
-проверки, не по факту Done-уведомления. REPORT.md воркера не коммитится. In-process
-субагент (Agent tool) по завершении — глушить shutdown_request'ом через SendMessage.
+After acceptance — ticket Done (`orca linear status set ORC-N --to Done`), silencing the
+session (`orca terminal send` farewell → `orca terminal close --worktree path:<path>
+--all`), `orca plugin dev unload` of the workspace (if it was loaded) and `orca worktree rm
+--force` — **in one step**. The owner uses the plugin as a dev load from main
+(decision of 2026-12-17: installing from a folder is impossible with `node_modules` inside — pitfalls);
+there is one dev folder per key, a worker's smoke seizes it — after closing, restore
+`orca plugin dev load <main> --approve <fp>`. Confirmation with the owner — at the moment of acceptance by a report (the diff
+is reviewed, the gate is green, merge, Done). A report to the owner — only on the outcome of
+verification, not on the fact of a Done notification. The worker's REPORT.md is not committed. An in-process
+subagent (Agent tool) on completion — silence with a shutdown_request via SendMessage.
 
-## 4. Main: мержи, пуши, теги, релиз плагина
+## 4. Main: merges, pushes, tags, the plugin release
 
-- Мерж в main координатор делает сам, без запроса; гейт до и после.
-- **Пуш в origin и semver-тег — только по слову владельца.** Тег = релиз плагина.
-  Версию в `orca-plugin.json` тикеты не трогают: каждый тикет кладёт changeset
-  `.changeset/<slug>.md` (формат и уровни — `.changeset/README.md`, модель —
-  [../decisions/0002-release-model.md](../decisions/0002-release-model.md)); релиз —
-  `node tools/release.mjs` (применяет changesets: бамп версии, `CHANGELOG.md`, удаление
-  файлов) → коммит версии `chore: release X.Y.Z`; **сборка панели в `main` не попадает** — отдельный релизный
-  коммит под тегом `vX.Y.Z`. Всё это за один вызов `node tools/release.mjs --git` (чистое дерево, ветка main; без
-  push); `orca plugin release-entry .` на теге печатает запись для каталога. Пуш ветки и тега — по слову владельца. Неясно — пикер: «1 — пуш», «2 — тег», «оба».
-- При приёмке (§3) проверять наличие changeset в диффе тикета и что его текст английский; нет — вернуть воркеру
-  или добавить самому при мерже (отметить в completion-комментарии).
-- Чужой uncommitted WIP в main — §3.
+- The coordinator does the merge into main personally, without asking; the gate before and after.
+- **A push to origin and a semver tag — only on the owner's word.** A tag = a plugin release.
+  Tickets do not touch the version in `orca-plugin.json`: each ticket puts a changeset
+  `.changeset/<slug>.md` (format and levels — `.changeset/README.md`, model —
+  [../decisions/0002-release-model.md](../decisions/0002-release-model.md)); the release —
+  `node tools/release.mjs` (applies changesets: version bump, `CHANGELOG.md`, deletion of the
+  files) → the version commit `chore: release X.Y.Z`; **the panel build does not go into `main`** — a separate release
+  commit under the tag `vX.Y.Z`. All of it in one call of `node tools/release.mjs --git` (clean tree, branch main; without
+  push); `orca plugin release-entry .` on the tag prints the entry for the catalog. The push of the branch and the tag — on the owner's word. Unclear — a picker: "1 — push", "2 — tag", "both".
+- At acceptance (§3) check that the ticket's diff contains a changeset and that its text is in English; if not — return to the worker
+  or add it yourself at the merge (note it in the completion comment).
+- Someone else's uncommitted WIP in main — §3.
 
-## 5. Мульти-координация и параллелизм
+## 5. Multi-coordination and parallelism
 
-- Несколько координаторских сессий на репо не вторгаются в чужие приёмки; взаимные
-  оповещения `orca orchestration send --to run:<чужой-run>` при пуше в origin и при
-  пересечении скоупов. Доставка требует подтверждения (ack или `terminal read`).
-- Параллелизм: максимум 2 задачи одновременно; исследования — до 2 сверху. Главный
-  общий файл проекта — `panel/app.js` и `worker/main.mjs`: два тикета, правящие один
-  из них, — последовательно, не параллельно.
-- Координатор тикеты не имплементит: «взять в работу» = делегировать свежему агенту.
-- Дубликат тикета — статус Duplicate + relation `duplicate-of`, не Canceled.
-- Write-команда отбита permission-классификатором 2–3 раза подряд → стоп и короткий
-  доклад владельцу (что блокирует, что можно сделать руками), не цикл.
+- Several coordinator sessions on a repo do not intrude on each other's acceptances; mutual
+  notifications `orca orchestration send --to run:<other-run>` on a push to origin and on
+  scope overlap. Delivery requires confirmation (ack or `terminal read`).
+- Parallelism: at most 2 tasks at a time; research — up to 2 on top. The main
+  shared files of the project are `panel/app.js` and `worker/main.mjs`: two tickets editing one
+  of them go sequentially, not in parallel.
+- The coordinator does not implement tickets: "take into work" = delegate to a fresh agent.
+- A duplicate ticket — status Duplicate + a `duplicate-of` relation, not Canceled.
+- A write command rejected by the permission classifier 2–3 times in a row → stop and a short
+  report to the owner (what blocks, what can be done by hand), not a loop.
 
-## 6. Технические решения: библиотеки и новые пакеты
+## 6. Technical decisions: libraries and new packages
 
-Плагин сознательно без зависимостей (guardrail 1): UI на plain JS, воркер на Node
-встроенных модулях. Если задача требует зрелой библиотеки (виртуальный список,
-подсветка стектрейса), изучить 1–3 варианта, сравнить (вес, инлайн в один HTML для
-web-клиента, лицензия), дать рекомендацию **в тикете**; **новый пакет — только после
-апрува владельца**, вендорится в `panel/vendor/` и инлайнится build'ом.
+The plugin is deliberately dependency-free (guardrail 1): UI on plain JS, the worker on Node
+built-in modules. If a task requires a mature library (a virtual list,
+stack trace highlighting), study 1–3 options, compare them (weight, inlining into a single HTML for the
+web client, license), give a recommendation **in the ticket**; **a new package — only after
+the owner's approval**, vendored into `panel/vendor/` and inlined by the build.
 
-## 7. Конфигурация агентов (.claude/)
+## 7. Agent configuration (.claude/)
 
-- `.claude/settings.json` — **общий**, коммитится: allow-правила гейта и read-only
-  git/orca, PreToolUse-хуки. Расширяется только с явного решения владельца.
-- `.claude/settings.local.json` — **только локальный** (в `.gitignore`).
-- Правила — в CLAUDE.md (кратко) и в доках репо (детали), не в settings.
+- `.claude/settings.json` — **shared**, committed: allow rules of the gate and read-only
+  git/orca, PreToolUse hooks. Extended only on the owner's explicit decision.
+- `.claude/settings.local.json` — **local only** (in `.gitignore`).
+- Rules — in CLAUDE.md (briefly) and in the repo docs (details), not in settings.
 
-### 7.1. Hooks — механические запреты
+### 7.1. Hooks — mechanical bans
 
-PreToolUse-хуки в `.claude/settings.json`, скрипты `.claude/hooks/*.mjs` (Node,
-решения — чистые функции, тесты — `hooks.test.mjs`):
+PreToolUse hooks in `.claude/settings.json`, scripts `.claude/hooks/*.mjs` (Node,
+decisions are pure functions, tests — `hooks.test.mjs`):
 
-- `guard-edit.mjs` (Edit/Write/NotebookEdit): в main-дереве разрешены только
-  `.claude/**/*.md`, `README.md`, `AGENTS.md`, `CLAUDE.md`; в orca-воркспейсе
-  (git-dir в `.git/worktrees/*`) — без ограничений.
-- `guard-bash.mjs` (Bash): `git commit` с `Co-Authored-By` — deny; `orca worktree
-  create` без `--base-branch main` — deny.
-- `.claude/agents/{researcher,analyst,architect}.md` — субагенты без Edit/Write и с
-  read-only allowlist Bash (`guard-agent-bash.mjs`). Запуск — Agent tool (`subagent_type`).
+- `guard-edit.mjs` (Edit/Write/NotebookEdit): in the main tree only
+  `.claude/**/*.md`, `README.md`, `AGENTS.md`, `CLAUDE.md` are allowed; in an orca workspace
+  (git-dir in `.git/worktrees/*`) — no restrictions.
+- `guard-bash.mjs` (Bash): `git commit` with `Co-Authored-By` — deny; `orca worktree
+  create` without `--base-branch main` — deny.
+- `.claude/agents/{researcher,analyst,architect}.md` — subagents without Edit/Write and with a
+  read-only Bash allowlist (`guard-agent-bash.mjs`). Launched via the Agent tool (`subagent_type`).
 
-Выключатель владельца: `ORCA_SENTRY_HOOKS=off` в env — наши хуки молча пропускают;
-полный — `"disableAllHooks": true` в `settings.local.json`. Хуки не отменяют бриф и
-ревью — они последний рубеж против повторов.
+The owner's switch: `ORCA_SENTRY_HOOKS=off` in env — our hooks silently pass;
+the full one — `"disableAllHooks": true` in `settings.local.json`. Hooks do not replace the brief and
+the review — they are the last line of defense against repeats.
 
-## 8. Память: личное vs репо
+## 8. Memory: personal vs repo
 
-Память владельца (`memory/` профиля Claude) — **личные предпочтения и указатели**;
-процессные правила — только в репо, в [process/](README.md). Дубль расходится —
-источник правды репо; сжатие памяти делает координатор.
+The owner's memory (`memory/` of the Claude profile) holds **personal preferences and pointers**;
+process rules — only in the repo, in [process/](README.md). If a duplicate diverges —
+the repo is the source of truth; memory compaction is done by the coordinator.

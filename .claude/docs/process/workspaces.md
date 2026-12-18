@@ -1,82 +1,82 @@
-# Воркспейсы и делегирование
+# Workspaces and delegation
 
-Git worktree — штатный инструмент **параллельной разработки**: агент ведёт свою
-ветку в изолированной копии, не мешая основному дереву, а после — результат
-мержится. Инструмент — **Orca** (`orca worktree …`), а не raw `git worktree`:
-Orca отслеживает checkout, терминалы и статус-карточки; гайд — скилл `orca-cli`.
+A git worktree is the standard tool for **parallel development**: an agent works on its own
+branch in an isolated copy without disturbing the main tree, and afterwards the result is
+merged. The tool is **Orca** (`orca worktree …`), not raw `git worktree`:
+Orca tracks the checkout, terminals, and status cards; guide — the `orca-cli` skill.
 
-## Делегирование — только через orca-воркспейсы
+## Delegation — only through orca workspaces
 
-Любой делегированный агент с правкой кода запускается в дочернем
-orca-воркспейсе (`orca worktree create … --linear-issue ORC-N …`), а не как
-in-process субагент (Agent tool) и не в main-дереве.
+Any delegated agent that edits code is launched in a child
+orca workspace (`orca worktree create … --linear-issue ORC-N …`), not as an
+in-process subagent (Agent tool) and not in the main tree.
 
-- **Ресёрч/инфо-агенты — обычные in-session Agent-вызовы**, без воркспейсов:
-  «просто в сессии вызови агентов, каждый соберёт инфу, тебе передаст, и ты всё
-  обдумаешь, не устраивай карнавал для каждого запроса» (владелец).
-- **Разная задача — свой воркспейс, ветка и агент**: не отдавать одному агенту
-  задачи подряд, даже родственные — контекст копится, качество падает после
-  компактов. Зависимости — relation-блок в Linear.
-- Последовательные тикеты у одного агента — пошаговая сдача: каждый тикет
-  сдаётся полностью (доклад + пауза), координатор ревьюит, коммитит и командой
-  «продолжай» отпускает на следующий.
-- Имя воркспейса/ветки — с префиксом типа: `feature/orc-N-slug`, `bugfix/orc-N-slug`,
+- **Research/info agents are ordinary in-session Agent calls**, without workspaces:
+  "just call the agents in the session, each gathers the info, hands it to you, and you
+  think it all over, don't stage a carnival for every request" (the owner).
+- **A different task — its own workspace, branch, and agent**: do not give one agent
+  tasks back to back, even related ones — context accumulates and quality drops after
+  compactions. Dependencies — a relation block in Linear.
+- Sequential tickets for one agent — step-by-step handover: each ticket is
+  handed in completely (report + pause), the coordinator reviews, commits, and with the command
+  "continue" releases the agent to the next one.
+- The workspace/branch name has a type prefix: `feature/orc-N-slug`, `bugfix/orc-N-slug`,
   `docs/…`, `chore/…`.
 
-## Создание
+## Creation
 
 ```bash
 orca worktree create --linear-issue ORC-N --agent claude --setup skip --base-branch main
 ```
 
-- **`--base-branch main` обязателен** (хук `guard-bash` отклоняет без него): Orca
-  не делает `git fetch` при create — без флага база резолвится из `origin/main`,
-  который отстаёт от локального main (мержи идут локально, пуш — по слову
-  владельца). Флаг резолвится в `refs/heads/main` — всегда актуальный.
-- `--setup skip` безопасен: у плагина нет зависимостей и `node_modules`, ставить
-  нечего. Ловушки симлинков node_modules из Platform сюда не переносятся.
-- create дублируется при повторном запуске — перед созданием сверять `orca
-  worktree list`; возвращается полный id `id:<repoId>::<путь>` — использовать
-  целиком. Базу сверять `git log -1` с main до брифа.
-- Дочерность — не опция: `--parent-worktree active` для связанной работы;
-  `--no-parent` для делегированных агентов — ошибка.
-- Raw `git worktree` допустим, когда Orca-стейт не нужен (разовая проверка гейта
-  коммита): размещать в `/tmp`, удалять после.
+- **`--base-branch main` is mandatory** (the `guard-bash` hook rejects without it): Orca
+  does not `git fetch` on create — without the flag the base resolves from `origin/main`,
+  which lags behind the local main (merges go locally, the push — on the owner's
+  word). The flag resolves to `refs/heads/main` — always current.
+- `--setup skip` is safe: the plugin has no dependencies and no `node_modules`, so there is
+  nothing to install. The node_modules symlink traps from Platform do not carry over here.
+- create is duplicated on a repeated run — before creating, check `orca
+  worktree list`; it returns the full id `id:<repoId>::<path>` — use it
+  whole. Check the base with `git log -1` against main before the brief.
+- Parenthood is not optional: `--parent-worktree active` for related work;
+  `--no-parent` for delegated agents is an error.
+- Raw `git worktree` is acceptable when Orca state is not needed (a one-off check of a commit
+  gate): place it in `/tmp`, delete it afterwards.
 
-## Dev-загрузка плагина из воркспейса
+## Dev-loading the plugin from a workspace
 
-`orca plugin dev load <путь воркспейса>` переопределяет установленный плагин с тем же
-ключом — **в Orca одновременно живёт одна dev-папка на ключ**: два воркера, оба
-загрузившие свой воркспейс, перебьют друг друга. Smoke в живой Orca делает тот,
-кому бриф это явно разрешил; остальные — только `validate`/`inspect`/тесты.
-После приёмки — `orca plugin dev unload` воркспейса, чтобы Orca не держала
-удалённую папку.
+`orca plugin dev load <workspace path>` overrides the installed plugin with the same
+key — **Orca holds one dev folder per key at a time**: two workers who both
+loaded their workspace will clobber each other. The smoke in a live Orca is done by whoever
+the brief explicitly allowed; the others — only `validate`/`inspect`/tests.
+After acceptance — `orca plugin dev unload` of the workspace, so that Orca does not hold
+a deleted folder.
 
-## Статусы карточек
+## Card statuses
 
-Координатор ведёт статусы сам: карточка (`--workspace-status`) отражает
-реальное состояние. Агент работает → `in-progress` + актуальный comment; ход
-завершён, нужно ревью → `in-review`; после мержа карточка уходит вместе с
-воркспейсом. Агент статусы не трогает, кроме предписанных брифом (типовой бриф
-предписывает перевод в `in-review` при сдаче).
+The coordinator maintains statuses personally: the card (`--workspace-status`) reflects
+the real state. Agent working → `in-progress` + a current comment; the turn is
+finished, a review is needed → `in-review`; after the merge the card goes away together with
+the workspace. The agent does not touch statuses except those prescribed by the brief (the standard brief
+prescribes switching to `in-review` on handover).
 
-## Приёмка и закрытие
+## Acceptance and closing
 
-Порядок ревью — [coordinator.md](coordinator.md) §3. Закрытие — **один шаг
-приёмки**: ревью → коммит → тикет Done → глушение сессии (`orca terminal send`
-прощание → `orca terminal close --worktree path:<путь> --all`) → `orca worktree
-rm --worktree path:<путь> --force`. Воркспейс с веткой не удалять до мержа;
-«карточка in-review ≠ агент остановился»: активный агент — не мержить и не
-убивать воркспейс.
+Review order — [coordinator.md](coordinator.md) §3. Closing is **one step of
+acceptance**: review → commit → ticket Done → silencing the session (`orca terminal send`
+farewell → `orca terminal close --worktree path:<path> --all`) → `orca worktree
+rm --worktree path:<path> --force`. Do not delete a workspace with a branch before the merge;
+"card in-review ≠ the agent has stopped": with an active agent — do not merge and do not
+kill the workspace.
 
-Квирки селекторов: `orca terminal close --terminal <handle>` — голый handle без
-флага не работает; `orca worktree rm --worktree name:<displayName> --force` —
-селектор обязателен, голое имя и `--worktree issue:<N>` не резолвятся.
+Selector quirks: `orca terminal close --terminal <handle>` — a bare handle without the
+flag does not work; `orca worktree rm --worktree name:<displayName> --force` —
+the selector is mandatory, a bare name and `--worktree issue:<N>` do not resolve.
 
-## Чужой WIP и дубликаты
+## Someone else's WIP and duplicates
 
-- Uncommitted-изменения в main, которых координатор не делал: ничего не стешить
-  молча — спросить владельца, мержить по его сигналу; коммит задачи ждёт в
-  воркспейсе.
-- Перед запуском воркера — проверка дубля (воркспейсы/ветки/статус тикета):
-  [coordinator.md](coordinator.md) §2.6. Чужого воркера не закрывать.
+- Uncommitted changes in main that the coordinator did not make: do not stash anything
+  silently — ask the owner, merge on their signal; the task's commit waits in the
+  workspace.
+- Before launching a worker — a duplicate check (workspaces/branches/ticket status):
+  [coordinator.md](coordinator.md) §2.6. Do not close someone else's worker.

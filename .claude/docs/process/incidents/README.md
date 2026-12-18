@@ -1,5 +1,5 @@
-# Incidents — прецеденты процессных правил
+# Incidents — precedents for process rules
 
-Один инцидент — один файл `YYYY-MM-DD-<slug>.md`: что случилось, причина, какое
-правило из [../](../README.md) он обосновывает (ссылка в одну строку из правила сюда).
-Пока пусто: правила перенесены из Platform вместе с их прецедентами в тексте.
+One incident — one file `YYYY-MM-DD-<slug>.md`: what happened, the cause, which
+rule from [../](../README.md) it justifies (a one-line link from the rule to here).
+Empty for now: the rules were carried over from Platform together with their precedents in the text.

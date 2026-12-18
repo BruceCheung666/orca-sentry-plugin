@@ -1,12 +1,12 @@
-# Research — исследования
+# Research — studies
 
-`YYYY-MM-DD-<slug>.md`; заводятся по явному запросу владельца (по умолчанию вывод
-исследователя — текстом в тикет/диалог). Устойчивые факты из исследований переносятся
-в [../pitfalls.md](../pitfalls.md); здесь — полные отчёты с номерами строк источников.
+`YYYY-MM-DD-<slug>.md`; created on an explicit owner request (by default the researcher's
+output goes as text into a ticket/dialogue). Stable facts from studies are moved
+to [../pitfalls.md](../pitfalls.md); here are the full reports with source line numbers.
 
-| Дата | Файл | О чём |
+| Date | File | What it covers |
 |---|---|---|
-| 2026-12-16 | [git-control-panel](2026-12-16-git-control-panel.md) | Панель эталона: транспорт `request()`/`__parts`, сайдбар vs таб (`IN_TAB`), `h()`/toast/dialog/menu, тема `--orca-*` + `syncTheme`, build, что перенимать |
-| 2026-12-16 | [git-control-worker](2026-12-16-git-control-worker.md) | Воркер эталона: activate, обёртка `handle`, HTTP-клиент и ошибки, опрос + уведомления (`known*`, `FORGET_AFTER`), statusBar, settings/storage, `resolveFocused`, файл-маркер |
-| 2026-12-16 | [sentry-api-mvp](2026-12-16-sentry-api-mvp.md) | Sentry Web API для MVP: пагинация Link, поля issue, query-синтаксис, entries события, users/me, токены, ошибки, self-hosted |
-| 2026-12-16 | [orca-plugin-testing](2026-12-16-orca-plugin-testing.md) | Кит `orca/testing` (mockHost/mountWorker), `orca plugin test/check/shot/dev request`, тесты эталона, рекомендация для плагина |
+| 2026-12-16 | [git-control-panel](2026-12-16-git-control-panel.md) | The reference's panel: `request()`/`__parts` transport, sidebar vs tab (`IN_TAB`), `h()`/toast/dialog/menu, `--orca-*` theme + `syncTheme`, build, what to adopt |
+| 2026-12-16 | [git-control-worker](2026-12-16-git-control-worker.md) | The reference's worker: activate, `handle` wrapper, HTTP client and errors, polling + notifications (`known*`, `FORGET_AFTER`), statusBar, settings/storage, `resolveFocused`, marker file |
+| 2026-12-16 | [sentry-api-mvp](2026-12-16-sentry-api-mvp.md) | Sentry Web API for the MVP: Link pagination, issue fields, query syntax, event entries, users/me, tokens, errors, self-hosted |
+| 2026-12-16 | [orca-plugin-testing](2026-12-16-orca-plugin-testing.md) | The `orca/testing` kit (mockHost/mountWorker), `orca plugin test/check/shot/dev request`, the reference's tests, a recommendation for the plugin |
