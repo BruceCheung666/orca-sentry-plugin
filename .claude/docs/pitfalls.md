@@ -128,6 +128,14 @@ section with a date; do not rewrite other people's lines.
 - (2026-12-16) `orca plugin shot … --theme light` for html panels **does not change** the frame's
   theme (the snapshot stays dark, in the Git Control reference too) — check the light theme in a
   live Orca with the app theme switched.
+- (2026-12-18, ORC-56) The light theme, clicks and side-by-side compositions for the listing are done not by `plugin shot` but by a page of ours
+  in Orca's embedded browser (`orca tab create --focus` → `viewport --width --height --scale 1` → `wait --fn` → `screenshot` → `tab close`):
+  `tools/screenshots/harness.mjs`. `connections.save` always makes a random id (an unknown `id` is "not found"): read it from the
+  answer and pass `connectionId` explicitly; `save` makes the first connection active, so restore `activeId` afterwards.
+  The embedded browser has its own page zoom (0.9 here): `orca viewport W H` sets device pixels, the page then has
+  `devicePixelRatio` 0.9 and `innerWidth` W/0.9, and the screenshot is the whole pane (larger than the viewport) — the harness
+  zooms the scene by 1/dpr and crops the top-left corner (`tools/screenshots/png.mjs`). `viewport` emulation outlives the tab: `--reset`.
+  `plugin shot --theme` needs the window hidden/minimized, a browser tab needs it visible — do not mix them in one run.
 - (2026-12-16) `orca plugin shot` accepts only the plugin key (`local.sentry`),
   not a path; a dev plugin is loaded from a single folder — before deleting the workspace it
   was loaded from, `orca plugin dev unload local.sentry`.

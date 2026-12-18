@@ -15,6 +15,9 @@ The `kit/` code (the panel core: component, store, query wrapper, logger/DevTool
 is in [decisions/0014-kit.md](decisions/0014-kit.md); the boundary rules — `tests/kit-boundary.test.mjs`, vendor is edited only by
 `node tools/vendor.mjs`.
 
+The listing screenshots (`assets/screenshots/`) are made by `node tools/screenshots.mjs` (fake Sentry, scenarios as data in
+`tools/screenshots/scenarios.mjs`): prerequisites and modes — [process/release-checklist.md](process/release-checklist.md), section "The screenshots".
+
 A disputed case — read both must-read columns. The ticket statement template —
 [templates/ticket.md](../templates/ticket.md); Linear markup — [process/linear.md](process/linear.md).
 Checks after tasks — [verification.md](verification.md). Reviews and research —

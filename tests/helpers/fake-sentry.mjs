@@ -3,9 +3,10 @@ import { createServer } from 'node:http';
 
 /**
  * routes: { 'GET /api/0/': (req) => ({ status?, body?, raw?, headers?, delayMs? }) }.
+ * options.port: the 127.0.0.1 port to listen on (0 = any free one).
  * → { url, requests: [{ method, path, query, headers, body }], route(key, fn), close() }.
  */
-export async function startFakeSentry(routes = {}) {
+export async function startFakeSentry(routes = {}, { port = 0 } = {}) {
   const table = { ...routes };
   const requests = [];
   const server = createServer((req, res) => {
@@ -30,7 +31,7 @@ export async function startFakeSentry(routes = {}) {
       res.end(raw);
     });
   });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  await new Promise((r) => server.listen(port, '127.0.0.1', r));
   return {
     url: `http://127.0.0.1:${server.address().port}`,
     requests,

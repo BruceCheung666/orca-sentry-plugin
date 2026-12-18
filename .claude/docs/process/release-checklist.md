@@ -25,7 +25,8 @@ exist and load — the sizes below are the catalog's rules and are checked by ha
 | cover `assets/cover.png` | 16:10, at least 800×500, ≤ 1024 KB, the word "Unofficial" on it |
 | screenshots `assets/screenshots/*.png` | each at least 1280×800, ≤ 1536 KB; at most 6; ≤ 8 MB in total; **fictional data only** |
 
-Check the sizes before tagging (the current files are 1600×1000):
+Check the sizes before tagging (the current files are 1600×1000); `node tools/screenshots.mjs --check` does the screenshots part
+(sizes, bytes, count, total, the manifest list) without Orca, the commands below also cover the cover:
 
 ```bash
 file assets/cover.png assets/screenshots/*.png          # dimensions
@@ -49,27 +50,47 @@ The script header (`tools/cover-header.swift`) holds the layout details. To chan
 
 ### The screenshots
 
-The files `sidebar-dark|sidebar-light|tab-dark|tab-light|assign-light.png` are 1600×1000 compositions: the real plugin panels
-(sidebar list, card, connections; or the full-screen tab) side by side on a dark gradient, with the fictional "Acme Demo"
-organization (connections "Acme (full access)" / "Acme (read-only)" at `127.0.0.1:<port>`, i.e. a local fake Sentry). **No script for
-them is in the repository** (added in ORC-33, commit b7edd09; neither the fake Sentry nor the compositing step was saved, so the
-exact method is not recorded). What can be reproduced with the tools at hand:
+The files `sidebar-dark|sidebar-light|tab-dark|tab-light|assign-light.png` are 1600×1000 pictures of the real plugin pages (sidebar
+list, card, connections; the full-screen tab; the Assign menu) drawn with the fictional "Acme Demo" organization: a local fake Sentry
+on `127.0.0.1` (connections "Acme (full access)" / "Acme (read-only)"). **One command regenerates all of them**; the scenario list is
+data in `tools/screenshots/scenarios.mjs` (a new picture = one more entry), the fake's data in `tools/screenshots/demo-data.mjs`.
 
-1. Build and load the dev plugin (needs the dev slot and the owner's `--approve <fingerprint>`; see
-   [../verification.md](../verification.md), the pitfalls about the shared `local.sentry` storage):
-   `node tools/build.mjs && orca plugin dev load . --approve <fp>`.
-2. Point a connection at a **fake Sentry on `127.0.0.1`** (organization `acme-demo`, the demo issues). Never connect the owner's real
-   connection while shooting; if the dev plugin shares the owner's storage, add the demo connection explicitly and delete it after
-   (pitfalls: the dev load works on the same `local.sentry` storage).
-3. Capture each panel: `orca plugin shot local.sentry --panel <id> --width <px> --out .tmp/<name>.png`
-   (the plugin key, not a path; for the tab `--editor Sentry.sentry`). For html panels `--act` and `--scenario` are refused, and
-   `--theme light` does not repaint the frame (pitfalls) — switch the Orca theme in the app for the light shots; `whenHidden: keep`
-   panels need a worker event to refresh before a shot (pitfalls, ORC-4).
-4. Compose the three frames onto the 1600×1000 canvas by hand and save to `assets/screenshots/`.
+```bash
+node tools/screenshots.mjs --check     # no Orca: validates the scenarios and the files on disk against the limits above
+node tools/screenshots.mjs --out-dir .tmp/shots   # a trial run into a scratch folder (the path is relative to the repository root)
+node tools/screenshots.mjs --overwrite            # replaces assets/screenshots/*.png — only before a release, on purpose
+```
 
-Steps 2 and 4 are the gap: a script with a fake Sentry and the composition would make this reproducible (an open question for
-the owner, not part of this checklist). After any regeneration rerun the size checks above and update `alt`/`caption` in the
-manifest if the picture changed.
+Without `--overwrite` the script **refuses** to start when a target file already exists in the output folder (checked before anything
+is launched), so a plain run never touches `assets/`; the usual check of a change is a run with `--out-dir`.
+
+Prerequisites of a live run (the script checks them and fails with this list; it never loads or unloads the plugin itself):
+
+1. `node tools/build.mjs` — the panel pages are not in git and the script serves the built ones.
+2. The plugin loaded as a dev plugin **from this folder**: `orca plugin dev load . --approve <fp>` (needs the shared dev slot and the
+   owner's fingerprint; pitfalls: one dev folder per key `local.sentry`). Afterwards `orca plugin dev unload local.sentry`.
+3. The dev plugin's **connection list** is empty (the dev load shares the owner's `local.sentry` storage; the connections screen would
+   show owner connections). The script checks only that list — not the rest of the storage (settings, notification state, links) —
+   and refuses otherwise; `--allow-foreign-connections` overrides it only when no scenario shows the connections screen.
+4. Orca's window visible with the repository's workspace active (`orca worktree activate`): the browser tab of the harness scenarios
+   needs it. The script gives the tab a 1600×1000 viewport and compensates the browser's own page zoom, so the window size does not
+   matter beyond that. (A `shot`-mode scenario is the opposite: its `--theme` applies only with the window hidden or minimized, so no
+   scenario uses that mode now.)
+
+What it does: starts the fake Sentry and the harness server on 127.0.0.1, saves two connections against the fake (random ids, used
+explicitly; the owner's active connection is restored), shoots every scenario, and checks the limits (≥ 1280×800, ≤ 1536 KB each,
+≤ 6 files, ≤ 8 MB in total). The files are written to the output folder only when every scenario and every limit passed. At the end it
+closes its browser tabs, deletes the connections that appeared during the run (also on Ctrl-C/SIGTERM/SIGHUP or a failed save) and
+stops both servers. The harness server answers only a whitelist of read handlers on a random per-run path.
+
+Two modes, chosen per scenario (`mode`): `harness` — a page of ours draws the built panel page(s) in an iframe with a stub
+`window.orca` (the `plugin.request` calls go to the real worker through `orca plugin dev request`), in Orca's embedded browser
+(`orca tab create/viewport/wait/eval/screenshot/close`): this gives the **light theme** (`plugin shot --theme light` does not repaint
+html panels), clicks (card, connections, Assign menu) and the side-by-side composition in one go. `shot` — `orca plugin shot` of the real
+panel/editor in Orca's own theme (`--act`, `--window` and computer-use are not used).
+
+Look at every image once (Read the PNG) after a run, then rerun the size checks above and update `alt`/`caption` in the manifest if the
+picture changed. Regenerate only before a release, after the UI changed.
 
 ## 2. The release (coordinator, on the owner's word)
 

@@ -36,6 +36,9 @@ orca plugin shot . --panel <id> <out.png>          # PNG of the panel as Orca re
 node tools/release.mjs [--dry-run] [--git]  # release: apply .changeset/*.md → version in the manifest,
                                      # CHANGELOG.md (coordinator only, on the owner's word); --git — also a version commit
                                      # on the branch and a release commit with the build under the vX.Y.Z tag (no push)
+node tools/screenshots.mjs --check   # listing screenshots: scenarios + files vs catalog limits, no Orca
+node tools/screenshots.mjs --out-dir .tmp/shots  # shoot them from a fake Sentry into a scratch folder (needs the dev plugin
+                                     # loaded, release-checklist.md); replacing assets/screenshots/ needs an explicit --overwrite
 git config core.hooksPath .githooks  # once: pre-commit (biome check) and commit-msg (message format) hooks
 ```
 
@@ -60,7 +63,8 @@ and `.css` next to a module (`views/*.css`, `layouts/tab.css`), `@layer` layers 
 imports nothing from the plugin, vendor — only from `query.js`; in the build — the `__kit` area, the list — `KIT` in `tools/build.mjs`,
 [ADR 0014](.claude/docs/decisions/0014-kit.md)), `panel/vendor/` (`@tanstack/query-core` as is, updated by
 `tools/vendor.mjs`, Biome does not touch it),
-`tools/` (build, check-commit-msg, release, css-nesting), `tests/` (node:test), `assets/` (icon.png),
+`tools/` (build, check-commit-msg, release, css-nesting, `screenshots.mjs` + `screenshots/`: the listing screenshots — fake Sentry with demo
+data, scenario list, harness, limits checker), `tests/` (node:test), `assets/` (icon.png),
 `biome.jsonc` + `package.json` (dev scripts and Biome only), `.githooks/` (pre-commit, commit-msg),
 `.changeset/` (change descriptions per ticket — [ADR 0002](.claude/docs/decisions/0002-release-model.md);
 tickets do not touch the version in the manifest), `CHANGELOG.md`, `.claude/` (agent rules, hooks, docs).

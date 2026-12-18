@@ -53,6 +53,14 @@ bun install && node tools/build.mjs           # builds panel/sidebar.html and pa
 orca plugin dev load . --approve <fingerprint>  # the first run prints the fingerprint
 ```
 
+The listing screenshots are generated from a fake Sentry with fictional data (`acme-demo`), not by hand:
+
+```bash
+node tools/screenshots.mjs --check              # validate the scenarios and the files against the catalog limits (no Orca)
+node tools/screenshots.mjs --out-dir .tmp/shots # trial run into a scratch folder (relative to the repository root); needs the plugin
+                                                # loaded as above. Replacing assets/screenshots/ needs an explicit --overwrite
+```
+
 ## Connecting to Sentry
 
 1. In Sentry open **User settings → Personal Tokens** (`/settings/account/api/auth-tokens/` on your host) and create a
