@@ -1,21 +1,21 @@
-# Docs Router — что читать по типу задачи
+# Docs Router — what to read by task type
 
-CLAUDE.md автозагружает только каркас: команды, guardrails, универсальные камни.
-Профилированное чтение — по таблице; «не читать» — чтобы не жечь контекст.
+CLAUDE.md auto-loads only the skeleton: commands, guardrails, universal pitfalls.
+Profile-based reading follows the table; "do not read" exists so as not to burn context.
 
-| Профиль задачи | Читать обязательно | По надобности | Не читать |
+| Task profile | Must read | As needed | Do not read |
 |---|---|---|---|
-| `plugin-dev` — код плагина (воркер, панель, манифест) | [pitfalls.md](pitfalls.md), [decisions/](decisions/README.md) | типы Orca `/Applications/Orca.app/Contents/Resources/plugins/types/*.d.ts` (точечно, grep по методу), эталон Git Control (`/tmp/orca-git-ext-src/repo`, при отсутствии — клонировать `SatangBudsai/orca-git-extension` в пустую папку), docs.sentry.io через context7, [verification.md](verification.md) (перед сдачей) | [process/coordinator.md](process/coordinator.md), [delivery.md](delivery.md), [reviews/](reviews/) |
-| `coordinator` — планирование, тикеты, раздача работы | [process/README.md](process/README.md) (worker/coordinator/linear/commits/workspaces), [team.md](team.md), [delivery.md](delivery.md) | [index.md](index.md) (адресация агентов), [decisions/](decisions/README.md), [pitfalls.md](pitfalls.md), [templates/ticket.md](../templates/ticket.md) | эталонный код Git Control целиком |
-| `delivery-reviewer` — ревью плана/результатов, очередь | [delivery.md](delivery.md), [process/linear.md](process/linear.md), [decisions/](decisions/README.md) | [reviews/](reviews/), [pitfalls.md](pitfalls.md) | код панели целиком |
-| `researcher` — исследование без правок кода | [pitfalls.md](pitfalls.md) | [decisions/](decisions/README.md), [reviews/](reviews/), типы Orca, docs.sentry.io | — |
-| `worker` — воркер кода в orca-воркспейсе | [process/worker.md](process/worker.md), [process/commits.md](process/commits.md), [pitfalls.md](pitfalls.md) | [process/linear.md](process/linear.md) (отчёт-комментарий), [verification.md](verification.md), [decisions/](decisions/README.md) | [process/coordinator.md](process/coordinator.md) (роль принимающей стороны) |
+| `plugin-dev` — plugin code (worker, panel, manifest) | [pitfalls.md](pitfalls.md), [decisions/](decisions/README.md) | Orca types `/Applications/Orca.app/Contents/Resources/plugins/types/*.d.ts` (targeted, grep by method), the Git Control reference (`/tmp/orca-git-ext-src/repo`; if absent — clone `SatangBudsai/orca-git-extension` into an empty folder), docs.sentry.io via context7, [verification.md](verification.md) (before handing in) | [process/coordinator.md](process/coordinator.md), [delivery.md](delivery.md), [reviews/](reviews/) |
+| `coordinator` — planning, tickets, handing out work | [process/README.md](process/README.md) (worker/coordinator/linear/commits/workspaces), [team.md](team.md), [delivery.md](delivery.md) | [index.md](index.md) (addressing agents), [decisions/](decisions/README.md), [pitfalls.md](pitfalls.md), [templates/ticket.md](../templates/ticket.md) | the whole Git Control reference code |
+| `delivery-reviewer` — review of the plan/results, the queue | [delivery.md](delivery.md), [process/linear.md](process/linear.md), [decisions/](decisions/README.md) | [reviews/](reviews/), [pitfalls.md](pitfalls.md) | the whole panel code |
+| `researcher` — research without code edits | [pitfalls.md](pitfalls.md) | [decisions/](decisions/README.md), [reviews/](reviews/), Orca types, docs.sentry.io | — |
+| `worker` — a code worker in an orca workspace | [process/worker.md](process/worker.md), [process/commits.md](process/commits.md), [pitfalls.md](pitfalls.md) | [process/linear.md](process/linear.md) (report comment), [verification.md](verification.md), [decisions/](decisions/README.md) | [process/coordinator.md](process/coordinator.md) (the receiving side's role) |
 
-Код `kit/` (ядро панелей: компонент, store, query-обёртка, логгер/DevTools) и `panel/vendor/` (чужой код как есть) — контракт
-в [decisions/0014-kit.md](decisions/0014-kit.md); правила границ — `tests/kit-boundary.test.mjs`, вендор правится только
+The `kit/` code (the panel core: component, store, query wrapper, logger/DevTools) and `panel/vendor/` (third-party code as is) — the contract
+is in [decisions/0014-kit.md](decisions/0014-kit.md); the boundary rules — `tests/kit-boundary.test.mjs`, vendor is edited only by
 `node tools/vendor.mjs`.
 
-Спорный случай — читай обе обязательные колонки. Шаблон постановки тикета —
-[templates/ticket.md](../templates/ticket.md); разметка Linear — [process/linear.md](process/linear.md).
-Проверки после задач — [verification.md](verification.md). Ревью и ресёрчи —
-[reviews/](reviews/), [research/](research/) (по прямому запросу).
+A disputed case — read both must-read columns. The ticket statement template —
+[templates/ticket.md](../templates/ticket.md); Linear markup — [process/linear.md](process/linear.md).
+Checks after tasks — [verification.md](verification.md). Reviews and research —
+[reviews/](reviews/), [research/](research/) (on direct request).

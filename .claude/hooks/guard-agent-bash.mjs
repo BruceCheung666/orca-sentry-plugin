@@ -1,8 +1,8 @@
 import { ALLOW, isMain, runHook } from './lib.mjs';
 
 /**
- * PreToolUse Bash для субагентов-ролей (.claude/agents/*): read-only allowlist —
- * исследователь/аналитик/архитектор код не правят, воркспейс им не нужен.
+ * PreToolUse Bash for role subagents (.claude/agents/*): a read-only allowlist —
+ * the researcher/analyst/architect do not edit code and need no workspace.
  */
 
 const BASH_READONLY_PATTERNS = [
@@ -32,9 +32,9 @@ const BASH_READONLY_PATTERNS = [
   '^uname\\b',
 ];
 
-// Перенаправление/tee — запись файла даже «читающей» командой (echo x > f).
+// Redirection/tee — a file write even by a "reading" command (echo x > f).
 const WRITES = /(^|\s)>+|\btee\b/;
-// Мутирующие режимы читающих команд: find -delete/-exec, git branch -D и т.п.
+// Mutating modes of reading commands: find -delete/-exec, git branch -D, etc.
 const MUTATING_FLAGS = /\s(-delete|-exec\b|-execdir\b|\bd\b|\bD\b|\bdd\b|--prune\b)\b/;
 
 const isReadOnly = (command) =>
@@ -53,8 +53,8 @@ export function decideAgentBash(input) {
   return {
     kind: 'deny',
     reason:
-      'Субагенту-роли доступен только read-only Bash (ls/cat/grep/rg/find/git log|diff|show, orca linear issue и т.п.). ' +
-      'Мутирующие команды (запись файлов, коммиты, сборка, orca-мутации, установка пакетов) — не роль субагента.',
+      'A role subagent has read-only Bash only (ls/cat/grep/rg/find/git log|diff|show, orca linear issue, etc.). ' +
+      'Mutating commands (file writes, commits, builds, orca mutations, package installs) are not a subagent role.',
   };
 }
 

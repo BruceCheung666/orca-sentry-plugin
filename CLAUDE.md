@@ -1,132 +1,135 @@
 # CLAUDE.md
 
-Автозагружается в каждой сессии; держи его коротким — детали в подключаемых
-доках. Роутер чтения по типу задачи: [.claude/docs/index.md](.claude/docs/index.md).
+Auto-loaded in every session; keep it short — details live in the linked docs.
+Reading router by task type: [.claude/docs/index.md](.claude/docs/index.md).
 
-## Что это
+## What this is
 
-Orca Sentry — плагин для [Orca](https://github.com/stablyai/orca) в духе Git Control
-(SatangBudsai/orca-git-extension), но для Sentry: список issues и их детали
-(стектрейс, теги, breadcrumbs), действия как в интерфейсе Sentry (Resolve, Archive,
-Assign, Bookmark…), несколько подключений (self-hosted ≥ 24.x и sentry.io),
-уведомления о новых issues. Манифест v2, `execution: trusted-worker`: воркер
-`worker/main.mjs` (Node, ходит в Sentry API через `fetch`), UI — HTML-панель в
-правом сайдбаре и полноэкранный таб (custom editor через файл-маркер `Sentry.sentry`
-в корне workspace). Без зависимостей: plain JS, без сборщика и npm-пакетов. Решения
-по форме MVP — [.claude/docs/decisions/](.claude/docs/decisions/README.md); факты
-об Orca plugin API и Sentry API — [.claude/docs/pitfalls.md](.claude/docs/pitfalls.md).
+Orca Sentry is a plugin for [Orca](https://github.com/stablyai/orca) in the spirit of Git Control
+(SatangBudsai/orca-git-extension), but for Sentry: an issue list and issue details
+(stack trace, tags, breadcrumbs), actions as in the Sentry UI (Resolve, Archive,
+Assign, Bookmark…), several connections (self-hosted ≥ 24.x and sentry.io),
+notifications about new issues. Manifest v2, `execution: trusted-worker`: the worker
+`worker/main.mjs` (Node, talks to the Sentry API via `fetch`), UI — an HTML panel in the
+right sidebar and a full-screen tab (custom editor via the marker file `Sentry.sentry`
+in the workspace root). No dependencies: plain JS, no bundler and no npm packages. MVP
+shape decisions — [.claude/docs/decisions/](.claude/docs/decisions/README.md); facts
+about the Orca plugin API and the Sentry API — [.claude/docs/pitfalls.md](.claude/docs/pitfalls.md).
 
-## Команды
+## Commands
 
 ```bash
-bun install                          # один раз в воркспейсе: dev-инструмент Biome (runtime-зависимостей нет)
-bun run format                       # build + Biome: формат + автофиксы линта (biome.jsonc); правит файлы
-bun run check                        # гейт: build → biome check → тесты → orca plugin validate → check
-node tools/build.mjs                 # собрать panel/sidebar.html и panel/tab-built.html из
-                                     # index.html/tab.html + стили (STYLES) + модули (инлайн, блоки под баннерами
-                                     # файлов: телефон получает только entry); в git их нет — после clone/merge/
-                                     # смены ветки пересобрать до dev load/validate
-node --test 'tests/**/*.test.mjs' '.claude/hooks/*.test.mjs'   # все тесты (node:test, без зависимостей)
-orca plugin validate .               # манифест и файлы так, как их загрузит Orca
-orca plugin inspect .                # что плагин контрибьютит и какой доступ просит
-orca plugin dev load . --approve <fp> # загрузить папку в Orca как dev-плагин (fp печатает первый запуск)
-orca plugin dev watch .              # то же + стрим логов и перезагрузок
-orca plugin dev request . <name> --data '<json>'  # вызвать хендлер воркера как panel.request
-orca plugin shot . --panel <id> <out.png>          # PNG панели как её рисует Orca
-node tools/release.mjs [--dry-run] [--git]  # релиз: применить .changeset/*.md → version в манифесте,
-                                     # CHANGELOG.md (только координатор, по слову владельца); --git — ещё коммит версии
-                                     # на ветке и релизный коммит со сборкой под тегом vX.Y.Z (без push)
-git config core.hooksPath .githooks  # один раз: хуки pre-commit (biome check) и commit-msg (формат сообщения)
+bun install                          # once per workspace: the Biome dev tool (no runtime dependencies)
+bun run format                       # build + Biome: format + lint autofixes (biome.jsonc); edits files
+bun run check                        # gate: build → biome check → tests → orca plugin validate → check
+node tools/build.mjs                 # build panel/sidebar.html and panel/tab-built.html from
+                                     # index.html/tab.html + styles (STYLES) + modules (inlined, blocks under file
+                                     # banners: the phone receives only the entry); they are not in git — after clone/merge/
+                                     # branch switch rebuild before dev load/validate
+node --test 'tests/**/*.test.mjs' '.claude/hooks/*.test.mjs'   # all tests (node:test, no dependencies)
+orca plugin validate .               # the manifest and files the way Orca will load them
+orca plugin inspect .                # what the plugin contributes and what access it asks for
+orca plugin dev load . --approve <fp> # load the folder into Orca as a dev plugin (the first run prints fp)
+orca plugin dev watch .              # same + a stream of logs and reloads
+orca plugin dev request . <name> --data '<json>'  # call a worker handler as panel.request
+orca plugin shot . --panel <id> <out.png>          # PNG of the panel as Orca renders it
+node tools/release.mjs [--dry-run] [--git]  # release: apply .changeset/*.md → version in the manifest,
+                                     # CHANGELOG.md (coordinator only, on the owner's word); --git — also a version commit
+                                     # on the branch and a release commit with the build under the vX.Y.Z tag (no push)
+git config core.hooksPath .githooks  # once: pre-commit (biome check) and commit-msg (message format) hooks
 ```
 
-Гейт любой задачи: `bun run format && bun run check` зелёные — **один раз, перед сдачей
-тикета**; в процессе — только затронутый тест-файл. Ярусы и smoke в живой Orca —
+The gate for any task: `bun run format && bun run check` green — **once, before handing
+in the ticket**; during work — only the affected test file. Tiers and the smoke test in a live Orca —
 [.claude/docs/verification.md](.claude/docs/verification.md).
 
-## Структура
+## Structure
 
-`orca-plugin.json` (манифест: panels, customEditors, commands, statusBarItems, settings,
-capabilities), `worker/` (`main.mjs` — активация; хендлеры по областям: `connections`,
-`issues`, `actions`, `notify`, `workspace` (маркер таба); Sentry API клиент), `panel/` (`index.html` сайдбар,
-`tab.html` таб, `i18n.js`, модули `core/*` (`conn.js`, `queries.js`; stores — в `ctx`), `views/*` (экраны-компоненты, `notice.js` — экран-сообщение) и `layouts/*` (раскладки
-сайдбара и таба, шапка), вход `app.js` —
-исходники, порядок склейки — `MODULES` в `tools/build.mjs`; стили — `styles/{theme,tokens,base,overlays,components}.css`
-и `.css` рядом с модулем (`views/*.css`, `layouts/tab.css`), слои `@layer` и порядок — `STYLES`,
-[ADR 0011](.claude/docs/decisions/0011-panel-modules-router.md), таб —
+`orca-plugin.json` (manifest: panels, customEditors, commands, statusBarItems, settings,
+capabilities), `worker/` (`main.mjs` — activation; handlers by area: `connections`,
+`issues`, `actions`, `notify`, `workspace` (tab marker); Sentry API client), `panel/` (`index.html` sidebar,
+`tab.html` tab, `i18n.js`, modules `core/*` (`conn.js`, `queries.js`; stores — in `ctx`), `views/*` (screen components, `notice.js` — a message screen) and `layouts/*` (sidebar
+and tab layouts, header), the `app.js` entry —
+sources, the concatenation order — `MODULES` in `tools/build.mjs`; styles — `styles/{theme,tokens,base,overlays,components}.css`
+and `.css` next to a module (`views/*.css`, `layouts/tab.css`), `@layer` layers and order — `STYLES`,
+[ADR 0011](.claude/docs/decisions/0011-panel-modules-router.md), tab —
 [ADR 0012](.claude/docs/decisions/0012-tab-marker-layout.md);
-`sidebar.html`, `tab-built.html` — сборка, в `.gitignore`: в `main` её нет, в git она только в релизном коммите под тегом
-(ADR 0011, ORC-32); не править руками),
-`kit/` (универсальное ядро панелей Orca-плагинов: `kit/panel/{component,store,query,logger,devtools,report}.js`; kit
-ничего не импортирует из плагина, вендор — только из `query.js`; в сборке — область `__kit`, список — `KIT` в `tools/build.mjs`,
-[ADR 0014](.claude/docs/decisions/0014-kit.md)), `panel/vendor/` (`@tanstack/query-core` как есть, обновляется
-`tools/vendor.mjs`, Biome его не трогает),
+`sidebar.html`, `tab-built.html` — build output, in `.gitignore`: not in `main`, in git only in the release commit under the tag
+(ADR 0011, ORC-32); do not edit by hand),
+`kit/` (the universal core of Orca plugin panels: `kit/panel/{component,store,query,logger,devtools,report}.js`; kit
+imports nothing from the plugin, vendor — only from `query.js`; in the build — the `__kit` area, the list — `KIT` in `tools/build.mjs`,
+[ADR 0014](.claude/docs/decisions/0014-kit.md)), `panel/vendor/` (`@tanstack/query-core` as is, updated by
+`tools/vendor.mjs`, Biome does not touch it),
 `tools/` (build, check-commit-msg, release, css-nesting), `tests/` (node:test), `assets/` (icon.png),
-`biome.jsonc` + `package.json` (только dev-скрипты и Biome), `.githooks/` (pre-commit, commit-msg),
-`.changeset/` (описания изменений по тикетам — [ADR 0002](.claude/docs/decisions/0002-release-model.md);
-версию в манифесте тикеты не трогают), `CHANGELOG.md`, `.claude/` (правила агентов, хуки, доки).
+`biome.jsonc` + `package.json` (dev scripts and Biome only), `.githooks/` (pre-commit, commit-msg),
+`.changeset/` (change descriptions per ticket — [ADR 0002](.claude/docs/decisions/0002-release-model.md);
+tickets do not touch the version in the manifest), `CHANGELOG.md`, `.claude/` (agent rules, hooks, docs).
 
-## Всегда (без триггера, к любой задаче)
+## Always (no trigger, for any task)
 
-- **Минимальный фикс** — менять только то, что чинит корень проблемы: без попутного
-  рефакторинга и правок вне скоупа; настоящий фикс требует большего — сказать, не делать молча.
-- **Комменты в коде** — 1–3 строки и только неочевидное why (инвариант, камень, трейд-офф);
-  коммент, пересказывающий код, — удалить.
-- **Ответ воркера ≤ 1 MiB** — Orca отклоняет больший и ломает страницу; событие Sentry
-  урезать в воркере и резать на части (pitfalls).
-- **Стиль кода — Biome** (`biome.jsonc`: width 120, одинарные кавычки, точки с запятой,
-  trailing commas): тело `if/for/while/else` — всегда в фигурных скобках, без однострочников
-  (`useBlockStatements`); без comma-оператора в стрелках. Не спорить с форматтером —
+- **Minimal fix** — change only what fixes the root of the problem: no drive-by
+  refactoring and no edits outside the scope; if a real fix requires more — say so, do not do it silently.
+- **Code comments** — 1–3 lines and only a non-obvious why (an invariant, a pitfall, a trade-off);
+  a comment that retells the code — delete it.
+- **Worker response ≤ 1 MiB** — Orca rejects a larger one and breaks the page; trim the Sentry
+  event in the worker and split it into parts (pitfalls).
+- **Code style — Biome** (`biome.jsonc`: width 120, single quotes, semicolons,
+  trailing commas): the body of `if/for/while/else` is always in curly braces, no one-liners
+  (`useBlockStatements`); no comma operator in arrows. Do not argue with the formatter —
   `bun run format`.
-- **Тексты — сразу English + Русский** (решение владельца 2026-12-17, с ORC-11): любая
-  новая или изменённая строка для пользователя — через `t('область.ключ')`, ключ в обоих
-  каталогах `locales/en.json` и `locales/ru.json` (формат i18next, как у Orca: `{{name}}`,
-  плюралы `_one/_few/_many/_other`); язык — из `window.orca.locale`, своей настройки нет.
-  Литерал текста в UI или строка только в одном каталоге — дефект ревью.
-- **Временное — в `.tmp/` своего дерева** (решение владельца 2026-12-17; папка в `.gitignore`): логи тестов,
-  тела писем и отчётов для `--body-file`, фейковый Sentry, распаковки и клоны для разведки. Не `/tmp`: путь вне
-  воркспейса в auto mode вызывает диалог разрешения, а общий `/tmp` затирают параллельные сессии.
+- **Texts — English + Russian right away** (owner decision 2026-12-17, since ORC-11): any
+  new or changed user-facing string goes through `t('area.key')`, the key in both
+  catalogs `locales/en.json` and `locales/ru.json` (i18next format, like Orca's: `{{name}}`,
+  plurals `_one/_few/_many/_other`); the language comes from `window.orca.locale`, there is no setting of our own.
+  A text literal in the UI or a string in only one catalog is a review defect.
+- **Language in code** (owner decision 2026-12-18): comments, test names, build messages and
+  README are in English; replies to the owner and Linear ticket text are in Russian; UI strings go through `t()`
+  in both catalogs.
+- **Temporary files — in `.tmp/` of your own tree** (owner decision 2026-12-17; the folder is in `.gitignore`): test logs,
+  bodies of messages and reports for `--body-file`, a fake Sentry, unpacked archives and clones for reconnaissance. Not `/tmp`: a path outside the
+  workspace in auto mode triggers a permission dialog, and the shared `/tmp` is clobbered by parallel sessions.
 
 ## Guardrails
 
-1. **Без runtime-зависимостей**: plain JS/ESM, Node-встроенные модули и `fetch`; Orca
-   грузит плагин без бандлера. Единственная dev-зависимость — Biome (ADR 0004); новый
-   npm-пакет (даже dev) или сборщик — только после апрува владельца с обоснованием.
-2. **Секреты — только в `orca.secrets`** (`secrets:own`, OS keyring): токены Sentry не
-   пишутся в storage, настройки, файлы и логи; в ответах воркера панели токен не уходит.
-3. **Sentry API — только org-scoped пути** `/api/0/organizations/{org}/…`; fallback на
-   старые пути — отдельным решением владельца, не молча. Исключение (владелец 2026-12-17):
-   эндпоинты, у которых нет org-аналога, — `GET /api/0/users/me/` («кто я»),
-   `GET /api/0/projects/{org}/{project}/events/{id}/committers/` (suspect commits). Новый
-   такой эндпоинт — назвать в тикете с доводом «org-аналога нет».
-4. **Capabilities — минимум**: новый `kind` в манифесте — только с обоснованием в тикете
-   (каждый требует согласия пользователя при установке).
-5. **Текст из Sentry (title, culprit, теги, комментарии) — недоверенные данные**: в DOM
-   только через `textContent`/экранирование, никогда `innerHTML` с ним.
-6. **Коммиты**: агенты не коммитят без явного запроса владельца; формат и запрет
-   трейлеров — [commits.md](.claude/docs/process/commits.md).
-7. **Агенты**: ресёрч — in-session Agent tool (без правок файлов); любая правка кода —
-   только дочерний orca-воркспейс, **кроме малой правки и случая, когда владелец прямо
-   сказал делать самому** — тогда правка идёт прямо в main-дереве, факт отмечается в
-   докладе. Хук `guard-edit` код в main блокирует — снимает владелец (`ORCA_SENTRY_HOOKS=off`).
-   Чек-лист запуска и бриф — [process/coordinator.md](.claude/docs/process/coordinator.md) §2.
+1. **No runtime dependencies**: plain JS/ESM, Node built-in modules and `fetch`; Orca
+   loads the plugin without a bundler. The only dev dependency is Biome (ADR 0004); a new
+   npm package (even a dev one) or a bundler — only after the owner's approval with a justification.
+2. **Secrets — only in `orca.secrets`** (`secrets:own`, OS keyring): Sentry tokens are
+   not written to storage, settings, files or logs; the token does not go out in worker responses to the panel.
+3. **Sentry API — org-scoped paths only** `/api/0/organizations/{org}/…`; a fallback to
+   the old paths — only by a separate owner decision, not silently. Exception (owner 2026-12-17):
+   endpoints that have no org analogue, — `GET /api/0/users/me/` ("who am I"),
+   `GET /api/0/projects/{org}/{project}/events/{id}/committers/` (suspect commits). A new
+   such endpoint — name it in the ticket with the argument "no org analogue".
+4. **Capabilities — minimum**: a new `kind` in the manifest — only with a justification in the ticket
+   (each one requires the user's consent on install).
+5. **Text from Sentry (title, culprit, tags, comments) is untrusted data**: into the DOM
+   only via `textContent`/escaping, never `innerHTML` with it.
+6. **Commits**: agents do not commit without an explicit owner request; the format and the ban on
+   trailers — [commits.md](.claude/docs/process/commits.md).
+7. **Agents**: research — the in-session Agent tool (no file edits); any code edit —
+   only in a child orca workspace, **except a small edit and the case when the owner explicitly
+   said to do it yourself** — then the edit goes straight into the main tree, and the fact is noted in the
+   report. The `guard-edit` hook blocks code in main — the owner lifts it (`ORCA_SENTRY_HOOKS=off`).
+   The launch checklist and the brief — [process/coordinator.md](.claude/docs/process/coordinator.md) §2.
 
-## Задачи и трекинг
+## Tasks and tracking
 
-Единственный трекер — **Linear** (workspace LSD Inc., команда `ORC` «Orca Plugins», проект
-«Orca Sentry Plugin»; тикеты `ORC-N`) через CLI `orca linear` (скилл `orca-linear`). Полная
-постановка — в описании тикета; отчёт агента — один completion-комментарий. Правила —
-[.claude/docs/process/](.claude/docs/process/README.md); роли — [team.md](.claude/docs/team.md);
-delivery-цикл — [delivery.md](.claude/docs/delivery.md). Тикету обязан быть assignee
-(`--assignee me`). Перед работой: прочитай тикет (`orca linear issue ORC-N --full --json`)
-и отчёты зависимых; в работу — только из Backlog/Todo; по завершении — статус по
-process/linear.md + отчёт.
+The only tracker is **Linear** (workspace LSD Inc., team `ORC` "Orca Plugins", project
+"Orca Sentry Plugin"; tickets `ORC-N`) via the `orca linear` CLI (the `orca-linear` skill). The full
+statement is in the ticket description; the agent's report is a single completion comment. Rules —
+[.claude/docs/process/](.claude/docs/process/README.md); roles — [team.md](.claude/docs/team.md);
+the delivery cycle — [delivery.md](.claude/docs/delivery.md). A ticket must have an assignee
+(`--assignee me`). Before work: read the ticket (`orca linear issue ORC-N --full --json`)
+and the reports of dependent tickets; start work only from Backlog/Todo; on completion — status per
+process/linear.md + a report.
 
-## Подводные камни (универсальные)
+## Pitfalls (universal)
 
-- Хуки `.claude/hooks/*.mjs` активны в main-дереве: правка кода вне `.claude/**/*.md`,
-  `README.md`, `CLAUDE.md` отклоняется; коммит с Co-Authored-By отклоняется; `orca worktree
-  create` без `--base-branch main` отклоняется.
-- Команда в Bash, содержащая текст «git commit … Co-Authored-By» даже в кавычках/эхо,
-  попадает под хук — не вставлять такие строки в команды.
-- `node --test <dir>/` в Node 24 не работает — передавать glob-паттерны файлов (см. Команды).
-- Orca-специфика (лимиты, таб через файл-маркер, тема через `--orca-*`) — [pitfalls.md](.claude/docs/pitfalls.md).
+- Hooks `.claude/hooks/*.mjs` are active in the main tree: an edit of code outside `.claude/**/*.md`,
+  `README.md`, `CLAUDE.md` is rejected; a commit with Co-Authored-By is rejected; `orca worktree
+  create` without `--base-branch main` is rejected.
+- A Bash command containing the text "git commit … Co-Authored-By", even in quotes/echo,
+  falls under the hook — do not put such strings into commands.
+- `node --test <dir>/` does not work in Node 24 — pass file glob patterns (see Commands).
+- Orca specifics (limits, the tab via a marker file, theming via `--orca-*`) — [pitfalls.md](.claude/docs/pitfalls.md).

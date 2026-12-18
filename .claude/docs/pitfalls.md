@@ -1,280 +1,280 @@
-# Подводные камни: Orca plugin API и Sentry API
+# Pitfalls: the Orca plugin API and the Sentry API
 
-Факты проверены по первоисточникам 2026-12-16 (Orca 1.4.311, host API 1.10; типы
-`/Applications/Orca.app/Contents/Resources/plugins/types/*.d.ts`; схема манифеста
-v2 `docs/schemas/plugins/orca-plugin.v2.schema.json` в репо stablyai/orca; код
-Git Control v0.17.1; docs.sentry.io). Новый камень — отдельная строка в своём
-разделе с датой; не переписывать чужие строки.
+Facts verified against primary sources on 2026-12-16 (Orca 1.4.311, host API 1.10; types
+`/Applications/Orca.app/Contents/Resources/plugins/types/*.d.ts`; the manifest v2 schema
+`docs/schemas/plugins/orca-plugin.v2.schema.json` in the stablyai/orca repo; Git Control
+v0.17.1 code; docs.sentry.io). A new pitfall is a separate line in its own
+section with a date; do not rewrite other people's lines.
 
-## Orca: воркер и панели
+## Orca: worker and panels
 
-- **Ответ хендлера `panels.handle` ≤ 1 MiB UTF-8** — Orca отклоняет больший, и
-  страница панели ломается. Git Control держит `MAX_ANSWER = 960 KiB`, большее режет
-  на части: ответ `{ __parts: { id, count }, part }` + хендлер `answer.part`, панель
-  склеивает. Событие Sentry со стектрейсом, vars и breadcrumbs может превысить —
-  урезать в воркере (оставлять exception/stacktrace/breadcrumbs/request/message,
-  кадры без `vars`) и держать разбиение как страховку.
-- **Ответ — только plain JSON**: `undefined`/`NaN` в поле → Orca отклоняет весь ответ
-  («answered with a non-JSON value»). Прогонять через `JSON.parse(JSON.stringify(x))`.
-- **`panels.post` ≤ 256 KiB и ≤ 200 сообщений / 10 с** — события в панель, не данные.
-- Ошибка с `code` из host error codes (`invalid_params`, `conflict`, `too_large`…)
-  доходит до панели с этим кодом; любая другая — `action_failed`.
-- Воркер с `statusBarItems` в манифесте **запускается при включении плагина и живёт
-  постоянно** — так делается фоновый опрос (уведомления о новых issues). Без них
-  воркер стартует по первому запросу и может быть остановлен.
-- `secrets:own` → `secrets.get/set/delete` поверх OS keyring; `secrets.protection`
-  отвечает `os-keyring | unavailable` (на unavailable `set` падает — показать
-  пользователю, не падать молча). Токены — только сюда.
-- `storage:own` — общий JSON-store воркера и панелей; `onDidChange` слышит записи друг
-  друга.
-- `orca.host.has(method)` — проверять перед методами новее минимальной
+- **A `panels.handle` handler response ≤ 1 MiB UTF-8** — Orca rejects a larger one, and
+  the panel page breaks. Git Control keeps `MAX_ANSWER = 960 KiB` and splits anything larger
+  into parts: the response `{ __parts: { id, count }, part }` + the handler `answer.part`, and the panel
+  stitches them together. A Sentry event with a stack trace, vars and breadcrumbs can exceed it —
+  trim it in the worker (keep exception/stacktrace/breadcrumbs/request/message,
+  frames without `vars`) and keep the splitting as insurance.
+- **The response must be plain JSON only**: `undefined`/`NaN` in a field → Orca rejects the whole response
+  ("answered with a non-JSON value"). Run it through `JSON.parse(JSON.stringify(x))`.
+- **`panels.post` ≤ 256 KiB and ≤ 200 messages / 10 s** — events to the panel, not data.
+- An error with a `code` from the host error codes (`invalid_params`, `conflict`, `too_large`…)
+  reaches the panel with that code; any other becomes `action_failed`.
+- A worker with `statusBarItems` in the manifest **starts when the plugin is enabled and lives
+  permanently** — this is how background polling is done (notifications about new issues). Without them
+  the worker starts on the first request and may be stopped.
+- `secrets:own` → `secrets.get/set/delete` on top of the OS keyring; `secrets.protection`
+  answers `os-keyring | unavailable` (on unavailable `set` fails — show it to the
+  user, do not fail silently). Tokens go here only.
+- `storage:own` — a JSON store shared by the worker and panels; `onDidChange` hears each other's
+  writes.
+- `orca.host.has(method)` — check before methods newer than the minimum
   `engines.orca`.
-- Процессы из воркера (`node:child_process`) доступны — но для Sentry не нужны;
-  `orca` CLI бинарь — `/Applications/Orca.app/Contents/Resources/bin/orca`.
-- (2026-12-16, research/git-control-worker) `export function deactivate()` Orca ждёт до
-  2 с; эталон его не имеет и таймеры не чистит — у нас `deactivate` обязателен
-  (`clearInterval` поллеров). `statusBar.update` переотправлять раз в ~60 с даже без
-  изменений: Orca может потерять элементы при перезагрузке окна. Tooltip ≤ 256 символов.
-  При ошибке `/consent|not enabled/i` от host-метода — повтор через ~10 с (Orca
-  перезапускает плагин).
-- (2026-12-16) Паттерн «новое vs известное» для уведомлений: первый цикл только
-  заполняет известные id без уведомлений; невидимые в ответе записи держать ~24 ч
-  (временный сбой API не делает всё «новым»); настройку читать каждый цикл.
-- (2026-12-16, research/orca-plugin-testing) Тест-кит `orca/testing` (`mockHost`,
-  `mountWorker`) **не проверяет** лимит ответа 1 MiB и plain-JSON — инварианты
-  `JSON.parse(JSON.stringify(x))` и `Buffer.byteLength(...) <= 960*1024` тесты проверяют
-  сами. Тесты, импортирующие `orca/testing`, запускаются только через `orca plugin
-  test .` (или `node --import …/orca-test-register.mjs`); остальные — голым `node --test`.
-- (2026-12-16) `orca plugin check .` HTML-панель (`ui: html`) не проверяет вовсе; для
-  `customEditors[].entry` (наш таб) делает статическую проверку `<script>` (синтаксис,
-  импорты, размер, `eval`). `orca plugin shot --act` для html-панелей отклоняется —
-  автотест HTML без DOM невозможен, логику панели выносить в DOM-независимые модули.
-- (2026-12-17, ORC-8) Воркеру при опросе нужен язык для текста уведомления, а `window.orca.locale` есть только во фрейме:
-  панель передаёт его хендлером `notify.locale` (ADR 0009), воркер рендерит через `panel/i18n.js` + `locales/*.json`. Панель с
-  `whenHidden: keep` на событие воркера список не перезагружает — иначе сброс «N new» произойдёт, пока пользователь не смотрит.
+- Processes from the worker (`node:child_process`) are available — but not needed for Sentry;
+  the `orca` CLI binary — `/Applications/Orca.app/Contents/Resources/bin/orca`.
+- (2026-12-16, research/git-control-worker) Orca waits up to 2 s for `export function deactivate()`;
+  the reference does not have it and does not clean up timers — for us `deactivate` is mandatory
+  (`clearInterval` of the pollers). Re-send `statusBar.update` about every 60 s even without
+  changes: Orca may lose items on a window reload. Tooltip ≤ 256 characters.
+  On a `/consent|not enabled/i` error from a host method — retry in ~10 s (Orca
+  restarts the plugin).
+- (2026-12-16) The "new vs known" pattern for notifications: the first cycle only
+  fills the known ids without notifications; records not visible in the response are kept for ~24 h
+  (a temporary API failure does not make everything "new"); read the setting every cycle.
+- (2026-12-16, research/orca-plugin-testing) The `orca/testing` test kit (`mockHost`,
+  `mountWorker`) **does not check** the 1 MiB response limit and plain JSON — the invariants
+  `JSON.parse(JSON.stringify(x))` and `Buffer.byteLength(...) <= 960*1024` are checked by
+  the tests themselves. Tests that import `orca/testing` run only via `orca plugin
+  test .` (or `node --import …/orca-test-register.mjs`); the rest — with a bare `node --test`.
+- (2026-12-16) `orca plugin check .` does not check an HTML panel (`ui: html`) at all; for
+  `customEditors[].entry` (our tab) it does a static `<script>` check (syntax,
+  imports, size, `eval`). `orca plugin shot --act` is rejected for html panels —
+  an automated test of HTML without a DOM is impossible, so move the panel logic into DOM-independent modules.
+- (2026-12-17, ORC-8) While polling, the worker needs a language for the notification text, and `window.orca.locale` exists only in the frame:
+  the panel passes it with the `notify.locale` handler (ADR 0009), and the worker renders via `panel/i18n.js` + `locales/*.json`. A panel with
+  `whenHidden: keep` does not reload the list on a worker event — otherwise the "N new" reset would happen while the user is not looking.
 
-## Orca: UI, таб, тема
+## Orca: UI, tab, theme
 
-- **Полноэкранный таб открыть «из воздуха» нельзя**: кастомный редактор открывается
-  только файлом. Приём Git Control — файл-маркер в корне workspace (`Git.control`),
-  добавленный в `.git/info/exclude`, затем `editor.open({ workspaceId, path })` или
-  `orca file open <file> --worktree path:<top> --focus --json`. Для нас —
-  `Sentry.sentry` (расширение строчными: phone-клиент матчит регистрозависимо).
-- `workspace.readContext().workspaceId` может не совпасть с id из `workspace.list` —
-  Git Control сопоставляет по терминалам, затем по id, затем по name+branch (только
-  однозначно). Падать с понятным сообщением, если workspace не найден.
-- **Web-клиент Orca (телефон) грузит фрейм одним sandboxed-документом** без доступа к
-  соседним файлам — стили (`STYLES`) и модули (`MODULES`) инлайнятся в HTML build'ом
-  (`tools/build.mjs`); экранировать `</style` и `</script` внутри.
-- (2026-12-17, ORC-21, Orca 1.4.312) Точнее: desktop по умолчанию — isolated frame `orca-plugin-frame://`, отдаёт
-  всю папку плагина (`<script src>`/`import`/`<link>` работают); телефон (RPC `plugins.readPanelEntry`), browser
-  fallback и desktop с `ORCA_PLUGIN_ISOLATED_FRAMES=0` (настройка `experimentalPluginIsolatedFrames`) — только текст
-  entry в `srcdoc` с CSP `default-src 'none'; script-src 'unsafe-inline'`. Смотреть desktop-фрейм — не доказательство
-  для телефона; путь телефона на desktop воспроизводит `ORCA_PLUGIN_ISOLATED_FRAMES=0` (ADR 0011, дополнение ORC-21).
-- Тема приходит CSS-переменными `--orca-background`, `--orca-foreground`,
-  `--orca-destructive` (не классом); светлую тему определять по яркости фона и
-  следить за `MutationObserver` на `<html>` (style/data-theme). Всё остальное —
-  `color-mix` от этих двух. (ORC-16) Вся палитра — `panel/styles/theme.css` (слой `theme`, `--orca-*` только там;
-  светлая — `html.light`), определение светлой темы и все подписки на смену — `initTheme()` в `panel/core/theme.js`.
-  Неслоёные стили хоста сильнее любых наших `@layer`: шаблон фрейма вставляет без слоя
-  `:where(html.light){color-scheme:light}`/`:where(html.dark){…}` (и `--orca-*`), так что `color-scheme` из `theme.css`
-  фактически задаёт класс хоста на `<html>` (ADR 0011 §4).
-- Панель: `ui: "html"` по умолчанию; `whenHidden: "keep"` сохраняет страницу между
-  скрытиями (не полагаться на `visibilitychange`). `components`-панели для нас не
-  подходят — нужна своя вёрстка стектрейса.
-- В панели: `window.orca.plugin.request(name, input, { timeoutMs })`; запасной —
-  `window.orca.host.call('plugin.request', …)`. В табе доступен
-  `window.orca.document.get()` (содержимое файла-маркера).
-- (2026-12-17, ORC-3) События воркера (`panels.post`) панель слушает через
-  `window.orca.plugin.on(name, fn)` — не `window.orca.on` (там frame-события вроде `theme`).
-- (2026-12-17, ORC-11) Язык Orca — `window.orca.locale` (BCP-47, `readonly`, `orca-frame.d.ts`); события смены нет
-  (только `theme`) — читать при загрузке фрейма, смена языка видна после перезагрузки панели. В воркере локали нет вовсе;
-  в манифесте v2 нет локализации строк плагина (`description`/`title`/settings — одним языком, у нас английский).
-  До панели из брошенной ошибки воркера надёжно доходят только host-`code` и `message`: кастомный `code` Orca заменяет
-  на `action_failed`, дополнительные поля не гарантированы — стабильный код ошибки несёт префикс `[code] ` в `message`
+- **A full-screen tab cannot be opened "out of thin air"**: a custom editor opens
+  only through a file. The Git Control trick is a marker file in the workspace root (`Git.control`),
+  added to `.git/info/exclude`, then `editor.open({ workspaceId, path })` or
+  `orca file open <file> --worktree path:<top> --focus --json`. For us —
+  `Sentry.sentry` (the extension in lowercase: the phone client matches case-sensitively).
+- `workspace.readContext().workspaceId` may not match the id from `workspace.list` —
+  Git Control matches by terminals, then by id, then by name+branch (only
+  unambiguously). Fail with a clear message if the workspace is not found.
+- **The Orca web client (phone) loads the frame as a single sandboxed document** without access to
+  neighboring files — styles (`STYLES`) and modules (`MODULES`) are inlined into the HTML by the build
+  (`tools/build.mjs`); escape `</style` and `</script` inside.
+- (2026-12-17, ORC-21, Orca 1.4.312) More precisely: desktop by default is an isolated frame `orca-plugin-frame://` that serves
+  the whole plugin folder (`<script src>`/`import`/`<link>` work); the phone (RPC `plugins.readPanelEntry`), the browser
+  fallback and desktop with `ORCA_PLUGIN_ISOLATED_FRAMES=0` (the `experimentalPluginIsolatedFrames` setting) — only the text of the
+  entry in `srcdoc` with CSP `default-src 'none'; script-src 'unsafe-inline'`. Looking at the desktop frame is not proof
+  for the phone; the phone path on desktop is reproduced by `ORCA_PLUGIN_ISOLATED_FRAMES=0` (ADR 0011, ORC-21 addendum).
+- The theme arrives as CSS variables `--orca-background`, `--orca-foreground`,
+  `--orca-destructive` (not as a class); detect the light theme by the background's brightness and
+  watch with a `MutationObserver` on `<html>` (style/data-theme). Everything else is
+  `color-mix` of these two. (ORC-16) The whole palette is `panel/styles/theme.css` (the `theme` layer, `--orca-*` only there;
+  light is `html.light`), the light-theme detection and all subscriptions to its change are `initTheme()` in `panel/core/theme.js`.
+  The host's unlayered styles beat any of our `@layer`s: the frame template inserts without a layer
+  `:where(html.light){color-scheme:light}`/`:where(html.dark){…}` (and `--orca-*`), so the `color-scheme` from `theme.css`
+  is actually set by the host's class on `<html>` (ADR 0011 §4).
+- Panel: `ui: "html"` by default; `whenHidden: "keep"` preserves the page between
+  hides (do not rely on `visibilitychange`). `components` panels do not suit
+  us — we need our own stack trace markup.
+- In the panel: `window.orca.plugin.request(name, input, { timeoutMs })`; the fallback is
+  `window.orca.host.call('plugin.request', …)`. In the tab `window.orca.document.get()`
+  is available (the content of the marker file).
+- (2026-12-17, ORC-3) The panel listens to worker events (`panels.post`) via
+  `window.orca.plugin.on(name, fn)` — not `window.orca.on` (that has frame events like `theme`).
+- (2026-12-17, ORC-11) The Orca language is `window.orca.locale` (BCP-47, `readonly`, `orca-frame.d.ts`); there is no change event
+  (only `theme`) — read it on frame load, a language change is visible after the panel reloads. The worker has no locale at all;
+  manifest v2 has no localization of plugin strings (`description`/`title`/settings — one language, English for us).
+  Of a thrown worker error, only the host `code` and `message` reliably reach the panel: Orca replaces a custom `code`
+  with `action_failed`, extra fields are not guaranteed — a stable error code is carried by the `[code] ` prefix in `message`
   (ADR 0007).
-- `shell.openExternal` — только по клику/нажатию в фрейме, desktop; для чужого
-  хоста Orca спросит пользователя (`opened: false` при отказе).
-- (2026-12-17, ORC-6) У воркспейсов Orca (git worktree) `.git` — **файл** `gitdir: …/.git/worktrees/<name>`: exclude
-  лежит в общем каталоге (`gitdir` → `commondir` → `info/exclude`), а не в `<root>/.git/info/`. Удаление файла не
-  закрывает открытый таб, после `dev reload` таб восстанавливается из файла. Cmd/Ctrl-`keydown` во фрейме таба Orca
-  пересылает хосту (`editor.keydown`) без `preventDefault`. `workspaceId` из `readContext` (воркер и фрейм) и id из
-  `workspace.list` — одного вида `identity:wt2:local:<uuid>` (ADR 0012).
-- (2026-12-17, ORC-6) Smoke таба: `dev request . tab.open` резолвит workspace по **текущему фокусу Orca** — перед
-  **каждым** вызовом `orca worktree activate --worktree path:<свой>` и сверка `orca worktree show --worktree active`,
-  а не один раз перед серией (фокус переключают владелец и другие агенты — маркер уйдёт в чужой workspace). Когда
-  dev-папка плагина = workspace, запись маркера вызывает dev reload и фрейм таба перемонтируется, а `shot --editor`
-  монтирует новый фрейм на каждый снимок — живое событие (`tab.show`) так не проверить; живой таб виден в
+- `shell.openExternal` — only on a click/press in the frame, desktop; for a foreign
+  host Orca asks the user (`opened: false` on refusal).
+- (2026-12-17, ORC-6) For Orca workspaces (git worktrees) `.git` is a **file** `gitdir: …/.git/worktrees/<name>`: the exclude
+  lives in the common directory (`gitdir` → `commondir` → `info/exclude`), not in `<root>/.git/info/`. Deleting the file does not
+  close an open tab; after `dev reload` the tab is restored from the file. Orca forwards Cmd/Ctrl-`keydown` in the tab frame
+  to the host (`editor.keydown`) without `preventDefault`. The `workspaceId` from `readContext` (worker and frame) and the id from
+  `workspace.list` are of the same form `identity:wt2:local:<uuid>` (ADR 0012).
+- (2026-12-17, ORC-6) Tab smoke: `dev request . tab.open` resolves the workspace by **Orca's current focus** — before
+  **each** call, `orca worktree activate --worktree path:<your own>` and check `orca worktree show --worktree active`,
+  not once before a series (focus is switched by the owner and other agents — the marker would go to someone else's workspace). When
+  the plugin's dev folder = the workspace, writing the marker triggers a dev reload and the tab frame is remounted, and `shot --editor`
+  mounts a new frame for every snapshot — a live event (`tab.show`) cannot be checked this way; the live tab is visible in
   `shot --window`.
-- (2026-12-17, ORC-14) `editor.open` хоста строку не принимает — позиция только через CLI `orca file open <абс. путь>
-  --worktree path:<корень> --line N --column M --focus --json` (из воркера через `execFile` работает, ответ
-  `{ ok, result: { relativePath, opened } }`). Путь CLI Orca кладёт своим процессам в `ORCA_CLI_COMMAND` /
-  `ORCA_CLI_BIN_DIR` (macOS: `…/Orca.app/Contents/Resources/bin/orca`). `dev request . frame.open` резолвит workspace
-  по фокусу Orca, как `tab.open` (ADR 0013).
-- Иконки панелей/status bar — фиксированный enum (`bug`, `bell`, `layers`…) или
-  инлайн SVG-path (`engines.orca >= 1.4.274`).
+- (2026-12-17, ORC-14) The host's `editor.open` does not accept a string — a position only via the CLI `orca file open <abs. path>
+  --worktree path:<root> --line N --column M --focus --json` (works from the worker via `execFile`, the response is
+  `{ ok, result: { relativePath, opened } }`). Orca puts the CLI path for its processes in `ORCA_CLI_COMMAND` /
+  `ORCA_CLI_BIN_DIR` (macOS: `…/Orca.app/Contents/Resources/bin/orca`). `dev request . frame.open` resolves the workspace
+  by Orca's focus, like `tab.open` (ADR 0013).
+- Panel/status bar icons are a fixed enum (`bug`, `bell`, `layers`…) or
+  an inline SVG path (`engines.orca >= 1.4.274`).
 
-## Orca: манифест и установка
+## Orca: manifest and installation
 
-- Формат 2 требует `engines.orca >= 1.4.245`; `statusBarItems`, `workspace:write`,
-  `agent:launch`, `terminal:read` — `>= 1.4.248`; поднимать до «Since» самого нового
-  поля. `publisher` не писать: его выводит Orca из владельца репозитория (`local` для
-  папки).
-- `id` — kebab-case; установочный ключ `<publisher>.<id>`. Ключи `stablyai.*`,
-  `orca-*` зарезервированы.
-- `contributes.events` — максимум 5; `hooks` — 8.
-- (2026-12-16, ORC-2) `whenHidden: keep` у панели требует `engines.orca >= 1.4.291` —
-  `orca plugin validate` отклоняет меньшее; у нас `>=1.4.291`.
-- (2026-12-16) `orca plugin shot … --theme light` для html-панелей **не меняет** тему
-  фрейма (снимок остаётся тёмным и у эталона Git Control) — светлую тему проверять в
-  живой Orca с переключённой темой приложения.
-- (2026-12-16) `orca plugin shot` принимает только ключ плагина (`local.sentry`),
-  не путь; dev-плагин загружен из одной папки — перед удалением воркспейса, из которого
-  он грузился, `orca plugin dev unload local.sentry`.
-- (2026-12-18, ORC-34) Смена `id` (`orca-sentry` → `sentry`) меняет ключ плагина `local.orca-sentry` → `local.sentry`
-  и сбрасывает dev-хранилище и секреты: подключения и токены добавляются заново (<owner-conn> — владелец вручную).
-- Dev-цикл: `orca plugin dev load <dir> --approve <fp>`; изменение capabilities
-  требует нового fingerprint; `dev watch` стримит логи и перезагрузки; `dev request`
-  зовёт хендлер без панели.
-- (2026-12-17, ORC-3) Fingerprint dev-загрузки привязан к `contentIdentity: dev:<путь
-  папки>` — каждый новый воркспейс даёт новый fp при неизменных манифесте и доступе.
-  Правки кода внутри той же папки нового одобрения не требуют; координатор перед
-  одобрением сверяет список доступа в `orca plugin dev load <dir> --json` (без `--approve`).
-- (2026-12-17, ORC-4) Dev-загрузка из воркспейса работает на **том же storage/secrets ключа
-  `local.sentry`**, что и плагин владельца: в `connections.list` видны его реальные подключения, а
-  `dev request … issues.list|projects.list` без `connectionId` идёт в его активный Sentry. В smoke передавать
-  `connectionId` явно; если для снимка меняли активное, вернуть прежний `activeId` до `connections.delete`.
-- (2026-12-17, ORC-4) `orca plugin shot` html-панели с `whenHidden: keep` снимает уже открытую страницу: повторный
-  `dev load` без правок её не перезагружает, `visibilitychange` при съёмке не приходит — рефреш для снимка
-  вызывать событием воркера (например, `connections.setActive` → `connections.changed`).
-- (2026-12-17) **`orca plugin install <папка>` / UI «Local folder» копирует и хэширует все файлы,
-  кроме корневого `.git/`** — `node_modules/` входит, а симлинк `node_modules/.bin/biome` от
-  `bun install` даёт «unsafe file path or symlink» (то же у `plugin inspect`). Ignore-механизма
-  и списка файлов в манифесте нет. `dev load` пропускает `node_modules/`, `.orca/`, `.git/`.
-  Ставить из папки — только снимок `git archive <тег> | tar -x -C <dir>`; штатно — по Git URL с тега.
-- (2026-12-17, ORC-32) **Сборка панели (`panel/sidebar.html`, `panel/tab-built.html`) не в `main`** — в
-  `.gitignore`. Установка Orca (Git URL, каталог) берёт файлы коммита без шага сборки, поэтому
-  `orca plugin install owner/repo` из `main` падает (entry нет), а с тега `vX.Y.Z` работает: релизный коммит
-  делает `node tools/release.mjs --git` ([ADR 0011](decisions/0011-panel-modules-router.md), дополнение ORC-21).
-  Ветка воркспейса и свежий clone без `node tools/build.mjs` — без панели: `orca plugin validate`/`dev load`
-  жалуются на отсутствующий entry. `git switch` с релизного коммита на ветку удаляет страницы с диска (были
-  отслеживаемыми) — release.mjs пересобирает их сам.
-- (2026-12-17, ORC-8) Dev-папка на ключ одна: пока ключ занят папкой воркспейса, `dev load`/`dev reload` другой
-  папки с тем же ключом падает `plugin_invalid … no plugin found`. Возврат на main при приёмке — сначала
-  `orca plugin dev unload <папка воркспейса>`, затем `dev load <main>`.
+- Format 2 requires `engines.orca >= 1.4.245`; `statusBarItems`, `workspace:write`,
+  `agent:launch`, `terminal:read` — `>= 1.4.248`; raise to the "Since" of the newest
+  field. Do not write `publisher`: Orca derives it from the repository owner (`local` for
+  a folder).
+- `id` is kebab-case; the install key is `<publisher>.<id>`. The keys `stablyai.*`,
+  `orca-*` are reserved.
+- `contributes.events` — at most 5; `hooks` — 8.
+- (2026-12-16, ORC-2) A panel's `whenHidden: keep` requires `engines.orca >= 1.4.291` —
+  `orca plugin validate` rejects less; ours is `>=1.4.291`.
+- (2026-12-16) `orca plugin shot … --theme light` for html panels **does not change** the frame's
+  theme (the snapshot stays dark, in the Git Control reference too) — check the light theme in a
+  live Orca with the app theme switched.
+- (2026-12-16) `orca plugin shot` accepts only the plugin key (`local.sentry`),
+  not a path; a dev plugin is loaded from a single folder — before deleting the workspace it
+  was loaded from, `orca plugin dev unload local.sentry`.
+- (2026-12-18, ORC-34) Changing the `id` (`orca-sentry` → `sentry`) changes the plugin key `local.orca-sentry` → `local.sentry`
+  and resets the dev storage and secrets: connections and tokens are added anew (<owner-conn> — by the owner, manually).
+- The dev cycle: `orca plugin dev load <dir> --approve <fp>`; a change in capabilities
+  requires a new fingerprint; `dev watch` streams logs and reloads; `dev request`
+  calls a handler without a panel.
+- (2026-12-17, ORC-3) The dev-load fingerprint is tied to `contentIdentity: dev:<folder
+  path>` — every new workspace gives a new fp with the manifest and access unchanged.
+  Code edits inside the same folder do not require a new approval; before
+  approving, the coordinator checks the access list in `orca plugin dev load <dir> --json` (without `--approve`).
+- (2026-12-17, ORC-4) A dev load from a workspace works on the **same storage/secrets of the `local.sentry` key**
+  as the owner's plugin: `connections.list` shows their real connections, and
+  `dev request … issues.list|projects.list` without `connectionId` goes to their active Sentry. In smoke pass
+  `connectionId` explicitly; if the active one was changed for a snapshot, restore the previous `activeId` before `connections.delete`.
+- (2026-12-17, ORC-4) `orca plugin shot` of an html panel with `whenHidden: keep` captures the already open page: a repeated
+  `dev load` without edits does not reload it, `visibilitychange` does not arrive during capture — trigger the refresh for a snapshot
+  with a worker event (for example, `connections.setActive` → `connections.changed`).
+- (2026-12-17) **`orca plugin install <folder>` / the "Local folder" UI copies and hashes all files
+  except the root `.git/`** — `node_modules/` is included, and the symlink `node_modules/.bin/biome` from
+  `bun install` gives "unsafe file path or symlink" (same for `plugin inspect`). There is no ignore mechanism
+  and no file list in the manifest. `dev load` skips `node_modules/`, `.orca/`, `.git/`.
+  Install from a folder only from a snapshot `git archive <tag> | tar -x -C <dir>`; the regular way is by Git URL from a tag.
+- (2026-12-17, ORC-32) **The panel build (`panel/sidebar.html`, `panel/tab-built.html`) is not in `main`** — it is in
+  `.gitignore`. Orca's install (Git URL, directory) takes the commit's files without a build step, so
+  `orca plugin install owner/repo` from `main` fails (no entry), and from the tag `vX.Y.Z` works: the release commit
+  is made by `node tools/release.mjs --git` ([ADR 0011](decisions/0011-panel-modules-router.md), ORC-21 addendum).
+  A workspace branch and a fresh clone without `node tools/build.mjs` have no panel: `orca plugin validate`/`dev load`
+  complain about the missing entry. `git switch` from the release commit to a branch deletes the pages from disk (they were
+  tracked) — release.mjs rebuilds them itself.
+- (2026-12-17, ORC-8) The dev folder per key is one: while the key is occupied by a workspace folder, `dev load`/`dev reload` of another
+  folder with the same key fails with `plugin_invalid … no plugin found`. Returning to main at acceptance — first
+  `orca plugin dev unload <workspace folder>`, then `dev load <main>`.
 
 ## Sentry API
 
-- Base: `<host>/api/0/`; auth `Authorization: Bearer <token>`. Регионы sentry.io
-  (`us.sentry.io`, `de.sentry.io`) — просто другой host в подключении.
-- Список: `GET organizations/{org}/issues/?query=…&project=…&environment=…&statsPeriod
-  =…&sort=date|new|freq|user|trends|recommended&limit≤100&cursor=…`; `query` по
-  умолчанию `is:unresolved`, пустая строка = всё; `project=-1` = все. Пагинация —
-  заголовок `Link` (`rel="next"; results="true|false"; cursor="…"`), не тело.
+- Base: `<host>/api/0/`; auth `Authorization: Bearer <token>`. The sentry.io regions
+  (`us.sentry.io`, `de.sentry.io`) are simply another host in the connection.
+- List: `GET organizations/{org}/issues/?query=…&project=…&environment=…&statsPeriod
+  =…&sort=date|new|freq|user|trends|recommended&limit≤100&cursor=…`; `query` defaults to
+  `is:unresolved`, an empty string = everything; `project=-1` = all. Pagination is the
+  `Link` header (`rel="next"; results="true|false"; cursor="…"`), not the body.
   Scope `event:read`.
-- Детали: `GET organizations/{org}/issues/{id}/` (activity, firstRelease, tags,
-  stats); комментарии `…/issues/{id}/notes/`; активность `…/issues/{id}/activities/`.
-- Событие: `GET organizations/{org}/issues/{id}/events/{latest|oldest|recommended|
-  <eventId>}/` → `entries` (exception/stacktrace с `context`, breadcrumbs, request),
-  `tags`, `user`, `previousEventID`/`nextEventID` (`collapse=adjacentEvents` их
-  отключает); `llmFormat=json|markdown|xml` добавляет поле `formatted` — основа
-  для «Fix with AI» (этап 3).
-- Действия: `PUT organizations/{org}/issues/?id=A&id=B` с телом `status:
+- Details: `GET organizations/{org}/issues/{id}/` (activity, firstRelease, tags,
+  stats); comments `…/issues/{id}/notes/`; activity `…/issues/{id}/activities/`.
+- Event: `GET organizations/{org}/issues/{id}/events/{latest|oldest|recommended|
+  <eventId>}/` → `entries` (exception/stacktrace with `context`, breadcrumbs, request),
+  `tags`, `user`, `previousEventID`/`nextEventID` (`collapse=adjacentEvents` turns them
+  off); `llmFormat=json|markdown|xml` adds a `formatted` field — the basis
+  for "Fix with AI" (stage 3).
+- Actions: `PUT organizations/{org}/issues/?id=A&id=B` with the body `status:
   resolved|unresolved|ignored|resolvedInNextRelease`, `statusDetails` (`inNextRelease`,
   `inRelease`, `inCommit`, `ignoreDuration`, `ignoreCount`…), `substatus:
   archived_until_escalating|archived_forever|…`, `assignedTo: user:<id>|team:<id>`,
-  `priority`, `isBookmarked`, `hasSeen`, `merge`, `discard`. **Без `id` статусные
-  апдейты применяются ко всем issues по фильтру** — всегда передавать `id`. Scope
-  `event:write`; до 1000 id за раз.
-- Справочники: `organizations/{org}/projects/` (scope `org:read`), `…/members/`
-  (`member:read`; `user.id` — то, что нужно для `assignedTo`), `…/teams/`.
-  «Assign to me» — `users/me/` → `user:<id>`.
-- Старые self-hosted (< 2023) не знают org-scoped путей `…/issues/{id}/…` — fallback
-  на `/api/0/issues/{id}/` только отдельным решением (guardrail 3). У владельца
+  `priority`, `isBookmarked`, `hasSeen`, `merge`, `discard`. **Without `id`, status
+  updates apply to all issues matching the filter** — always pass `id`. Scope
+  `event:write`; up to 1000 ids at a time.
+- Reference data: `organizations/{org}/projects/` (scope `org:read`), `…/members/`
+  (`member:read`; `user.id` is what `assignedTo` needs), `…/teams/`.
+  "Assign to me" — `users/me/` → `user:<id>`.
+- Old self-hosted (< 2023) does not know the org-scoped paths `…/issues/{id}/…` — a fallback
+  to `/api/0/issues/{id}/` only by a separate decision (guardrail 3). The owner has
   self-hosted ≥ 24.x.
-- Лимиты: при опросе уведомлений не чаще раза в минуту на подключение.
-  (Уточнение 2026-12-16, research/sentry-api-mvp:) на 429 Sentry **не ставит
-  `Retry-After`** — читать `X-Sentry-Rate-Limit-Reset` (unix seconds UTC) и
-  `-Remaining`; тело `{"detail": "…too frequently. Limit is N requests in W seconds"}`.
-- (2026-12-16) **Organization Auth Token `sntrys_…` для issues не годится** — у него
-  единственный scope `org:ci` → 403. Нужен Personal Token `sntryu_…` (с ним работают
-  `users/me`, `assigned:me`, `hasSeen/isBookmarked`) или Internal Integration token
-  (64 hex без префикса; «me»-функции недоступны — `users/me` → 403 «requires a
-  user»). Минимум scopes: `event:read`, `event:write`, `org:read`, `member:read`,
-  `project:read`. Предупреждать при вводе `sntrys_`.
-- (2026-12-16) Проверка подключения: `GET /api/0/` (без org) → `{ user|null,
-  auth.scopes }` — проверяет токен и scopes; затем `GET organizations/{org}/?detailed=0`.
-  Org не найдена → 404; нет членства/scope → 403 без различимого текста. Версию
-  self-hosted через API узнать нельзя.
-- (2026-12-16) Тело ошибки: `detail` — строка **или объект** `{code, message, extra}`
-  (`sso-required`, `2fa-required`, `user-required`…) — парсер принимает оба.
-- (2026-12-16) Список: `count` — строка; `stats` приходят по умолчанию за `24h`
-  (`groupStatsPeriod=""` или `collapse=stats` отключает — дешевле для опроса
-  уведомлений); `environment` — параметр endpoint'а, не токен query; `is:unhandled` нет —
-  `error.unhandled:true`. Событие: `environment` только тег; frames **oldest-first** —
-  для показа переворачивать (кроме python); `collapse=adjacentEvents` отключает
-  prev/next. `substatus`/`priority` на ранних 24.x могут отсутствовать — optional.
-- (2026-12-17, ORC-5) Строка `context` кадра минифицированного JS может быть очень длинной (контракт API длину не
-  ограничивает; на реальных событиях не проверено) — `trim-event` режет и её (300 символов), а не только `vars`,
-  breadcrumbs и `request.data`; урезанное считается в `truncated` (ADR 0008).
-- (2026-12-17, ORC-10) `scopes` в storage — снимок на момент последней «Проверить» (`checkedAt`):
-  у Internal Integration scopes редактируются в Sentry без смены токена, и снимок устаревает молча.
-  Поэтому `can()` — только для дизейбла в UI; 403 от Sentry на действие обрабатывать всё равно
+- Limits: when polling for notifications, no more than once a minute per connection.
+  (Clarification 2026-12-16, research/sentry-api-mvp:) on 429 Sentry **does not set
+  `Retry-After`** — read `X-Sentry-Rate-Limit-Reset` (unix seconds UTC) and
+  `-Remaining`; the body `{"detail": "…too frequently. Limit is N requests in W seconds"}`.
+- (2026-12-16) **An Organization Auth Token `sntrys_…` does not work for issues** — its
+  only scope is `org:ci` → 403. A Personal Token `sntryu_…` is needed (`users/me`, `assigned:me`, `hasSeen/isBookmarked`
+  work with it) or an Internal Integration token
+  (64 hex without a prefix; the "me" functions are unavailable — `users/me` → 403 "requires a
+  user"). Minimum scopes: `event:read`, `event:write`, `org:read`, `member:read`,
+  `project:read`. Warn when `sntrys_` is entered.
+- (2026-12-16) Connection check: `GET /api/0/` (without an org) → `{ user|null,
+  auth.scopes }` — checks the token and scopes; then `GET organizations/{org}/?detailed=0`.
+  Org not found → 404; no membership/scope → 403 with no distinguishable text. The self-hosted
+  version cannot be learned through the API.
+- (2026-12-16) Error body: `detail` is a string **or an object** `{code, message, extra}`
+  (`sso-required`, `2fa-required`, `user-required`…) — the parser accepts both.
+- (2026-12-16) List: `count` is a string; `stats` arrive by default for `24h`
+  (`groupStatsPeriod=""` or `collapse=stats` turns it off — cheaper for notification
+  polling); `environment` is an endpoint parameter, not a query token; there is no `is:unhandled` —
+  `error.unhandled:true`. Event: `environment` is only a tag; frames are **oldest-first** —
+  reverse them for display (except python); `collapse=adjacentEvents` turns off
+  prev/next. `substatus`/`priority` may be absent on early 24.x — optional.
+- (2026-12-17, ORC-5) A frame's `context` line of minified JS can be very long (the API contract does not
+  limit the length; not verified on real events) — `trim-event` trims it too (300 characters), not only `vars`,
+  breadcrumbs and `request.data`; what is trimmed is counted in `truncated` (ADR 0008).
+- (2026-12-17, ORC-10) `scopes` in storage is a snapshot as of the last "Check" (`checkedAt`):
+  for an Internal Integration the scopes are edited in Sentry without changing the token, and the snapshot goes stale silently.
+  So `can()` is only for disabling in the UI; a 403 from Sentry on an action must still be handled
   (ADR 0006).
-- (2026-12-17, ORC-7) Bulk `PUT …/issues/?id=…` отвечает **только применёнными полями** (`status`, `statusDetails`,
-  `assignedTo`-актор…), не списком issues — актуальное состояние issue после действия надо перечитать
-  `GET …/issues/{id}/` (ADR 0010). `members/` отдаёт и приглашённых без аккаунта (`user: null`) — назначить их нельзя.
-- (2026-12-17, ORC-22) График issue — `GET organizations/{org}/events-stats/?query=issue.id:{id}&yAxis=count()&yAxis=count_unique(user)&statsPeriod=…&interval=…&project=-1&dataset=errors` (по исходникам Sentry 24.8): два `yAxis` → ответ `{ "count()": { data: [[сек, [{count}]]…] }, "count_unique(user)": {…} }` (при одном — `{ data }` без обёртки); пустая корзина — значение `[]`; неверный `interval` Sentry молча заменяет своим; без `partial=1` текущая незаполненная корзина отрезается (у свежей issue «нет событий» при живом итоге). Без `project` берутся только проекты пользователя, `-1` — все доступные. Уникальных пользователей по корзинам не сложить — итог за период даёт `GET …/events/?field=count()&field=count_unique(user)&per_page=1` (`data[0]`). `dataset=errors` только для `issueCategory: error` (и отсутствующей), для остальных — `issuePlatform`, иначе ряды пустые. `events-timeseries` — новый эндпоинт, на self-hosted 24.x его нет.
+- (2026-12-17, ORC-7) The bulk `PUT …/issues/?id=…` responds **with the applied fields only** (`status`, `statusDetails`,
+  the `assignedTo` actor…), not a list of issues — the issue's current state after an action must be re-read with
+  `GET …/issues/{id}/` (ADR 0010). `members/` also returns invited people without an account (`user: null`) — they cannot be assigned.
+- (2026-12-17, ORC-22) The issue chart — `GET organizations/{org}/events-stats/?query=issue.id:{id}&yAxis=count()&yAxis=count_unique(user)&statsPeriod=…&interval=…&project=-1&dataset=errors` (from the Sentry 24.8 sources): two `yAxis` → the response `{ "count()": { data: [[sec, [{count}]]…] }, "count_unique(user)": {…} }` (with one — `{ data }` without a wrapper); an empty bucket is the value `[]`; Sentry silently replaces an invalid `interval` with its own; without `partial=1` the current unfilled bucket is cut off (a fresh issue shows "no events" with a live total). Without `project` only the user's projects are taken, `-1` — all available. Unique users cannot be summed over buckets — the total for the period is given by `GET …/events/?field=count()&field=count_unique(user)&per_page=1` (`data[0]`). `dataset=errors` only for `issueCategory: error` (and absent), for the others — `issuePlatform`, otherwise the series are empty. `events-timeseries` is a new endpoint, absent on self-hosted 24.x.
 
-## @tanstack/query-core (вендор панели, ADR 0014)
+## @tanstack/query-core (panel vendor, ADR 0014)
 
-- (2026-12-17, ORC-23; документация v5 через context7, на 5.108.8 подтвердить в ORC-25) Ванильный `QueryClient`
-  подписывается на `focusManager`/`onlineManager` только после `client.mount()`. `focusManager` по умолчанию слушает
-  **только `visibilitychange`** — при `whenHidden: keep` его может не быть; свой слушатель — `setEventListener`, где
-  колбэк без аргумента переоценивает фокус и будит наблюдателей, а `false` ставит повторы на паузу (blur фрейма в
-  Orca — не повод). `networkMode` по умолчанию `'online'` смотрит `navigator.onLine` фрейма — для запросов к воркеру
-  по IPC это ложный сигнал, нужен `'always'`. В Node `isServer === true`: `gcTime` по умолчанию `Infinity`.
-- (2026-12-17, ORC-25; подтверждено на 5.108.8) `client.mount()` обязателен; `isServer === true` в Node, так что
-  `gcTime` по умолчанию `Infinity` и таймеров сборки мусора нет. Камни обёртки (`kit/panel/query.js`): слушатели
-  `QueryObserver` зовутся **синхронно**, в том числе изнутри `subscribe`, — kit оборачивает их в
-  `notifyManager.batchCalls`; `undefined` в опциях наблюдателя перекрывает умолчания клиента (`staleTime: undefined` →
-  0) — пустые поля выбрасываются; `refetch`/`fetchNextPage` с `cancelRefetch: true` по умолчанию отменяют идущий запрос —
-  kit передаёт `false` (двойной клик не плодит запросы); `MutationObserver` держит мутацию с `variables` в
-  `MutationCache`, пока он к ней привязан, а `gcTime: 0` этого не меняет (и вместе с `reset` зацикливает `scheduleGc` у
-  идущей мутации) — для `secret: true` kit убирает запись из кеша на `success`/`error`, `variables` при этом живут в памяти
-  наблюдателя до `reset`/следующего `mutate`/`destroy` компонента (в storage, файлы и логи не попадают); колбэки мутаций в 5.108 получают последним аргументом контекст клиента (kit подменяет его
-  на себя). `fetching`/`mutating` доставляют первое значение асинхронно (состояние на момент доставки), далее — при изменении.
-- (2026-12-17, ORC-24) Сборка вендора (`bundleVendor`, `tools/build.mjs`) понимает только форму ESM из
-  `build/modern` 5.108.8: одностроч/многострочные `import { a, b as c } from "./x.js";` и `export { a, b as c };`
-  (классы — `var X = class`, без `export const`/`export *`); другая форма в новой версии — ошибка сборки, не молчание.
-  Деструктуризация импорта — снимок: build допускает в экспортах только `const`/`function`/`class`/`var X = class|function|{`. Граф файлов пакета без
-  циклов, все 23 файла достижимы из `index.js`. Документ панели с вендором ~382 KB (было ~202 KB), тест держит ≤ 768 KiB.
+- (2026-12-17, ORC-23; v5 documentation via context7, to be confirmed on 5.108.8 in ORC-25) The vanilla `QueryClient`
+  subscribes to `focusManager`/`onlineManager` only after `client.mount()`. `focusManager` by default listens
+  **only to `visibilitychange`** — with `whenHidden: keep` it may not arrive; your own listener — `setEventListener`, where
+  a callback without an argument re-evaluates focus and wakes the observers, and `false` pauses retries (a frame blur in
+  Orca is not a reason). The default `networkMode` `'online'` looks at the frame's `navigator.onLine` — for requests to the worker
+  over IPC that is a false signal, `'always'` is needed. In Node `isServer === true`: the default `gcTime` is `Infinity`.
+- (2026-12-17, ORC-25; confirmed on 5.108.8) `client.mount()` is mandatory; `isServer === true` in Node, so
+  the default `gcTime` is `Infinity` and there are no garbage-collection timers. Wrapper pitfalls (`kit/panel/query.js`): the
+  `QueryObserver` listeners are called **synchronously**, including from inside `subscribe` — kit wraps them in
+  `notifyManager.batchCalls`; `undefined` in observer options overrides the client defaults (`staleTime: undefined` →
+  0) — empty fields are dropped; `refetch`/`fetchNextPage` with `cancelRefetch: true` by default cancel the running request —
+  kit passes `false` (a double click does not spawn requests); a `MutationObserver` keeps a mutation with its `variables` in the
+  `MutationCache` while it is attached to it, and `gcTime: 0` does not change that (and together with `reset` it loops `scheduleGc` of
+  a running mutation) — for `secret: true` kit removes the entry from the cache on `success`/`error`, while `variables` live in memory of the
+  observer until `reset`/the next `mutate`/the component's `destroy` (they do not reach storage, files or logs); mutation callbacks in 5.108 get the client context as the last argument (kit substitutes
+  itself for it). `fetching`/`mutating` deliver the first value asynchronously (the state at delivery time), then — on change.
+- (2026-12-17, ORC-24) The vendor build (`bundleVendor`, `tools/build.mjs`) understands only the ESM form from
+  `build/modern` 5.108.8: single-line/multi-line `import { a, b as c } from "./x.js";` and `export { a, b as c };`
+  (classes — `var X = class`, without `export const`/`export *`); another form in a new version is a build error, not silence.
+  Import destructuring is a snapshot: the build allows only `const`/`function`/`class`/`var X = class|function|{` in exports. The package's file graph has no
+  cycles, all 23 files are reachable from `index.js`. The panel document with the vendor is ~382 KB (was ~202 KB), a test keeps it ≤ 768 KiB.
 
-- (2026-12-17, ORC-25, smoke на desktop: временный лог событий во фрейме + `createQueryKit` с `focus: { window, document }`,
-  `refetchOnFocus`, `staleTime: 0`; правка убрана) **Сайдбар, `whenHidden: keep`:** `visibilitychange` (и `hidden`, и `visible`),
-  `window` `focus` и `blur` во фрейм **доходят**. Показ панели (`orca plugin open`, `plugin shot`) даёт `visibilitychange` →
-  `visible` и через ~0.2 с `focus` (`document.hasFocus()` в момент `visible` ещё `false`); `blur` приходит сам по себе (~1 с после
-  показа) — поэтому kit не снимает фокус по `blur`. Свёрнутая панель получает `hidden`. Запросы kit ушли на каждый `visible`/`focus`
-  и не уходили на `hidden`/`blur`: свой `focusManager`-слушатель работает во фрейме Orca. **Таб:** при показе страница получает
-  `hidden` → `visible` за ~0.1 с после загрузки; других переходов не проверяли. Не проверено без рук владельца: смена окна
-  приложения, клик в терминал и обратно, смена таба Orca (`orca worktree activate` туда-обратно событий видимости надёжно не
-  отличил от шума `shot`), web-клиент. Решение: `refetchOnFocus` у списка оставить — `staleTime: 15_000` отсекает лишние запросы.
-  **`window.__REDUX_DEVTOOLS_EXTENSION__`:** `undefined` и во фрейме сайдбара, и во фрейме таба (desktop); `connectDevtools` без
-  расширения — no-op без ошибок. Web-клиент в Chrome с расширением не проверялся. `orca plugin dev request <dir> tab.open` пишет
-  маркер `Sentry.sentry` в **текущий** воркспейс Orca (после `worktree activate main` — в рабочее дерево main): перед ним активируйте свой.
+- (2026-12-17, ORC-25, smoke on desktop: a temporary event log in the frame + `createQueryKit` with `focus: { window, document }`,
+  `refetchOnFocus`, `staleTime: 0`; the edit was removed) **Sidebar, `whenHidden: keep`:** `visibilitychange` (both `hidden` and `visible`),
+  `window` `focus` and `blur` **do reach** the frame. Showing the panel (`orca plugin open`, `plugin shot`) gives `visibilitychange` →
+  `visible` and about 0.2 s later `focus` (`document.hasFocus()` at the moment of `visible` is still `false`); `blur` comes on its own (~1 s after
+  showing) — so kit does not drop focus on `blur`. A collapsed panel gets `hidden`. Kit's requests went out on every `visible`/`focus`
+  and did not go out on `hidden`/`blur`: our own `focusManager` listener works in the Orca frame. **Tab:** on showing, the page gets
+  `hidden` → `visible` ~0.1 s after load; other transitions were not checked. Not verified without the owner's hands: switching the app
+  window, a click into the terminal and back, switching the Orca tab (`orca worktree activate` back and forth did not reliably
+  distinguish visibility events from `shot` noise), the web client. Decision: keep `refetchOnFocus` for the list — `staleTime: 15_000` cuts off extra requests.
+  **`window.__REDUX_DEVTOOLS_EXTENSION__`:** `undefined` in both the sidebar frame and the tab frame (desktop); `connectDevtools` without the
+  extension is a no-op without errors. The web client in Chrome with the extension was not checked. `orca plugin dev request <dir> tab.open` writes the
+  marker `Sentry.sentry` to Orca's **current** workspace (after `worktree activate main` — into the main working tree): activate your own before it.
 
-- (2026-12-17, ORC-25) Известное ограничение сборки: проверка дублей `bundleModules` не знает имена верхнего уровня `i18n.js`
-  (он вне `MODULES`) — имя из kit/панели, совпавшее с ними, проявится `SyntaxError` в странице, а не ошибкой build.
+- (2026-12-17, ORC-25) A known build limitation: the `bundleModules` duplicate check does not know the top-level names of `i18n.js`
+  (it is outside `MODULES`) — a kit/panel name that coincides with them shows up as a `SyntaxError` in the page, not as a build error.
 
-## Процесс (локальные камни)
+## Process (local pitfalls)
 
-- `node --test <dir>/` в Node 24 не работает — glob-паттерны файлов.
-- Хук `guard-bash` матчит текст команды целиком: строка «git commit … Co-Authored-By»
-  в `echo`/кавычках тоже блокируется.
-- (2026-12-17, ORC-13) Модули панели склеиваются в одну область видимости (ADR 0011): забытый `import` в исходнике
-  при сборке не виден (имя найдётся в соседнем модуле), а в ESM-исходнике — `ReferenceError`. Проверка:
-  `bunx biome lint --only=correctness/noUndeclaredVariables --only=correctness/noUnusedImports panel`; тест
-  «модули грузятся в Node» ловит обращение к `window`/`document` на верхнем уровне.
-- (2026-12-17, ORC-23) `biome.jsonc` включает `panel/**` целиком: вендор в `panel/vendor/` без исключения
-  `!panel/vendor` Biome переформатирует и отлинтует (дифф в чужом коде, падение гейта); `kit/` в `files.includes`
-  нет — добавить вместе с ним.
+- `node --test <dir>/` does not work in Node 24 — file glob patterns.
+- The `guard-bash` hook matches the whole command text: the string "git commit … Co-Authored-By"
+  in `echo`/quotes is blocked too.
+- (2026-12-17, ORC-13) Panel modules are concatenated into one scope (ADR 0011): a forgotten `import` in a source
+  is not visible at build time (the name will be found in a neighboring module), and in an ESM source — a `ReferenceError`. Check:
+  `bunx biome lint --only=correctness/noUndeclaredVariables --only=correctness/noUnusedImports panel`; the test
+  "modules load in Node" catches access to `window`/`document` at the top level.
+- (2026-12-17, ORC-23) `biome.jsonc` includes `panel/**` entirely: the vendor in `panel/vendor/` without the exclusion
+  `!panel/vendor` is reformatted and linted by Biome (a diff in foreign code, a failing gate); `kit/` is not in `files.includes` —
+  add it together with the exclusion.

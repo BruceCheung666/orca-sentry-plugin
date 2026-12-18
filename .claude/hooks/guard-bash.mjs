@@ -1,8 +1,8 @@
 import { ALLOW, isMain, runHook } from './lib.mjs';
 
 /**
- * PreToolUse Bash: механические запреты вместо правил в тексте — трейлер
- * Co-Authored-By в коммите и `orca worktree create` без `--base-branch main`.
+ * PreToolUse Bash: mechanical bans instead of rules in prose — the
+ * Co-Authored-By trailer in a commit and `orca worktree create` without `--base-branch main`.
  */
 
 const GIT_COMMIT = /\bgit\b[^\n;&|]*\bcommit\b/;
@@ -18,16 +18,16 @@ export function decideBash(input) {
     return {
       kind: 'deny',
       reason:
-        'Коммит с трейлером Co-Authored-By запрещён (.claude/docs/process/commits.md): убери трейлер и любые ' +
-        'атрибуционные строки из сообщения. Ручная работа владельца: ORCA_SENTRY_HOOKS=off.',
+        'A commit with a Co-Authored-By trailer is forbidden (.claude/docs/process/commits.md): remove the trailer and any ' +
+        'attribution lines from the message. Owner manual work: ORCA_SENTRY_HOOKS=off.',
     };
   }
   if (ORCA_WORKTREE_CREATE.test(command) && !BASE_BRANCH_MAIN.test(command)) {
     return {
       kind: 'deny',
       reason:
-        'orca worktree create без --base-branch main запрещён: без флага база — tracking-реф origin/main, ' +
-        'который отстаёт от локального main (пуш — по слову владельца). Добавь --base-branch main.',
+        'orca worktree create without --base-branch main is forbidden: without the flag the base is the origin/main tracking ref, ' +
+        'which lags behind the local main (push — only when the owner says so). Add --base-branch main.',
     };
   }
   return ALLOW;

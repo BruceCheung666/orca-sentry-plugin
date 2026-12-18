@@ -4,9 +4,9 @@ import * as Path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /**
- * Общая часть PreToolUse-хуков Claude Code (перенос из Platform, LSDPL-594):
- * разбор входа, выключатель, решения deny/warn. Решения — чистые функции от
- * входа, чтобы тесты шли на фикстурах без запуска claude.
+ * Shared part of the Claude Code PreToolUse hooks (ported from Platform, LSDPL-594):
+ * input parsing, the kill switch, deny/warn decisions. Decisions are pure functions of
+ * the input, so tests run on fixtures without launching claude.
  */
 
 /** @typedef {{ cwd?: string, tool_name?: string, tool_input?: Record<string, unknown> }} HookInput */
@@ -15,7 +15,7 @@ import { pathToFileURL } from 'node:url';
 /** @type {Decision} */
 export const ALLOW = { kind: 'allow' };
 
-/** Выключатель владельца: ORCA_SENTRY_HOOKS=off (env; ручная работа в main-дереве). */
+/** Owner's kill switch: ORCA_SENTRY_HOOKS=off (env; manual work in the main tree). */
 export function hooksDisabled(env = process.env) {
   const value = env.ORCA_SENTRY_HOOKS?.trim().toLowerCase();
   return value === 'off' || value === '0' || value === 'false';
@@ -48,7 +48,7 @@ async function readStdin() {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-/** Точка входа hook-скрипта: stdin → решение → stdout. Сбой хука не блокирует работу. */
+/** Hook script entry point: stdin → decision → stdout. A hook failure does not block work. */
 export async function runHook(decide) {
   if (hooksDisabled()) {
     return;
@@ -62,14 +62,14 @@ export async function runHook(decide) {
   emit(decide(input));
 }
 
-/** Скрипт запущен напрямую (`node guard-x.mjs`), а не импортирован тестом. */
+/** The script was run directly (`node guard-x.mjs`), not imported by a test. */
 export function isMain(importMetaUrl) {
   return !!process.argv[1] && importMetaUrl === pathToFileURL(process.argv[1]).href;
 }
 
 /**
- * Main-дерево — рабочая копия, чей git-dir совпадает с common-dir (у orca-воркспейса
- * git-dir лежит в `.git/worktrees/<имя>`). Путь вне репозитория main-деревом не считается.
+ * The main tree is a working copy whose git-dir equals the common-dir (an orca workspace
+ * has its git-dir in `.git/worktrees/<name>`). A path outside the repository is not the main tree.
  */
 export function mainTreeRoot(path) {
   let dir = Path.resolve(path);

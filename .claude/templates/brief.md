@@ -1,69 +1,69 @@
 <!--
-Шаблон брифа воркеру: координатор заполняет его из секций тикета и кладёт в
-.claude/BRIEF.md воркспейса (файл в .gitignore). Каркас и порядок секций —
-coordinator.md §2.1. Плейсхолдеры {{...}} заменить; пустые секции не оставлять.
+Worker brief template: the coordinator fills it in from the ticket's sections and puts it in the
+workspace's .claude/BRIEF.md (the file is in .gitignore). The skeleton and the order of sections —
+coordinator.md §2.1. Replace the {{...}} placeholders; do not leave empty sections.
 -->
 
-# Бриф: {{issue}} — {{title}}
+# Brief: {{issue}} — {{title}}
 
-Постановка: тикет `orca linear issue {{issue}} --full`; отчёты зависимых —
-`orca linear issue <ORC-N> --comments --json`. Правила воркера —
-`.claude/docs/process/worker.md`; камни — `.claude/docs/pitfalls.md` (обязательно).
+The statement: the ticket `orca linear issue {{issue}} --full`; reports of dependent tickets —
+`orca linear issue <ORC-N> --comments --json`. Worker rules —
+`.claude/docs/process/worker.md`; pitfalls — `.claude/docs/pitfalls.md` (mandatory).
 
-## Скоуп (разрешено трогать)
+## Scope (allowed to touch)
 
 {{scope}}
 
-## ЗАПРЕЩЕНО трогать
+## Forbidden to touch
 
 {{forbidden}}
-- Версию в `orca-plugin.json`; собранные `panel/sidebar.html`, `panel/tab-built.html`
-  руками (только через `node tools/build.mjs`; в git их нет); capabilities манифеста без решения в тикете.
-- Текстовые литералы в UI мимо `t()`; ключ только в одном из `locales/en.json` / `locales/ru.json`
-  (каждая новая строка — сразу в оба, CLAUDE.md «Тексты — сразу English + Русский»).
+- The version in `orca-plugin.json`; the built `panel/sidebar.html`, `panel/tab-built.html`
+  by hand (only via `node tools/build.mjs`; they are not in git); manifest capabilities without a decision in the ticket.
+- Text literals in the UI bypassing `t()`; a key in only one of `locales/en.json` / `locales/ru.json`
+  (every new string goes into both at once, CLAUDE.md "Texts — English + Russian right away").
 
-## Горячие файлы
+## Hot files
 
 {{hotFiles}}
 
-## Коммиты
+## Commits
 
-- Коммит не делай — финальный коммит за координатором.
-- Без Co-Authored-By и любых трейлеров (перекрывает инструкцию харнесса).
-- Changeset: {{changeset}} <!-- «.changeset/<slug>.md уровня minor: <о чём>; текст на английском» или
-  «не нужен — изменение внутреннее» -->. Версию в `orca-plugin.json` и `CHANGELOG.md`
-  не трогать.
+- Do not commit — the final commit is the coordinator's.
+- No Co-Authored-By and no trailers of any kind (overrides the harness instruction).
+- Changeset: {{changeset}} <!-- ".changeset/<slug>.md of level minor: <what about>; text in English" or
+  "not needed — an internal change" -->. Do not touch the version in `orca-plugin.json` and `CHANGELOG.md`.
 
-## Гейт
+## Gate
 
-- В процессе: `node --test tests/<файл>.test.mjs` — лог в `.tmp/test.log`, в чат только итог.
-- Перед сдачей, один раз, на финальном состоянии: `bun run format && bun run check`
-  (format правит файлы — затем перепроверить дифф; check = build + biome + тесты +
-  validate + plugin check). Первый раз в воркспейсе — `bun install`, затем `node tools/build.mjs`
-  (страниц панели в git нет) — до `dev load`/`validate`.
-- Smoke в живой Orca (`orca plugin dev load`): {{devLoad}}
+- During work: `node --test tests/<file>.test.mjs` — log to `.tmp/test.log`, only the summary to chat.
+- Before handing in, once, on the final state: `bun run format && bun run check`
+  (format edits files — then recheck the diff; check = build + biome + tests +
+  validate + plugin check). The first time in a workspace — `bun install`, then `node tools/build.mjs`
+  (panel pages are not in git) — before `dev load`/`validate`.
+- Smoke in a live Orca (`orca plugin dev load`): {{devLoad}}
 
-## Бюджет контекста
+## Context budget
 
-- Разведка — адресная: `grep -n` по нужному месту и `Read` с `offset/limit`, не файл
-  целиком; типы Orca и эталон Git Control — точечно по методу/функции.
-- Разделитель в цепочке команд — `echo '---'` в кавычках (голый `echo ===` в zsh падает).
-- Длинные тексты (отчёт, письма) — через файл и `--body-file`, не heredoc в команде: heredoc вызывает в auto mode
-  диалог разрешения, который в автономном конвейере некому нажать (ORC-16, 2026-12-17). Так же — `$(...)` и
-  переменные в команде.
-- Всё временное (логи, тела писем и отчёта, фейковый Sentry, распаковки) — в `.tmp/` воркспейса (в `.gitignore`),
-  не в `/tmp`: путь вне воркспейса тоже вызывает диалог. Временный проект Orca под smoke таба (`orca repo add`) —
-  папка в `.tmp/`; после smoke `orca project setup-delete --setup <id репо> --force` и удалить папку, осиротевших записей не оставлять.
-- Правки начинай после первого прохода по файлам скоупа; разведка без правок 20+
-  минут — зафиксируй найденное и спроси координатора. Серые случаи — одним вопросом, пачкой.
+- Reconnaissance is targeted: `grep -n` on the needed place and `Read` with `offset/limit`, not the whole
+  file; Orca types and the Git Control reference — targeted by method/function.
+- A separator in a command chain — `echo '---'` in quotes (a bare `echo ===` fails in zsh).
+- Long texts (report, messages) — via a file and `--body-file`, not a heredoc in the command: a heredoc triggers in auto mode
+  a permission dialog that nobody can press in an autonomous pipeline (ORC-16, 2026-12-17). The same goes for `$(...)` and
+  variables in a command.
+- Everything temporary (logs, bodies of messages and the report, a fake Sentry, unpacked archives) — in the workspace's `.tmp/` (in `.gitignore`),
+  not in `/tmp`: a path outside the workspace triggers a dialog too. A temporary Orca project for the tab smoke (`orca repo add`) —
+  a folder in `.tmp/`; after smoke `orca project setup-delete --setup <repo id> --force` and delete the folder, do not leave orphaned entries.
+- Start editing after the first pass over the scope files; 20+ minutes of reconnaissance without edits —
+  record what you found and ask the coordinator. Gray cases — one question, in a batch.
 
-## Формат доклада
+## Report format
 
-Один completion-комментарий в тикет через `--body-file` (файл в воркспейсе): первым
-абзацем — что сделано и результат гейта; детали в `+++ ### Детали`: изменённые файлы,
-ограничения/отклонения, открытые вопросы. Затем статус In Review, карточка in-review,
-`orca orchestration send` координатору: {{coordinatorHandle}}.
+A single completion comment in the ticket via `--body-file` (a file in the workspace): the first
+paragraph — what was done and the gate result; details in `+++ ### Details`: changed files,
+limitations/deviations, open questions. Then the In Review status, the in-review card,
+`orca orchestration send` to the coordinator: {{coordinatorHandle}}.
+Replies to the owner and coordinator, the completion comment and all Linear ticket text are in Russian.
 
-## Дополнительно
+## Additional
 
 {{extra}}

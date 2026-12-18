@@ -1,62 +1,63 @@
 <!--
-Шаблон постановки тикета в Linear (описание). Секции — коллапсеры +++ ###
-(см. .claude/docs/process/linear.md), порядок фиксирован, опциональные секции
-omit'ятся, не оставляются пустыми. Дисциплина ёмкости: секция 3–7 строк, один
-смысл — одна строка, важное — первым. Один тикет = один исполнимый исход = один
-сеанс агента. Тикет читает машина-исполнитель: однозначность, проверяемые
-критерии, явные границы. Форматирование — linear.md (коллапсеры, без H1-дубля,
-связи relation'ом, код в fenced-блоках, readback после записи).
+Template for a ticket statement in Linear (the description). Sections are collapsibles +++ ###
+(see .claude/docs/process/linear.md), the order is fixed, optional sections are
+omitted, not left empty. Capacity discipline: a section is 3–7 lines, one
+meaning — one line, the important thing first. One ticket = one executable outcome = one
+agent session. The ticket is read by a machine executor: unambiguity, verifiable
+criteria, explicit boundaries. Formatting — linear.md (collapsibles, no H1 duplicate,
+links as relations, code in fenced blocks, readback after writing).
+The ticket text is written in Russian (owner decision); the section headings below stay as they are.
 -->
 
-+++ ### Цель
-<!-- 1–3 строки, декларативно, без рецепта: что должно существовать/заработать
-     в конце и зачем. -->
++++ ### Goal
+<!-- 1–3 lines, declarative, no recipe: what must exist/work
+     at the end and why. -->
 +++
 
-+++ ### Проблема/Контекст
-<!-- Только когда не очевидна из цели: указатели (пути файлов, пункты pitfalls.md,
-     ADR, решения владельца с датой), не проза и не код. Баг: что сломано,
-     ожидаемое vs фактическое. -->
++++ ### Problem/Context
+<!-- Only when not obvious from the goal: pointers (file paths, pitfalls.md items,
+     ADRs, owner decisions with a date), not prose and not code. A bug: what is broken,
+     expected vs actual. -->
 +++
 
-+++ ### Скоуп (разрешено трогать)
-<!-- Файлы (worker/main.mjs, panel/app.js, panel/styles/*.css, panel/views/*.css, orca-plugin.json,
-     tests/…), ожидаемые deliverables. Напомнить про node tools/build.mjs, если
-     трогается panel/*, и про changeset `.changeset/<slug>.md` с уровнем, если
-     изменение видно пользователю или меняет контракт (ADR 0002). -->
++++ ### Scope (allowed to touch)
+<!-- Files (worker/main.mjs, panel/app.js, panel/styles/*.css, panel/views/*.css, orca-plugin.json,
+     tests/…), expected deliverables. Remind about node tools/build.mjs if
+     panel/* is touched, and about the changeset `.changeset/<slug>.md` with a level if
+     the change is user-visible or changes a contract (ADR 0002). -->
 +++
 
-+++ ### ЗАПРЕЩЕНО трогать
-<!-- Негативный скоуп + границы: серые случаи / нехватка данных — остановиться и
-     спросить координатора. Типично: версия в манифесте, capabilities без решения,
-     собранные panel/*.html руками. -->
++++ ### FORBIDDEN to touch
+<!-- Negative scope + boundaries: gray cases / lack of data — stop and
+     ask the coordinator. Typical: the version in the manifest, capabilities without a decision,
+     the built panel/*.html by hand. -->
 +++
 
-+++ ### Вне скоупа
-<!-- Опционально: что сознательно не делаем — по смыслу, не путями. -->
++++ ### Out of scope
+<!-- Optional: what we deliberately do not do — by meaning, not by paths. -->
 +++
 
-+++ ### Критерии приёмки
-<!-- Плоский чеклист 3–10 проверяемых утверждений `- [ ]`, где возможно — с
-     командой проверки (node --test …, orca plugin validate ., dev request …).
-     Эпитеты («работает корректно») запрещены. -->
++++ ### Acceptance criteria
+<!-- A flat checklist of 3–10 verifiable statements `- [ ]`, where possible with a
+     verification command (node --test …, orca plugin validate ., dev request …).
+     Epithets ("works correctly") are forbidden. -->
 +++
 
-+++ ### Порядок работ
-<!-- Опционально: только если порядок критичен. -->
++++ ### Work order
+<!-- Optional: only if the order is critical. -->
 +++
 
-+++ ### Контракты
-<!-- Опционально, для параллельных задач: имена хендлеров panels.handle, форма
-     input/output, ключи storage/secrets — заморожены до старта. -->
++++ ### Contracts
+<!-- Optional, for parallel tasks: the names of the panels.handle handlers, the shape of
+     input/output, storage/secrets keys — frozen before the start. -->
 +++
 
-+++ ### Связи
-<!-- Relations нативные (`orca linear relation add … --type blocks|blocked-by|related`);
-     здесь — смысл связи одной строкой. -->
++++ ### Links
+<!-- Native relations (`orca linear relation add … --type blocks|blocked-by|related`);
+     here — the meaning of the relation in one line. -->
 +++
 
-+++ ### Пересечения
-<!-- Файлы, которых касаются другие параллельные тикеты: «вся линия —
-     последовательно, одним воркером» и т.п. -->
++++ ### Overlaps
+<!-- Files touched by other parallel tickets: "the whole line —
+     sequentially, by one worker", etc. -->
 +++

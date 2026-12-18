@@ -2,9 +2,9 @@ import * as Path from 'node:path';
 import { ALLOW, isMain, mainTreeRoot, runHook } from './lib.mjs';
 
 /**
- * PreToolUse Edit/Write/NotebookEdit: в main-дереве разрешены только доки процесса
- * (guardrail «код правит воркер в дочернем orca-воркспейсе»). В воркспейсе и вне
- * репозитория — без ограничений.
+ * PreToolUse Edit/Write/NotebookEdit: in the main tree only process docs are allowed
+ * (guardrail "code is edited by a worker in a child orca workspace"). In a workspace and outside
+ * the repository — no restrictions.
  */
 
 const ALLOWED_ROOT_FILES = new Set(['README.md', 'AGENTS.md', 'CLAUDE.md']);
@@ -33,9 +33,9 @@ export function decideEdit(input, resolveMainRoot = mainTreeRoot) {
   return {
     kind: 'deny',
     reason:
-      `Правка ${relPath} в main-дереве запрещена: код правит воркер в дочернем orca-воркспейсе ` +
-      '(.claude/docs/process/coordinator.md §2). В main разрешены только .claude/**/*.md, README.md, AGENTS.md, CLAUDE.md. ' +
-      'Малая правка или прямое «сделай сам» владельца: ORCA_SENTRY_HOOKS=off.',
+      `Editing ${relPath} in the main tree is forbidden: code is edited by a worker in a child orca workspace ` +
+      '(.claude/docs/process/coordinator.md §2). In main only .claude/**/*.md, README.md, AGENTS.md, CLAUDE.md are allowed. ' +
+      'A small edit or a direct "do it yourself" from the owner: ORCA_SENTRY_HOOKS=off.',
   };
 }
 
