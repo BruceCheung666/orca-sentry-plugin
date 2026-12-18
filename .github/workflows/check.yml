@@ -8,9 +8,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+# Orca CLI is not available in Actions: `orca plugin validate`/`check` run locally only (`bun run check`).
 jobs:
-  check:
+  lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -23,5 +29,52 @@ jobs:
         with:
           bun-version: 1.3.12
       - run: bun install --frozen-lockfile
-      # Orca CLI в Actions нет: `orca plugin validate`/`check` — только локальный `bun run check`.
-      - run: bun run check:ci
+      - run: bun run check:format
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.12
+      - run: bun install --frozen-lockfile
+      # Tests call build() in memory and never read the built panel pages from disk.
+      - run: bun run test
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.12
+      - run: bun install --frozen-lockfile
+      - run: node tools/build.mjs
+      - name: Built panel pages exist and are not empty
+        run: |
+          for f in panel/sidebar.html panel/tab-built.html; do
+            test -s "$f" || { echo "::error::$f is missing or empty"; exit 1; }
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: panel-pages
+          path: |
+            panel/sidebar.html
+            panel/tab-built.html
+          retention-days: 7
+          if-no-files-found: error

@@ -41,7 +41,9 @@
 Репозиторий `https://github.com/mrakofff/orca-sentry-plugin` публичный, публикуется весь `main` как есть — вместе с `.claude/`
 (процессные доки и хуки), `CLAUDE.md`, `tests/` и `.changeset/` (решение владельца, 2026-12-18; ничего не удаляется и не
 переносится). Сборка панели в `main` не входит — она только в релизном коммите под тегом `vX.Y.Z`. CI — `.github/workflows/`:
-`check.yml` (push в `main`, PR) и `release.yml` (тег `v*`) гоняют `bun run check:ci`; `orca plugin validate` в Actions нет, он локальный.
+`check.yml` (push в `main`, PR) — три параллельных job: `lint`, `test`, `build`; `release.yml` (тег `v*`) гоняет `bun run check:ci`
+(агрегат build → biome → тесты), после чего job `release` (`contents: write`) создаёт GitHub release: заметки — секция `## X.Y.Z`
+из `CHANGELOG.md`, ассетов нет. `orca plugin validate` в Actions нет, он локальный.
 
 ## Отвергнуто
 

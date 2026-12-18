@@ -21,7 +21,8 @@ bun run check           # = build → biome check → тесты → orca plugin
 orca plugin inspect .   # глазами: capabilities не выросли без решения в тикете
 ```
 
-В GitHub Actions — `bun run check:ci` (build → biome → тесты): Orca CLI там нет, `orca plugin validate`/`check` только локально.
+В GitHub Actions (`check.yml`) три отдельных job: `lint` (biome), `test`, `build` (сборка страниц + артефакт `panel-pages`);
+`bun run check:ci` (build → biome → тесты) остаётся агрегатом для `release.yml`. Orca CLI в Actions нет, `orca plugin validate`/`check` только локально.
 `bun run check` — единая команда гейта (ADR 0004); первый запуск в воркспейсе — `bun install`
 (ставит только `@biomejs/biome`, runtime-зависимостей у плагина нет). Pre-commit хук
 `.githooks/pre-commit` повторяет `biome check` — коммит с неформатированным кодом не пройдёт.
