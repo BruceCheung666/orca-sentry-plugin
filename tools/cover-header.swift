@@ -68,10 +68,34 @@ func iconBell(_ ctx: CGContext) {
   ctx.fillEllipse(in: CGRect(x: 13.6, y: 1.2, width: 2.8, height: 2.8))
 }
 
+func iconBranch(_ ctx: CGContext) {
+  line(ctx, [(8, 9), (8, 21)])
+  ctx.move(to: CGPoint(x: 22, y: 12))
+  ctx.addCurve(to: CGPoint(x: 8, y: 19), control1: CGPoint(x: 22, y: 18), control2: CGPoint(x: 8, y: 14))
+  ctx.strokePath()
+  for n: (CGFloat, CGFloat) in [(8, 5.5), (8, 24.5), (22, 8)] {
+    let r = CGRect(x: n.0 - 3.8, y: n.1 - 3.8, width: 7.6, height: 7.6)
+    ctx.setFillColor(NSColor(srgbRed: 20 / 255, green: 20 / 255, blue: 32 / 255, alpha: 1).cgColor)
+    ctx.fillEllipse(in: r)
+    ctx.strokeEllipse(in: r)
+  }
+}
+
+func iconPrompt(_ ctx: CGContext) {
+  ctx.addPath(CGPath(roundedRect: CGRect(x: 2, y: 4, width: 26, height: 22), cornerWidth: 4, cornerHeight: 4, transform: nil))
+  ctx.strokePath()
+  line(ctx, [(8, 11), (13, 15), (8, 19)])
+  ctx.strokePath()
+  line(ctx, [(16, 20), (22, 20)])
+  ctx.strokePath()
+}
+
 let FEATURES: [Feature] = [
   Feature(label: "Self-hosted & sentry.io", icon: iconServer),
-  Feature(label: "Multiple connections", icon: iconConnections),
-  Feature(label: "Sentry-style actions", icon: iconCheck),
+  Feature(label: "Sentry-style actions + Undo", icon: iconCheck),
+  Feature(label: "Fix in worktree", icon: iconBranch),
+  Feature(label: "Linked issues, close on merge", icon: iconConnections),
+  Feature(label: "MCP for agents", icon: iconPrompt),
   Feature(label: "New-issue alerts", icon: iconBell),
 ]
 

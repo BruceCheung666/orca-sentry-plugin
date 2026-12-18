@@ -12,6 +12,8 @@ import { CANVAS, THEMES } from './scenarios.mjs';
 const PAGES = { sidebar: 'panel/sidebar.html', tab: 'panel/tab-built.html' };
 // What the scenarios' panels need to draw: reads only. Never connections.save/delete/setActive/test, issues.update, skips/links
 // writes, tab.open, frame.open or notify.check — a page reaching this server must not be able to change anything.
+// Also out: fix.defaults/fix.start (workspace), merge.check/resolve/dismiss, autoclose.set, and merge.pending — it prunes
+// orphaned proposals in storage; the merge bar treats its refusal as "no proposals", which is what the shots show anyway.
 export const RPC_ALLOWED = new Set([
   'ping',
   'answer.part',
@@ -30,6 +32,9 @@ export const RPC_ALLOWED = new Set([
   'links.list',
   'repos.resolve',
   'notify.locale',
+  'fix.check',
+  'mcp.status',
+  'autoclose.get',
 ]);
 const STEP_TIMEOUT_MS = 25_000;
 const SETTLE_MS = 1500; // charts and sparklines animate in after the data arrives

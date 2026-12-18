@@ -12,7 +12,7 @@
   "icon": "assets/icon.png",
   "cover": {
     "path": "assets/cover.png",
-    "alt": "Sentry Integration for Orca, unofficial plugin: self-hosted and sentry.io, multiple connections, Sentry-style actions, new-issue alerts; issue view"
+    "alt": "Sentry Integration for Orca. Unofficial plugin. Features: Sentry issues in Orca, actions with Undo, Fix in worktree, MCP for agents"
   },
   "screenshots": [
     {

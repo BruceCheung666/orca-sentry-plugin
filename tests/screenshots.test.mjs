@@ -367,12 +367,30 @@ test('the harness serves a scene, frame pages with the stub and marker, and forw
       'issues.update',
       'tab.open',
       'frame.open',
+      'fix.defaults',
+      'fix.start',
+      'merge.pending',
+      'merge.check',
+      'merge.resolve',
+      'merge.dismiss',
+      'autoclose.set',
     ]) {
       const res = await post(harness.rpcPath, { name, input: {} });
       assert.equal(res.status, 403, `${name} is refused`);
+      assert.ok(!RPC_ALLOWED.has(name), `${name} is not whitelisted`);
     }
     assert.equal(calls.length, before, 'refused calls never reach the worker');
-    assert.ok(['connections.list', 'issues.list', 'issues.event', 'members.list'].every((n) => RPC_ALLOWED.has(n)));
+    assert.ok(
+      [
+        'connections.list',
+        'issues.list',
+        'issues.event',
+        'members.list',
+        'fix.check',
+        'mcp.status',
+        'autoclose.get',
+      ].every((n) => RPC_ALLOWED.has(n)),
+    );
 
     const shotOnly = { name: 'real', out: 'real.png', mode: 'shot', theme: 'dark', surface: 'editor' };
     const other = await startHarness({
