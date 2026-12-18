@@ -1,23 +1,23 @@
-// Ключи query-core и таймауты запросов карточки и списка (ADR 0014 п. 5): ключ = [имя хендлера, вход] — ровно то, что уйдёт в
-// request. Сборщики опускают пустые поля: undefined во входе Orca отклоняет, а null в ключе — лишний вариант того же запроса.
+// query-core keys and timeouts for card and list requests (ADR 0014 item 5): key = [handler name, input], exactly what goes
+// into request. Builders omit empty fields: Orca rejects undefined in the input, and null in a key is an extra variant of the same query.
 import { REQ } from './transport.js';
 
-// Событие приходит урезанным воркером (worker/trim-event.mjs) — до 900 KiB, разбор может занять время.
+// The event arrives trimmed by the worker (worker/trim-event.mjs), up to 900 KiB; parsing may take a while.
 const CARD_TIMEOUT_MS = 40000;
-// PUT + перечитывание issues — запросы к Sentry по 15 с.
+// PUT + re-reading issues: two Sentry requests at 15 s each.
 const UPDATE_TIMEOUT_MS = 40000;
-// График и теги — вторичные блоки: идут параллельно карточке и не блокируют её.
+// Chart and tags are secondary blocks: they run in parallel with the card and do not block it.
 const STATS_TIMEOUT_MS = 20000;
 const TAGS_TIMEOUT_MS = 20000;
-// Список и справочники (участники, команды, «Мне») ходят в Sentry постранично — таймаут воркера 15 с.
+// The list and lookups (members, teams, "Me") go to Sentry page by page; the worker timeout is 15 s.
 export const LIST_TIMEOUT_MS = 20000;
-// Проверка подключения — два запроса к Sentry по 15 с; проверка новых issues — один проход поллера по подключениям.
+// Connection test: two Sentry requests at 15 s each; new-issues check: one poller pass over the connections.
 const TEST_TIMEOUT_MS = 40000;
 const CHECK_TIMEOUT_MS = 40000;
 
 const withoutEmpty = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v !== ''));
 
-// REQ подставляет build в transport.js; поиск ленивый — модуль не зависит от порядка загрузки.
+// build substitutes REQ in transport.js; the lookup is lazy, so the module does not depend on load order.
 const TIMEOUTS = [
   ['issuesGet', CARD_TIMEOUT_MS],
   ['issuesEvent', CARD_TIMEOUT_MS],
@@ -30,31 +30,31 @@ const TIMEOUTS = [
 ];
 
 /**
- * connections.list — один запрос на страницу (ADR 0014 п. 5): свежим остаётся, пока его не инвалидируют (событие
- * connections.changed, мутации подключений); gcTime бесконечный — currentConn читает кеш и без наблюдателей.
+ * connections.list is one request per page (ADR 0014 item 5): it stays fresh until invalidated (the connections.changed
+ * event, connection mutations); gcTime is infinite because currentConn reads the cache even without observers.
  */
 export const CONNECTIONS_OPTS = Object.freeze({ staleTime: Infinity, gcTime: Infinity });
 
 export const PING_OPTS = CONNECTIONS_OPTS;
 
-/** Таймаут запроса по имени хендлера (createQueryKit.timeoutOf); нет в списке — умолчание транспорта. */
+/** Request timeout by handler name (createQueryKit.timeoutOf); not in the list: the transport default. */
 export const timeoutOf = (name) => TIMEOUTS.find(([key]) => REQ[key] === name)?.[1];
 
 export const keys = {
   connections: () => [REQ.connectionsList, {}],
   ping: () => [REQ.ping, {}],
   issue: (connectionId, id) => [REQ.issuesGet, { connectionId, id }],
-  /** События issue; eventId нет в маршруте → 'latest'. */
+  /** Issue events; no eventId in the route -> 'latest'. */
   event: (connectionId, id, eventId) => [REQ.issuesEvent, { connectionId, id, eventId: eventId || 'latest' }],
-  /** Префикс всех событий issue: refetch/invalidate по нему берёт то, что открыто сейчас. */
+  /** Prefix of all issue events: refetch/invalidate by it picks whatever is open right now. */
   eventsOf: (connectionId, id) => [REQ.issuesEvent, { connectionId, id }],
-  /** Ряды графика; без периода и категории — префикс всех графиков issue. */
+  /** Chart series; without period and category: the prefix of all issue charts. */
   stats: (connectionId, issueId, statsPeriod, issueCategory) => [
     REQ.issuesStats,
     withoutEmpty({ connectionId, issueId, statsPeriod, issueCategory }),
   ],
   tags: (connectionId, issueId) => [REQ.issuesTags, { connectionId, issueId }],
-  /** Список под фильтрами; курсор в ключе нет — страницы идут pageParam. Пустой query — «без поиска», не «по умолчанию». */
+  /** List under filters; no cursor in the key: pages go through pageParam. Empty query means "no search", not "default". */
   issues: (connectionId, f) => [
     REQ.issuesList,
     {
@@ -66,7 +66,7 @@ export const keys = {
       sort: f.sort,
     },
   ],
-  /** Префикс всех списков подключения: refetch берёт открытый, invalidate — ещё и помечает прочие stale. */
+  /** Prefix of all connection lists: refetch picks the open one, invalidate also marks the rest stale. */
   issuesOf: (connectionId) => [REQ.issuesList, { connectionId }],
   projects: (connectionId) => [REQ.projectsList, { connectionId }],
   environments: (connectionId) => [REQ.environmentsList, { connectionId }],
@@ -80,19 +80,19 @@ export const DEFAULT_FILTERS = Object.freeze({
   sort: 'date',
 });
 
-/** Начальное состояние store `list`; connectionId — подключение, для которого оно набрано (другое — сброс). */
+/** Initial state of store `list`; connectionId is the connection it was built for (a different one resets it). */
 export const listState = () => ({ connectionId: null, filters: { ...DEFAULT_FILTERS }, selectedId: null, scroll: 0 });
 
-/** Начальное состояние store `card`: свёрнутые секции и подключение, с которым открыта карточка (в маршруте его нет). */
+/** Initial state of store `card`: collapsed sections and the connection the card was opened with (the route has none). */
 export const cardState = () => ({ closed: [], connectionId: null });
 
-/** Начальное состояние store `notify` (опрос новых issues, ORC-8): время проверки и счётчик «N new». */
+/** Initial state of store `notify` (new-issues polling, ORC-8): check time and the "N new" counter. */
 export const notifyState = () => ({ checkedAt: 0, unseen: 0 });
 
-/** getNextPageParam списка: курсор следующей страницы; нет его (null/undefined) — страниц больше нет. */
+/** List getNextPageParam: the next page cursor; none (null/undefined) means no more pages. */
 export const listCursor = (page) => page?.next?.cursor;
 
-/** Строки всех загруженных страниц; id, попавший на две страницы (список сдвинулся), — один раз. */
+/** Rows of all loaded pages; an id that landed on two pages (the list shifted) appears once. */
 export function listItems(data) {
   const seen = new Set();
   const out = [];
@@ -107,7 +107,7 @@ export function listItems(data) {
   return out;
 }
 
-/** Данные infinite-списка с применённым к строкам fn; fn вернул ту же строку — она остаётся (identity для diff). */
+/** Infinite-list data with fn applied to the rows; if fn returns the same row it stays (identity for diff). */
 export function mapListRows(data, fn) {
   if (!Array.isArray(data?.pages)) {
     return data;
@@ -121,7 +121,7 @@ export function mapListRows(data, fn) {
   };
 }
 
-/** Ключи, которые обновляет кнопка шапки на карточке (ui.refreshKeys): issue, событие, график, теги. */
+/** Keys refreshed by the header button on the card (ui.refreshKeys): issue, event, chart, tags. */
 export const cardRefreshKeys = (connectionId, issueId) => [
   keys.issue(connectionId, issueId),
   keys.eventsOf(connectionId, issueId),

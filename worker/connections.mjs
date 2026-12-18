@@ -1,4 +1,4 @@
-// Подключения к Sentry: метаданные — storage `connections.v1`, токен — только orca.secrets `token:<id>` (guardrail 2).
+// Sentry connections: metadata in storage `connections.v1`, the token only in orca.secrets `token:<id>` (guardrail 2).
 import { createHash, randomUUID } from 'node:crypto';
 import { SentryError } from './errors.mjs';
 import { EVENTS, REQUESTS } from './protocol.mjs';
@@ -6,7 +6,7 @@ import { orgPath, request } from './sentry-api.mjs';
 
 export const STORAGE_KEY = 'connections.v1';
 export const tokenKey = (id) => `token:${id}`;
-// Карта scopes (ORC-10) — синхронно с SCOPE_MAP в panel/core/scopes.js; порядок = порядок warnings.
+// Scopes map (ORC-10): kept in sync with SCOPE_MAP in panel/core/scopes.js; order = order of warnings.
 export const REQUIRED_SCOPES = ['event:read', 'org:read', 'project:read'];
 export const OPTIONAL_SCOPES = ['event:write', 'member:read', 'team:read'];
 export const SCOPES = ['event:read', 'event:write', 'org:read', 'project:read', 'member:read', 'team:read'];
@@ -14,7 +14,7 @@ export const TOKEN_KINDS = ['user', 'org', 'integration'];
 export const ORG_TOKEN_WARNING = 'organization token has only org:ci scope';
 const NO_SECRETS = 'Secret storage is unavailable (no OS keyring) — the token cannot be saved';
 
-/** URL хоста: trim, схема http(s) обязательна, без завершающего `/`, `/api/0`, query и учётки в URL. */
+/** Host URL: trimmed, http(s) scheme required, no trailing `/`, `/api/0`, query or credentials in the URL. */
 export function normalizeUrl(raw) {
   const s = String(raw ?? '').trim();
   if (!/^https?:\/\//i.test(s)) {
@@ -47,7 +47,7 @@ function normalizeOrg(raw) {
 
 const isConn = (c) => c && typeof c.id === 'string' && typeof c.url === 'string' && typeof c.org === 'string';
 
-/** Результат проверки токена для storage — без самого токена и производного от него (guardrail 2). */
+/** Token check result for storage: without the token itself or anything derived from it (guardrail 2). */
 function scopeFields(c) {
   if (!Array.isArray(c?.scopes) || !TOKEN_KINDS.includes(c.tokenKind) || !Number.isFinite(c.checkedAt)) {
     return {};
@@ -55,7 +55,7 @@ function scopeFields(c) {
   return { scopes: c.scopes.filter((s) => typeof s === 'string'), tokenKind: c.tokenKind, checkedAt: c.checkedAt };
 }
 
-/** sntryu_ — Personal, sntrys_ — Organization; без префикса: есть user → personal, нет → internal integration. */
+/** sntryu_ is Personal, sntrys_ is Organization; no prefix: has a user → personal, otherwise → internal integration. */
 export function tokenKindOf(token, user) {
   if (token.startsWith('sntryu_')) {
     return 'user';
@@ -66,7 +66,7 @@ export function tokenKindOf(token, user) {
   return user ? 'user' : 'integration';
 }
 
-// Из storage берём только известные поля: { id, name, url, org } и результат проверки scopes.
+// From storage we take only known fields: { id, name, url, org } and the scopes check result.
 function sanitize(value) {
   const connections = (Array.isArray(value?.connections) ? value.connections : []).filter(isConn).map((c) => ({
     id: c.id,
@@ -96,7 +96,7 @@ export function createConnections(orca) {
       return null;
     }
   };
-  // Изменения — по очереди: read-modify-write storage из параллельных запросов иначе теряет записи.
+  // Changes go one at a time: otherwise read-modify-write of storage from parallel requests loses records.
   let queue = Promise.resolve();
   const exclusive = (fn) => {
     const run = queue.then(fn, fn);
@@ -104,8 +104,8 @@ export function createConnections(orca) {
     return run;
   };
 
-  // Проверка в диалоге идёт до save: её результат держим в памяти по хешу (url, токен), чтобы save
-  // записал scopes без повторных запросов к Sentry. Только память воркера — в storage хеш не уходит.
+  // The check in the dialog happens before save: we keep its result in memory by hash (url, token) so save
+  // can write scopes without repeated Sentry requests. Worker memory only; the hash never goes to storage.
   const checks = new Map();
   const checkKey = (url, token) => createHash('sha256').update(`${url}\n${token}`).digest('hex');
   const remember = (key, fields) => {
@@ -143,7 +143,7 @@ export function createConnections(orca) {
     try {
       await orca.secrets.set(tokenKey(id), token);
     } catch (e) {
-      // Текст ошибки хоста — без токена; токен в сообщение не подставляем.
+      // The host error text carries no token; we never put the token into the message.
       throw new SentryError(`${NO_SECRETS}: ${e?.message || e}`, { errorCode: 'secrets_unavailable' });
     }
   }
@@ -160,11 +160,11 @@ export function createConnections(orca) {
         throw new SentryError('Enter the Sentry token', { errorCode: 'invalid_token' });
       }
       const id = existing?.id || randomUUID();
-      // Сначала секрет: при недоступном keyring метаданные без токена не сохраняются.
+      // Secret first: if the keyring is unavailable, metadata without a token is not saved.
       if (token) {
         await setToken(id, token);
       }
-      // Новый токен или другой хост — прежние scopes недействительны; берём свежую проверку из диалога, если была.
+      // A new token or another host invalidates the previous scopes; take the fresh dialog check if there was one.
       const effective = token || (existing && (await getToken(id)));
       const checked = effective ? checks.get(checkKey(url, effective)) : null;
       const kept = !token && existing?.url === url ? scopeFields(existing) : {};
@@ -209,7 +209,7 @@ export function createConnections(orca) {
       return list();
     });
 
-  /** Без id — по переданным url/org/token (до сохранения); с id — токен из secrets, переданный token приоритетнее. */
+  /** Without id: by the given url/org/token (before saving); with id: token from secrets, a passed token takes priority. */
   async function test(input = {}) {
     const stored = input.id ? find(await load(), input.id) : null;
     const url = normalizeUrl(input.url ?? stored?.url);
@@ -242,7 +242,7 @@ export function createConnections(orca) {
       const o = (await request(conn, orgPath(org), { query: { detailed: 0 } })).data;
       orgInfo = { slug: String(o?.slug ?? org), name: String(o?.name ?? o?.slug ?? org) };
     } catch (e) {
-      // Org-токен (только org:ci) до данных org не пускают — это уже объяснено предупреждением.
+      // An org token (org:ci only) is not let into org data; the warning already explains this.
       if (!(orgToken && e?.status === 403)) {
         throw e;
       }
@@ -257,7 +257,7 @@ export function createConnections(orca) {
     return { ok: !!orgInfo, user, scopes, tokenKind, org: orgInfo, warnings };
   }
 
-  // Пишем, только если проверен тот же токен и хост, что сохранены сейчас (не значения из открытого диалога).
+  // Write only if the checked token and host are the ones saved now (not values from an open dialog).
   const storeCheck = (id, url, token, fields) =>
     exclusive(async () => {
       const state = await load();
@@ -272,7 +272,7 @@ export function createConnections(orca) {
       }
     });
 
-  /** Для issues.*-хендлеров: input.connectionId ?? activeId → { id, name, url, org, token }. */
+  /** For issues.* handlers: input.connectionId ?? activeId → { id, name, url, org, token }. */
   async function resolveConnection(input = {}) {
     const state = await load();
     const id = input?.connectionId ?? state.activeId;
@@ -292,7 +292,7 @@ export function createConnections(orca) {
   return { list, save, delete: remove, setActive, test, resolveConnection };
 }
 
-/** Регистрирует connections.* хендлеры; возвращает API подключений (resolveConnection — для следующих хендлеров). */
+/** Registers connections.* handlers; returns the connections API (resolveConnection is for the following handlers). */
 export function registerConnections(orca, handle) {
   const c = createConnections(orca);
   handle(REQUESTS.connectionsList, () => c.list());

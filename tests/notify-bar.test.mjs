@@ -52,15 +52,15 @@ function setup(handlers = {}) {
   return { ctx, calls, toasts, query };
 }
 
-// Один Outlet на файл: следующий show уничтожает прежнюю полосу (как смена подключения пересоздаёт IssueList).
+// One Outlet per file: the next show destroys the previous bar (like a connection change recreating IssueList).
 const main = new Outlet(slots.main, 'main');
 const mountBar = (ctx, connectionId = 'c1') => main.show(NotifyBar, ctx, { connectionId });
 const checkBtn = (bar) => bar.$('.btn');
-// В фейковом DOM disabled — атрибут (h() ставит свойство только у элементов, где оно есть).
+// In the fake DOM, disabled is an attribute (h() sets the property only on elements that have it).
 const isOff = (bar) => checkBtn(bar).attrs.disabled !== undefined;
 const checks = (calls) => calls.filter((c) => c[0] === REQ.notifyCheck);
 
-test('applyPoll: { fresh } копит счётчик, checkedAt берётся из события; без полей — store не меняется; запросов нет', () => {
+test('applyPoll: { fresh } accumulates the counter, checkedAt comes from the event; without fields the store is unchanged; no requests', () => {
   const { ctx, calls } = setup();
   const store = ctx.stores.notify;
   const seen = [];
@@ -70,12 +70,12 @@ test('applyPoll: { fresh } копит счётчик, checkedAt берётся �
   assert.deepEqual(store.get(), { checkedAt: 100, unseen: 5 });
   applyPoll(store, { ids: ['1'], connectionId: 'c1' });
   applyPoll(store, undefined);
-  assert.equal(seen.length, 2, 'события без { fresh, checkedAt } store не трогают');
+  assert.equal(seen.length, 2, 'events without { fresh, checkedAt } do not touch the store');
   assert.ok(isSerializable(store.get()));
-  assert.equal(calls.length, 0, 'ни запросов, ни перезапроса списка: поллер меняет только store notify');
+  assert.equal(calls.length, 0, 'no requests and no list refetch: the poller only changes the notify store');
 });
 
-test('NotifyBar: рисует из store notify — «N new» и время; пустой store — только кнопка', () => {
+test('NotifyBar: renders from the notify store — "N new" and the time; an empty store — only the button', () => {
   const { ctx } = setup();
   const bar = mountBar(ctx);
   assert.equal(bar.$('.badge'), null);
@@ -87,7 +87,7 @@ test('NotifyBar: рисует из store notify — «N new» и время; п�
   assert.equal(bar.$('.badge'), null);
 });
 
-test('NotifyBar: «N new» перезапрашивает списки подключения панели (invalidate по префиксу)', async () => {
+test('NotifyBar: "N new" refetches the lists of the panel connection (invalidate by prefix)', async () => {
   const { ctx, calls, query } = setup({ [REQ.issuesList]: () => ({ items: [], next: null }) });
   const obs = query.observe(
     { key: keys.issues('c1', { query: '', project: '', environment: '', statsPeriod: '24h', sort: 'date' }) },
@@ -100,11 +100,15 @@ test('NotifyBar: «N new» перезапрашивает списки подк�
   bar.$('.badge').emit('click');
   await tick();
   assert.equal(calls.filter((c) => c[0] === REQ.issuesList).length, before + 1);
-  assert.equal(ctx.stores.notify.get().unseen, 2, 'сам клик счётчик не сбрасывает — это делает свежая загрузка списка');
+  assert.equal(
+    ctx.stores.notify.get().unseen,
+    2,
+    'the click itself does not reset the counter — a fresh list load does',
+  );
   obs.destroy();
 });
 
-test('notify.check: таймаут 40 с, кнопка гаснет на время запроса, повторный клик не шлёт второй, успех — время и тост', async () => {
+test('notify.check: 40 s timeout, the button greys out during the request, a repeat click sends no second one, success — time and toast', async () => {
   const gate = deferred();
   const { ctx, calls, toasts } = setup({ [REQ.notifyCheck]: () => gate.promise });
   const bar = mountBar(ctx);
@@ -118,13 +122,13 @@ test('notify.check: таймаут 40 с, кнопка гаснет на вре�
   gate.resolve({ fresh: 2, checkedAt: 777 });
   await tick();
   assert.equal(ctx.stores.notify.get().checkedAt, 777);
-  assert.equal(ctx.stores.notify.get().unseen, 0, 'счётчик «N new» поллера проверка не трогает');
+  assert.equal(ctx.stores.notify.get().unseen, 0, 'the check does not touch the poller\'s "N new" counter');
   assert.equal(toasts.at(-1)[0], 'notify.checkDone');
   assert.equal(isOff(bar), false);
   assert.equal(checkBtn(bar).text, 'notify.checkNow');
 });
 
-test('notify.check: ошибка и таймаут — тост, кнопка не залипает, следующая проверка уходит; «нет новых» — свой тост', async () => {
+test('notify.check: error and timeout — a toast, the button does not stick, the next check goes out; "no new" — its own toast', async () => {
   let mode = 'timeout';
   const { ctx, calls, toasts } = setup({
     [REQ.notifyCheck]: () => {
@@ -138,7 +142,7 @@ test('notify.check: ошибка и таймаут — тост, кнопка н
   checkBtn(bar).emit('click');
   await tick();
   assert.equal(toasts.at(-1)[1], 'error');
-  assert.equal(isOff(bar), false, 'после таймаута кнопка снова активна');
+  assert.equal(isOff(bar), false, 'after a timeout the button is active again');
   mode = 'ok';
   checkBtn(bar).emit('click');
   await tick();
@@ -147,7 +151,7 @@ test('notify.check: ошибка и таймаут — тост, кнопка н
   assert.equal(ctx.stores.notify.get().checkedAt, 5);
 });
 
-test('notify.check: полоса пересоздана (смена подключения), пока проверка идёт, — новая показывает «Checking…», ответ доходит в store', async () => {
+test('notify.check: the bar is recreated (connection change) while a check runs — the new one shows "Checking…", the response reaches the store', async () => {
   const gate = deferred();
   const { ctx, calls, toasts } = setup({ [REQ.notifyCheck]: () => gate.promise });
   const first = mountBar(ctx, 'c1');
@@ -156,13 +160,13 @@ test('notify.check: полоса пересоздана (смена подклю
   const second = mountBar(ctx, 'c2');
   await tick();
   assert.equal(first.destroyed, true);
-  assert.equal(isOff(second), true, 'идущая проверка видна новой полосе');
+  assert.equal(isOff(second), true, 'the running check is visible to the new bar');
   checkBtn(second).emit('click');
   await tick();
-  assert.equal(checks(calls).length, 1, 'вторая проверка не уходит, пока первая идёт');
+  assert.equal(checks(calls).length, 1, 'a second check is not sent while the first runs');
   gate.resolve({ fresh: 1, checkedAt: 42 });
   await tick();
-  assert.equal(ctx.stores.notify.get().checkedAt, 42, 'колбэки мутации пережили уничтоженную полосу');
+  assert.equal(ctx.stores.notify.get().checkedAt, 42, 'the mutation callbacks outlived the destroyed bar');
   assert.equal(toasts.length, 1);
   assert.equal(isOff(second), false);
 });

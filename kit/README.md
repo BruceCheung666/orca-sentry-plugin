@@ -1,16 +1,16 @@
 # kit
 
-Универсальное ядро для HTML-панелей Orca-плагинов: компоненты-классы, store, обёртка над `@tanstack/query-core` и
-адаптеры логгера/Redux DevTools. Контракт и решения — [ADR 0014](../.claude/docs/decisions/0014-kit.md).
+A universal core for HTML panels of Orca plugins: class-based components, a store, a wrapper over `@tanstack/query-core`
+and logger/Redux DevTools adapters. Contract and decisions — [ADR 0014](../.claude/docs/decisions/0014-kit.md).
 
-- `panel/component.js` — `Component` (один уровень наследования, подписки с автоотпиской в `destroy()`), `Outlet`.
+- `panel/component.js` — `Component` (one level of inheritance, subscriptions auto-unsubscribed in `destroy()`), `Outlet`.
 - `panel/store.js` — `createStore` (get / set / subscribe / select), `isSerializable`.
-- `panel/query.js` — `createQueryKit`, `retryByCode`: запросы и мутации поверх транспорта плагина (`request`).
-- `panel/logger.js`, `panel/devtools.js` — подключаемые адаптеры; без флага и без расширения ничего не делают.
-- `panel/report.js` — внутренний `report`: сбой слушателя уходит в логгер и `reportError`, не обрывая цепочку уведомлений.
-- `worker/` — зарезервировано (пусто).
+- `panel/query.js` — `createQueryKit`, `retryByCode`: queries and mutations on top of the plugin transport (`request`).
+- `panel/logger.js`, `panel/devtools.js` — pluggable adapters; they do nothing without the flag and without the extension.
+- `panel/report.js` — internal `report`: a listener failure goes to the logger and `reportError` without breaking the notification chain.
+- `worker/` — reserved (empty).
 
-**Правило: kit не импортирует плагин.** Разрешены импорты только из `kit/**` и entry вендора (из `panel/query.js`);
-запрос, события воркера и подписи приходят в фабрики снаружи, `window.orca` kit не знает, пользовательских строк в нём нет.
-Границы проверяет `tests/kit-boundary.test.mjs`; в страницу панели kit попадает областью `__kit` (`KIT` в `tools/build.mjs`).
-Копирование в другой плагин — папка `kit/` целиком плюс `panel/vendor/<пакет>/` (раскладка потребителя та же).
+**Rule: kit does not import the plugin.** Imports are allowed only from `kit/**` and the vendor entry (from `panel/query.js`);
+the request, worker events and labels are passed into the factories from outside, kit does not know `window.orca`, and it has no user-facing strings.
+The boundaries are checked by `tests/kit-boundary.test.mjs`; kit gets into the panel page as the `__kit` scope (`KIT` in `tools/build.mjs`).
+To copy into another plugin, take the whole `kit/` folder plus `panel/vendor/<package>/` (the consumer layout is the same).

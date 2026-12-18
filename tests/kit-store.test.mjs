@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createStore, isSerializable } from '../kit/panel/store.js';
 
-// Сбои слушателей уходят в reportError (в Node без него — отложенный throw, который уронил бы прогон).
+// Listener failures go to reportError (in Node without it — a deferred throw that would crash the run).
 const reported = [];
 globalThis.reportError = (e) => reported.push(e);
 
 const make = (init = { a: 1, b: { x: 1 }, list: [] }, opts = { name: 't' }) => createStore(init, opts);
 
-test('store: get/set — патч сливается поверхностно, функция получает текущее состояние', () => {
+test('store: get/set — the patch merges shallowly, the function receives the current state', () => {
   const s = make();
   s.set({ a: 2 });
   assert.deepEqual(s.get(), { a: 2, b: { x: 1 }, list: [] });
@@ -17,7 +17,7 @@ test('store: get/set — патч сливается поверхностно, �
   assert.equal(s.name, 't');
 });
 
-test('store: set без изменений (все поля Object.is-равны) не будит слушателей и не меняет ссылку', () => {
+test('store: set without changes (all fields Object.is-equal) does not wake listeners and does not change the reference', () => {
   const s = make();
   const calls = [];
   s.subscribe((...args) => calls.push(args));
@@ -29,7 +29,7 @@ test('store: set без изменений (все поля Object.is-равны
   assert.equal(s.get(), before);
 });
 
-test('store: subscribe получает (state, prev, name), по умолчанию имя действия — set; отписка работает', () => {
+test('store: subscribe receives (state, prev, name), the default action name is set; unsubscribe works', () => {
   const s = make();
   const calls = [];
   const off = s.subscribe((state, prev, name) => calls.push([state.a, prev.a, name]));
@@ -43,7 +43,7 @@ test('store: subscribe получает (state, prev, name), по умолчан
   ]);
 });
 
-test('store: слушатель, отписанный соседом во время рассылки, не вызывается', () => {
+test('store: a listener unsubscribed by a neighbor during the broadcast is not called', () => {
   const s = make();
   const calls = [];
   let offB = () => {};
@@ -56,7 +56,7 @@ test('store: слушатель, отписанный соседом во вре
   assert.deepEqual(calls, ['a']);
 });
 
-test('store: replace заменяет состояние целиком, а не сливает', () => {
+test('store: replace swaps the whole state instead of merging', () => {
   const s = make();
   s.set({ a: 9 }, '@@devtools/jump', { replace: true });
   assert.deepEqual(s.get(), { a: 9 });
@@ -64,10 +64,10 @@ test('store: replace заменяет состояние целиком, а не
   let n = 0;
   s.subscribe(() => n++);
   s.set(same, 'x', { replace: true });
-  assert.equal(n, 0, 'та же ссылка — тишина');
+  assert.equal(n, 0, 'the same reference — silence');
 });
 
-test('store: select зовёт слушателя только при изменении выбранного по Object.is', () => {
+test('store: select calls the listener only when the selected value changes by Object.is', () => {
   const s = make();
   const calls = [];
   s.select(
@@ -85,7 +85,7 @@ test('store: select зовёт слушателя только при измен
   ]);
 });
 
-test('store: select — equals и fireImmediately; отписка снимает слушателя', () => {
+test('store: select — equals and fireImmediately; unsubscribe removes the listener', () => {
   const s = make();
   const calls = [];
   const off = s.select(
@@ -104,7 +104,7 @@ test('store: select — equals и fireImmediately; отписка снимает
   ]);
 });
 
-test('isSerializable: JSON-значения — да; Set/Map/Date/Error/функции/undefined/NaN/циклы — нет', () => {
+test('isSerializable: JSON values — yes; Set/Map/Date/Error/functions/undefined/NaN/cycles — no', () => {
   for (const ok of [null, 1, 'a', true, [], {}, { a: [1, { b: null }], c: 'x' }, [[], [{}]]]) {
     assert.equal(isSerializable(ok), true, JSON.stringify(ok));
   }
@@ -130,7 +130,7 @@ test('isSerializable: JSON-значения — да; Set/Map/Date/Error/фун�
   }
 });
 
-test('store: strict бросает на несериализуемом состоянии (init и set) и не меняет состояние', () => {
+test('store: strict throws on a non-serializable state (init and set) and does not change the state', () => {
   assert.throws(() => createStore({ s: new Set() }, { name: 't', strict: true }), /not serializable/);
   const s = createStore({ a: 1 }, { name: 't', strict: true });
   for (const bad of [{ a: new Date() }, { a: new Map() }, { a: new Error('x') }, { a: () => {} }]) {
@@ -141,10 +141,10 @@ test('store: strict бросает на несериализуемом сост�
   assert.deepEqual(s.get().a, [1, 'x', null]);
   const loose = createStore({ a: 1 }, { name: 't' });
   loose.set({ a: new Set() });
-  assert.ok(loose.get().a instanceof Set, 'без strict — без проверки');
+  assert.ok(loose.get().a instanceof Set, 'without strict — no check');
 });
 
-test('store: исключение слушателя не лишает остальных уведомления и уходит в reportError; состояние уже обновлено', () => {
+test('store: a listener exception does not deprive the others of the notification and goes to reportError; the state is already updated', () => {
   const s = make();
   const calls = [];
   const boom = new Error('listener boom');

@@ -2,7 +2,7 @@
   "name": "orca-sentry",
   "private": true,
   "type": "module",
-  "description": "Dev-инструменты плагина (форматтер/линтер). Runtime-зависимостей нет: Orca грузит плагин без бандлера.",
+  "description": "Plugin dev tooling (formatter/linter). No runtime dependencies: Orca loads the plugin without a bundler.",
   "scripts": {
     "format": "node tools/build.mjs && biome check --write .",
     "check:format": "biome check .",

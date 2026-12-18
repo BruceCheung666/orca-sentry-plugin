@@ -1,7 +1,7 @@
 import { t } from '../i18n.js';
 import { $, h, icon } from './dom.js';
 
-// Подставляется tools/build.mjs из worker/protocol.mjs — не редактировать руками.
+// Substituted by tools/build.mjs from worker/protocol.mjs: do not edit by hand.
 export const REQ = /*@protocol*/ {}; /*@end*/
 
 export const hasOrca = typeof window !== 'undefined' && typeof window.orca !== 'undefined';
@@ -10,7 +10,7 @@ export async function request(name, input, timeoutMs = 30000) {
   if (!hasOrca) {
     throw new Error(t('app.openInOrca'));
   }
-  input = JSON.parse(JSON.stringify(input ?? {})); // Orca отклоняет undefined во входе как invalid input
+  input = JSON.parse(JSON.stringify(input ?? {})); // Orca rejects undefined in the input as invalid input
   const send = async (name, input) => {
     if (window.orca.plugin?.request) {
       return await window.orca.plugin.request(name, input, { timeoutMs });
@@ -20,7 +20,7 @@ export async function request(name, input, timeoutMs = 30000) {
   };
   try {
     const out = await send(name, input);
-    // Ответ больше лимита Orca (1 MiB) приходит частями — дочитать и склеить.
+    // A response over the Orca limit (1 MiB) arrives in chunks: read the rest and join them.
     if (!out || typeof out !== 'object' || !out.__parts) {
       return out;
     }
@@ -38,7 +38,7 @@ export async function request(name, input, timeoutMs = 30000) {
   }
 }
 
-/** Плагин обновлён (или ждёт повторного одобрения): эта страница — старая, предложить перезагрузку. */
+/** The plugin was updated (or awaits re-approval): this page is stale, offer a reload. */
 let updateShown = false;
 
 function pluginUpdated() {

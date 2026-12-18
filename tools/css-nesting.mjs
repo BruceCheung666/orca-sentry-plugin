@@ -1,6 +1,6 @@
-// Разворачивает вложенность CSS (`&`) в плоские декларации и сравнивает специфичность и порядок до/после правки.
-// Без зависимостей: мини-парсер под стили панели (ADR 0011, «Правила CSS»). Запуск:
-//   node tools/css-nesting.mjs [git-ref]   — файлы STYLES в рабочем дереве против того же набора в ref (по умолчанию HEAD).
+// Expands CSS nesting (`&`) into flat declarations and compares specificity and order before/after an edit.
+// No dependencies: a mini-parser for the panel styles (ADR 0011, "CSS rules"). Run:
+//   node tools/css-nesting.mjs [git-ref]   — STYLES files in the working tree against the same set at ref (HEAD by default).
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +16,7 @@ function skipString(css, i) {
   return j;
 }
 
-/** Дерево: { type: 'rule'|'at'|'decl', … }. Скобки и строки внутри прелюдии/значения не рвут разбор. */
+/** Tree: { type: 'rule'|'at'|'decl', … }. Brackets and strings inside a prelude/value do not break parsing. */
 export function parse(source) {
   const css = source.replace(/\/\*[\s\S]*?\*\//g, '');
   let pos = 0;
@@ -110,7 +110,7 @@ export const normalizeSelector = (sel) =>
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const cmp = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 
-/** Специфичность [id, class, type] сложного селектора по CSS Selectors 4 (`:is/:not/:has` — максимум аргументов, `:where` — 0). */
+/** Specificity [id, class, type] of a complex selector per CSS Selectors 4 (`:is/:not/:has` — the maximum of the arguments, `:where` — 0). */
 export function specificity(selector) {
   let total = [0, 0, 0];
   let i = 0;
@@ -164,8 +164,8 @@ export function specificity(selector) {
 }
 
 /**
- * Плоские записи `{ ctx, selector, spec, prop, value, important }` в порядке объявления + список нарушений правил вложенности.
- * Вложенный `& x` резолвится в родителя; список-родитель превращается в `:is(…)` (запись помечается `viaIs`).
+ * Flat entries `{ ctx, selector, spec, prop, value, important }` in declaration order + a list of nesting rule violations.
+ * A nested `& x` resolves to the parent; a parent list becomes `:is(…)` (the entry is marked `viaIs`).
  */
 export function flatten(source) {
   const entries = [];
@@ -176,7 +176,7 @@ export function flatten(source) {
     for (const node of nodes) {
       if (node.type === 'decl') {
         if (sawNested) {
-          issues.push(`декларация '${node.prop}' после вложенных правил в '${parents?.join(', ')}'`);
+          issues.push(`declaration '${node.prop}' after nested rules in '${parents?.join(', ')}'`);
         }
         if (inRule) {
           for (const selector of parents ?? []) {
@@ -205,28 +205,28 @@ export function flatten(source) {
       } else {
         const own = splitTop(node.prelude).map(normalizeSelector);
         if (inRule === false && parents === null) {
-          // внутри @keyframes: селекторы кадров как есть
+          // inside @keyframes: frame selectors as is
           walk(node.children, own, ctx, depth, true);
           continue;
         }
         if (parents && depth + 1 > MAX_DEPTH) {
-          issues.push(`глубина > ${MAX_DEPTH}: '${node.prelude}'`);
+          issues.push(`depth > ${MAX_DEPTH}: '${node.prelude}'`);
         }
         let resolved = own;
         if (parents) {
           sawNested = true;
           const parentRef = parents.length === 1 ? parents[0] : `:is(${parents.join(',')})`;
           if (parents.length > 1) {
-            issues.push(`вложенное правило '${node.prelude}' под списком селекторов '${parents.join(', ')}'`);
+            issues.push(`nested rule '${node.prelude}' under selector list '${parents.join(', ')}'`);
           }
           resolved = own.map((sel) => {
             if (/&[\w-]/.test(sel)) {
-              issues.push(`&-склейка имени: '${sel}'`);
+              issues.push(`&-name concatenation: '${sel}'`);
             }
             return normalizeSelector(sel.includes('&') ? sel.replaceAll('&', parentRef) : `${parentRef} ${sel}`);
           });
           if (own.some((sel) => !sel.startsWith('&'))) {
-            issues.push(`вложенный селектор без '&' в начале: '${node.prelude}'`);
+            issues.push(`nested selector without a leading '&': '${node.prelude}'`);
           }
         }
         walk(node.children, resolved, ctx, parents ? depth + 1 : 1, true);
@@ -238,7 +238,7 @@ export function flatten(source) {
   return { entries, issues };
 }
 
-/** Тип элемента в последнем составном селекторе (`.a > table.b` → `table`); два разных типа не могут совпасть на одном элементе. */
+/** Element type in the last compound selector (`.a > table.b` → `table`); two different types cannot match the same element. */
 function subjectTag(selector) {
   let depth = 0;
   let from = 0;
@@ -258,8 +258,8 @@ const disjoint = (x, y) => {
 };
 
 const key = (e) => `${e.layer ?? ''}|${e.ctx}|${e.selector}|${e.prop}|${e.value}|${e.important}`;
-// shorthand и longhand одного семейства (margin/margin-top, border/border-color) перекрывают друг друга порядком.
-// Префикс имени покрывает большинство; сокращённые свойства с другим префиксом — в карте.
+// A shorthand and a longhand of one family (margin/margin-top, border/border-color) override each other by order.
+// A name prefix covers most cases; shorthands with a different prefix are in the map.
 const FAMILY_OF = {
   top: 'inset',
   right: 'inset',
@@ -282,7 +282,7 @@ export const family = (prop) => {
   return FAMILY_OF[head] ?? head;
 };
 
-/** Сравнение двух наборов записей: те же декларации на тех же селекторах, тот же порядок среди равных по специфичности. */
+/** Compare two entry sets: the same declarations on the same selectors, the same order among those of equal specificity. */
 export function compare(before, after) {
   const result = { missing: [], extra: [], reordered: [] };
   const buckets = new Map();
@@ -348,10 +348,10 @@ async function main() {
   const after = collect((f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'));
   const diff = compare(before.entries, after.entries);
   const selectors = (list) => new Set(list.map((e) => `${e.layer}|${e.ctx}|${e.selector}`)).size;
-  console.log(`до (${ref}): ${before.entries.length} деклараций, ${selectors(before.entries)} селекторов`);
-  console.log(`после: ${after.entries.length} деклараций, ${selectors(after.entries)} селекторов`);
+  console.log(`before (${ref}): ${before.entries.length} declarations, ${selectors(before.entries)} selectors`);
+  console.log(`after: ${after.entries.length} declarations, ${selectors(after.entries)} selectors`);
   console.log(
-    `нет после: ${diff.missing.length}; новых: ${diff.extra.length}; перестановок порядка: ${diff.reordered.length}`,
+    `missing after: ${diff.missing.length}; new: ${diff.extra.length}; order swaps: ${diff.reordered.length}`,
   );
   for (const e of diff.missing) {
     console.log(`  - ${show(e)}`);
@@ -360,10 +360,10 @@ async function main() {
     console.log(`  + ${show(e)}${e.viaIs ? '  [:is()]' : ''}`);
   }
   for (const [x, y] of diff.reordered) {
-    console.log(`  порядок: ${show(x)}  ⇄  ${show(y)}`);
+    console.log(`  order: ${show(x)}  ⇄  ${show(y)}`);
   }
   for (const issue of after.issues) {
-    console.log(`  правило: ${issue}`);
+    console.log(`  rule: ${issue}`);
   }
   process.exitCode = diff.missing.length || diff.extra.length || diff.reordered.length || after.issues.length ? 1 : 0;
 }

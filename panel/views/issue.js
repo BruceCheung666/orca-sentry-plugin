@@ -24,7 +24,7 @@ import { Notice, issuesMessage } from './notice.js';
 import { publishRefresh, viewIssues } from './issues.js';
 import { TagDist } from './tag-dist.js';
 
-/** Содержимое панели «Назад / shortId / Открыть в Sentry»; it — issue, пока её нет, только «Назад». */
+/** Contents of the "Back / shortId / Open in Sentry" bar; it — the issue, while it is missing, only "Back". */
 function barNodes(ctx, it) {
   const open = () => openInSentry(it?.permalink);
   return [
@@ -102,7 +102,7 @@ function eventNav(ev, busy, pick) {
       },
       icon(name),
     );
-  // latest/oldest недоступны, когда соседей в ту сторону нет: это и есть крайнее событие.
+  // latest/oldest are unavailable when there are no neighbours that way: this is already the extreme event.
   return h(
     'div',
     { class: 'event-nav' },
@@ -115,12 +115,12 @@ function eventNav(ev, busy, pick) {
   );
 }
 
-// Перерисовка нужна, только когда изменилось то, что видно: query-core уведомляет и о смене служебных полей.
+// A re-render is only needed when something visible changed: query-core also notifies about changes of service fields.
 const sameResult = (a, b, fields) => a && fields.every((f) => a[f] === b[f]);
 
 /**
- * Карточка issue (ADR 0014 п. 11): запросы — issue и событие (keys.*), график и теги — дочерние компоненты.
- * props: { connectionId, issueId, eventId, conn } — подключение проверила viewIssue (pickConn), conn — для ссылок.
+ * Issue card (ADR 0014 item 11): the queries are the issue and the event (keys.*), the graph and tags are child components.
+ * props: { connectionId, issueId, eventId, conn } — viewIssue (pickConn) has checked the connection, conn is for links.
  */
 export class IssueCard extends Component {
   render() {
@@ -139,12 +139,12 @@ export class IssueCard extends Component {
     const { connectionId, issueId, eventId } = this.props;
     this.slot.scrollTop = 0;
     publishRefresh(this, cardRefreshKeys(connectionId, issueId));
-    // Слушатели query не зовутся синхронно: начальное состояние — handle.result (draw* ниже).
+    // Query listeners are not called synchronously: the initial state is handle.result (draw* below).
     this.issue = this.query({ key: keys.issue(connectionId, issueId) }, () => this.onIssue());
     this.event = this.query({ key: keys.event(connectionId, issueId, eventId), keepPrevious: true }, () =>
       this.onEvent(),
     );
-    // Ошибка самой issue уже на экране — вторую строку про график и теги не показываем.
+    // The issue's own error is already on screen — no second error line for the graph and tags.
     const failed = () => this.issue.result.status === 'error';
     this.graph = this.child(
       IssueGraph,
@@ -197,7 +197,7 @@ export class IssueCard extends Component {
     } else {
       this.fill('.card-head-slot', h('div', { class: 'card-skel', 'aria-hidden': 'true' }));
     }
-    // Ссылки шапки события зависят от project.slug issue, а он может прийти позже события.
+    // The event header links depend on the issue's project.slug, which may arrive later than the event.
     const ev = this.event?.result.data;
     if (ev && this.$('.event-head')) {
       this.$('.event-head').replaceWith(this.eventHead(ev));
@@ -249,7 +249,7 @@ export class IssueCard extends Component {
     this.fill('.card-event-slot', h('div', { class: `card-event${r.fetching && r.data ? ' loading' : ''}` }, parts));
   }
 
-  /** Другое событие той же issue: ключ запроса меняется, предыдущее остаётся на экране до ответа. */
+  /** Another event of the same issue: the query key changes, the previous one stays on screen until the response. */
   pickEvent(eventId) {
     const { connectionId, issueId } = this.props;
     this.ctx.router.update({ event: eventId });
@@ -259,8 +259,8 @@ export class IssueCard extends Component {
 }
 
 /**
- * Экран маршрута issue (SCREENS.issue): проверяет подключение и отдаёт описание карточки { Cls, props } — монтирует её
- * раскладка в main (shell.js showMain). data — connections.list, если раскладка его уже читала (таб).
+ * The issue route screen (SCREENS.issue): checks the connection and returns the card description { Cls, props } — the layout
+ * mounts it in main (shell.js showMain). data — connections.list, if the layout has already read it (tab).
  */
 export async function viewIssue(ctx, data) {
   try {
@@ -273,7 +273,7 @@ export async function viewIssue(ctx, data) {
   }
   const conn = settleConn(ctx, data);
   const { id, event } = ctx.router.current.params;
-  // Подключение сменили или удалили, пока открыта карточка, — её issue из другой org: назад к списку.
+  // The connection was changed or deleted while the card was open — its issue is from another org: back to the list.
   if (!conn || conn.id !== ctx.stores.card.get().connectionId || !id) {
     ctx.router.replace('issues');
     return viewIssues(ctx, data);

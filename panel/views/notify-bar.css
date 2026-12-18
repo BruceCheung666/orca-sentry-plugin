@@ -1,4 +1,4 @@
-/* Полоса уведомлений над списком (views/notify-bar.js). */
+/* Notification bar above the list (views/notify-bar.js). */
 
 .notify-bar {
   display: flex;

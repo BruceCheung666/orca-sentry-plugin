@@ -1,6 +1,6 @@
-// Логгер состояния и запросов (ADR 0014 п. 10): ничего не пишет, пока не включён; включение без перезагрузки —
-// `globalThis.__kitDebug = true` в консоли фрейма (localStorage в srcdoc с непрозрачным origin бросает).
-// Мутации — только имя и статус: variables/data могут нести секреты (guardrail 2).
+// State and query logger (ADR 0014 item 10): writes nothing until enabled; enabling without a reload —
+// `globalThis.__kitDebug = true` in the frame console (localStorage throws in a srcdoc with an opaque origin).
+// Mutations — name and status only: variables/data may carry secrets (guardrail 2).
 
 const clip = (v, max = 160) => {
   let text;
@@ -16,7 +16,7 @@ const keyName = (key) => (Array.isArray(key) ? String(key[0]) : String(key));
 
 /**
  * @param {{ enabled?: () => boolean, sink?: { log: Function }, prefix?: string }} [o]
- *        enabled проверяется на каждую запись; sink — console или фейк в тестах
+ *        enabled is checked on every write; sink — console or a fake in tests
  */
 export function createLogger({ enabled = () => !!globalThis.__kitDebug, sink = console, prefix = 'kit' } = {}) {
   const debug = (...args) => {
@@ -28,14 +28,14 @@ export function createLogger({ enabled = () => !!globalThis.__kitDebug, sink = c
   return {
     debug,
 
-    /** '[kit] list ← list/filters { changed: [...] }' — только имена изменённых полей, значения не пишутся. */
+    /** '[kit] list ← list/filters { changed: [...] }' — only the names of changed fields, values are not written. */
     attachStore: (store) =>
       store.subscribe((state, prev, action) => {
         const changed = Object.keys({ ...prev, ...state }).filter((k) => !Object.is(prev[k], state[k]));
         debug(`${store.name} ← ${action}`, { changed });
       }),
 
-    /** '[kit] issues.get {…} fetch' и '… → success 120ms' (без data); '[kit] mutation connections.save → success'. */
+    /** '[kit] issues.get {…} fetch' and '… → success 120ms' (no data); '[kit] mutation connections.save → success'. */
     attachQuery(kit) {
       const started = new Map();
       const offQueries = kit.client.getQueryCache().subscribe((e) => {

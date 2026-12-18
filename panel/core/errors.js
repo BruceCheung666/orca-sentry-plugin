@@ -1,9 +1,9 @@
 import { t, tExists } from '../i18n.js';
 
 /**
- * Текст ошибки для пользователя. Воркер кладёт стабильный код префиксом message: `[sentry_forbidden] Access denied
- * (403): detail` (ADR 0007). Известный код → перевод, `detail` Sentry (после первого ': ') — как есть;
- * неизвестный или без кода — message целиком.
+ * User-facing error text. The worker puts a stable code as a message prefix: `[sentry_forbidden] Access denied
+ * (403): detail` (ADR 0007). Known code -> translation, Sentry `detail` (after the first ': ') as is;
+ * unknown or no code: the whole message.
  */
 export const ERROR_PREFIX = /^\[([a-z_]+)\] /;
 

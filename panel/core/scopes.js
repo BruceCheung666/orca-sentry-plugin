@@ -1,7 +1,7 @@
 import { t } from '../i18n.js';
 import { h } from './dom.js';
 
-// Карта scopes (ORC-10) — синхронно с SCOPES в worker/connections.mjs; section/level — как в форме токена Sentry.
+// Scope map (ORC-10), kept in sync with SCOPES in worker/connections.mjs; section/level match the Sentry token form.
 const SCOPE_MAP = [
   {
     scope: 'event:read',
@@ -31,11 +31,11 @@ const SCOPE_MAP = [
 const scopeInfo = (scope) => SCOPE_MAP.find((s) => s.scope === scope);
 
 /**
- * Контракт для действий над issue (ORC-7). conn — элемент connections.list (currentConn).
- * can(conn, scope) → true | false | null; null — scopes не проверялись: действие считать разрешённым.
- * Неактивны при can(...) === false: Resolve/Archive/Unresolve/Bookmark/Mark as seen — 'event:write',
- * «Assign → участник» — 'member:read', «Assign → команда» — 'team:read'; «Assign to me» — только tokenKind 'user'.
- * scopeHint(scope) → текст для title неактивного пункта («нужен …» через раздел формы Sentry).
+ * Contract for issue actions (ORC-7). conn is a connections.list item (currentConn).
+ * can(conn, scope) -> true | false | null; null means scopes were not checked: treat the action as allowed.
+ * Disabled when can(...) === false: Resolve/Archive/Unresolve/Bookmark/Mark as seen need 'event:write',
+ * "Assign -> member" needs 'member:read', "Assign -> team" needs 'team:read'; "Assign to me" only for tokenKind 'user'.
+ * scopeHint(scope) -> title text for a disabled item ("needs ..." via the Sentry form section).
  */
 export function can(conn, scope) {
   return Array.isArray(conn?.scopes) ? conn.scopes.includes(scope) : null;
@@ -48,7 +48,7 @@ export function scopeHint(scope) {
     : t('scopes.hintUnknown', { scope });
 }
 
-/** Недостающие scopes карты; null — не проверено. */
+/** Missing scopes of the map; null: not checked. */
 const missingScopes = (conn) =>
   Array.isArray(conn?.scopes) ? SCOPE_MAP.filter((s) => can(conn, s.scope) === false).map((s) => s.scope) : null;
 
@@ -68,7 +68,7 @@ export function scopeBadge(conn) {
   );
 }
 
-// Тексты warnings воркера — английские коды-фразы (connections.mjs); панель переводит известные.
+// Worker warning texts are English code phrases (connections.mjs); the panel translates the known ones.
 export const warningText = (w) =>
   w === 'organization token has only org:ci scope'
     ? t('scopes.warning.orgToken')
@@ -76,7 +76,7 @@ export const warningText = (w) =>
       ? t('scopes.warning.missingScope', { scope: w.slice(14) })
       : w;
 
-/** warnings → строки; недостающие scopes — по разделам формы Sentry с наибольшим нужным уровнем. */
+/** warnings -> lines; missing scopes are grouped by Sentry form section with the highest needed level. */
 export function warningLines(warnings) {
   const missing = new Set(warnings.filter((w) => w.startsWith('missing scope ')).map((w) => w.slice(14)));
   const sections = new Map();

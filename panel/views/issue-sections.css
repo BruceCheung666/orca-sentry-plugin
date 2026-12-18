@@ -1,4 +1,4 @@
-/* Секции карточки (views/issue-sections.js): таблица, <details>, стектрейс, теги, request. */
+/* Card sections (views/issue-sections.js): table, <details>, stack trace, tags, request. */
 
 .kv {
   width: 100%;
@@ -42,7 +42,7 @@
     }
   }
 }
-/* Списки селекторов не вкладываем: `&` в :is() взял бы наибольшую специфичность списка. */
+/* We do not nest selector lists: `&` in :is() would take the highest specificity of the list. */
 .sec > summary svg,
 .frame-group svg {
   color: var(--t3);
@@ -66,7 +66,7 @@
   color: var(--t3);
 }
 
-/* стектрейс */
+/* stack trace */
 .exc + .exc {
   margin-top: 12px;
 }

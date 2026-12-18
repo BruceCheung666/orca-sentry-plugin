@@ -1,7 +1,7 @@
-// Панель Orca Sentry: plain JS без зависимостей, общий для сайдбара и таба. Точка входа — тема, роутер, ctx kit,
-// раскладка на слотах, подписки на события воркера; экраны — views/*.js, общее — core/*.js (ADR 0011), раскладки —
-// layouts/*.js (ADR 0012, 0014). tools/build.mjs склеивает модули в один <script type="module">: порядок — MODULES
-// в tools/build.mjs.
+// Orca Sentry panel: plain JS with no dependencies, shared by the sidebar and the tab. Entry point: theme, router, kit ctx,
+// layout on slots, worker event subscriptions; screens are views/*.js, shared code is core/*.js (ADR 0011), layouts are
+// layouts/*.js (ADR 0012, 0014). tools/build.mjs glues the modules into one <script type="module">: the order is MODULES
+// in tools/build.mjs.
 import { LOCALE, t } from './i18n.js';
 import { initTheme } from './core/theme.js';
 import { router } from './core/router.js';
@@ -18,20 +18,20 @@ import { createLogger } from '../kit/panel/logger.js';
 import { createQueryKit, retryByCode } from '../kit/panel/query.js';
 import { createStore } from '../kit/panel/store.js';
 
-// Коды ошибок воркера (ERROR_CODES), после которых запрос стоит повторить один раз (ADR 0014 п. 5).
+// Worker error codes (ERROR_CODES) after which the request is worth retrying once (ADR 0014 item 5).
 const RETRY_CODES = ['network_error', 'sentry_unavailable', 'timeout'];
 
-let layout; // создаётся ниже: роутер зовёт его только после старта
+let layout; // created below: the router calls it only after startup
 router.mount(() => layout.show(router.current));
 
-// Полноэкранный таб — custom editor (есть document); ветвление сайдбар/таб — только здесь и в layouts/tab.js.
+// The fullscreen tab is a custom editor (has document); the sidebar/tab branching lives only here and in layouts/tab.js.
 const IN_TAB = hasOrca && !!window.orca.document;
 
 document.documentElement.lang = LOCALE;
 initTheme();
 
-// ctx — общий объект зависимостей для компонентов kit (ADR 0014 п. 3).
-// Фокус окна и показ панели будят список через kit (refetchOnFocus + staleTime), своих обработчиков у страницы нет.
+// ctx is the shared dependency object for kit components (ADR 0014 item 3).
+// Window focus and panel show wake the list through kit (refetchOnFocus + staleTime); the page has no handlers of its own.
 const log = createLogger();
 const query = createQueryKit({
   request,
@@ -41,7 +41,7 @@ const query = createQueryKit({
   focus: { window, document },
   log,
 });
-// Stores — только состояние интерфейса (ui.refreshKeys по слотам, card, list, conn, notify); данные воркера — в кеше query-core.
+// Stores hold UI state only (ui.refreshKeys per slot, card, list, conn, notify); worker data lives in the query-core cache.
 const ui = createStore({ refreshKeys: {} }, { name: 'ui' });
 const cardStore = createStore(cardState(), { name: 'card' });
 const listStore = createStore(listState(), { name: 'list' });
@@ -70,9 +70,9 @@ if (IN_TAB) {
   router.render();
 }
 if (hasOrca) {
-  // Подключения и issues меняет и другая панель (сайдбар ↔ таб) — воркер шлёт события всем.
+  // Connections and issues are also changed by the other panel (sidebar <-> tab); the worker sends events to all.
   wireEvents(ctx);
-  // Воркер локали не знает: уведомления отдаём на языке панели (ADR 0009).
+  // The worker does not know the locale: notifications use the panel language (ADR 0009).
   request(REQ.notifyLocale, { locale: LOCALE }).catch(() => {});
   checkWorker(ctx);
 }

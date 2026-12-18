@@ -7,7 +7,7 @@ import { REQUESTS } from '../worker/protocol.mjs';
 import { installFakePage } from './helpers/fake-page.mjs';
 
 const { doc, slots } = installFakePage();
-// Каталоги переводов в исходниках пустые — t() предупреждает о ключах.
+// The translation catalogs are empty in the sources, so t() warns about keys.
 console.warn = () => {};
 
 const { REQ } = await import('../panel/core/transport.js');
@@ -24,14 +24,14 @@ const { Notice } = await import('../panel/views/notice.js');
 const { IssueList } = await import('../panel/views/issues.js');
 const { ConnectionsScreen, viewConnections } = await import('../panel/views/connections.js');
 
-// После импортов: transport.js вычисляет hasOrca при загрузке, а раскладке таба нужна ширина окна (compact/drawer).
+// After the imports: transport.js computes hasOrca at load time, and the tab layout needs the window width (compact/drawer).
 globalThis.window = { innerWidth: 1200 };
 
 const ui = createStore({ refreshKeys: {} }, { name: 'ui' });
-// Что отвечает воркер на connections.list (собственный запрос шапки идёт параллельно чтению раскладки).
+// What the worker replies to connections.list (the header's own request runs in parallel with the layout's read).
 let connsReply = { connections: [], activeId: null };
 const requests = [];
-// Список и справочники — настоящие запросы kit к подменённому транспорту; прочее — пустой ответ.
+// The list and lookups are real kit queries against a stubbed transport; everything else gets an empty reply.
 const query = createQueryKit({
   request: async (name, input) => {
     requests.push([name, input]);
@@ -58,11 +58,11 @@ const ctx = Object.freeze({
   },
   overlays: { toast: () => {} },
 });
-// Запросы списка подключения: хвост запроса предыдущего теста (другое подключение) в счёт не идёт.
+// List requests of a connection: the tail of the previous test's request (another connection) is not counted.
 const listRequests = (connectionId = 'c1') =>
   requests.filter(([name, input]) => name === REQ.issuesList && input.connectionId === connectionId).length;
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
-// Чтение подключений раскладкой таба: результат ложится в кеш kit, как у настоящего ctx.query.fetch.
+// The tab layout reading connections: the result lands in the kit cache, as with the real ctx.query.fetch.
 const read = (data) => {
   seedConns(data);
   return data;
@@ -75,12 +75,12 @@ const deferred = () => {
   return { promise, resolve };
 };
 const SELF = { connections: [{ id: 'c1', name: 'Self' }], activeId: 'c1' };
-// Список подключений в кеше kit — оттуда его берёт шапка (currentConn); null — подключений нет.
+// The connection list in the kit cache: the header takes it from there (currentConn); null means no connections.
 const seedConns = (data) => {
   connsReply = data ?? { connections: [], activeId: null };
   query.client.setQueryData(keys.connections(), connsReply);
 };
-// Экран-пустышка: описание { Cls, props }, как отдают вьюхи; log — порядок монтирования.
+// Stub screen: a { Cls, props } description as views return it; log is the mount order.
 class Probe extends Component {
   render() {
     return h('div', { class: 'view' }, this.props.text);
@@ -106,7 +106,7 @@ const reset = () => {
   router.current = { name: 'issues', params: {} };
 };
 
-test('showMain: описание экрана → компонент в main после ответа; до ответа слот не тронут, view получает call', async () => {
+test('showMain: screen description -> component in main after the reply; before the reply the slot is untouched, view gets call', async () => {
   reset();
   const log = [];
   const main = new Outlet(slots.main, 'main');
@@ -118,7 +118,7 @@ test('showMain: описание экрана → компонент в main п�
     return gate.promise;
   });
   assert.equal(given.destroyed, false);
-  assert.equal(main.current, old, 'до ответа — прежний экран, живой');
+  assert.equal(main.current, old, 'before the reply: the previous screen, alive');
   assert.equal(old.destroyed, false);
   gate.resolve(view('next', log));
   await shown;
@@ -131,7 +131,7 @@ test('showMain: описание экрана → компонент в main п�
   assert.deepEqual(log, ['mount next']);
 });
 
-test('showMain: вытесненный вызов не ставит экран; null — слот как есть; ошибка view — слот как есть', async () => {
+test('showMain: a displaced call sets no screen; null leaves the slot as is; a view error leaves the slot as is', async () => {
   reset();
   const log = [];
   const main = new Outlet(slots.main, 'main');
@@ -149,17 +149,17 @@ test('showMain: вытесненный вызов не ставит экран; 
   assert.equal(slots.main.querySelectorAll('.view').length, 1);
 
   await showMain(main, ctx, () => null);
-  assert.equal(slots.main.querySelector('.view').text, 'fresh', 'null — экран не меняется');
+  assert.equal(slots.main.querySelector('.view').text, 'fresh', 'null: the screen does not change');
   await assert.rejects(
     showMain(main, ctx, async () => {
       throw new Error('boom');
     }),
     /boom/,
   );
-  assert.equal(slots.main.querySelector('.view').text, 'fresh', 'ошибка вьюхи — прежний экран на месте');
+  assert.equal(slots.main.querySelector('.view').text, 'fresh', 'view error: the previous screen stays in place');
 });
 
-test('Notice: сообщение с «Повторить» и панелью «Назад»; без них — только сообщение', () => {
+test('Notice: a message with "Retry" and a "Back" bar; without them, only the message', () => {
   reset();
   const main = new Outlet(slots.main, 'main');
   let retried = 0;
@@ -181,60 +181,60 @@ test('Notice: сообщение с «Повторить» и панелью «�
   assert.equal(bare.$('.empty-title').text, 'Hint');
 });
 
-test('Header: кнопка обновления — по ui.refreshKeys; без ключей её нет; подключения и «к списку» по маршруту', async () => {
+test('Header: the refresh button follows ui.refreshKeys; no keys, no button; connections and "to list" follow the route', async () => {
   reset();
   seedConns(SELF);
   router.current = { name: 'issues', params: {} };
   const tools = () => h('span', { class: 'tool' });
   const header = new Header(ctx, { tools }).mount(slots.header);
-  assert.equal(header.$('.refresh-btn'), null, 'экран без ключей — без кнопки');
+  assert.equal(header.$('.refresh-btn'), null, 'a screen without keys: no button');
   assert.equal(header.$('.conn-label').text, 'Self');
   assert.ok(header.$('.tool'));
-  assert.equal(header.$$('.icon-btn').length, 1, 'только подключения');
+  assert.equal(header.$$('.icon-btn').length, 1, 'connections only');
 
   ui.set({ refreshKeys: { main: [['x']] } });
-  assert.ok(header.$('.refresh-btn'), 'ключи появились — шапка перерисовалась');
-  assert.equal(header.$$('.icon-btn').length, 2, 'обновить + подключения');
+  assert.ok(header.$('.refresh-btn'), 'keys appeared: the header redrew');
+  assert.equal(header.$$('.icon-btn').length, 2, 'refresh + connections');
 
   router.current = { name: 'connections', params: {} };
   ui.set({ refreshKeys: {} });
-  assert.equal(header.$$('.icon-btn').length, 1, 'на подключениях — «к списку»');
+  assert.equal(header.$$('.icon-btn').length, 1, 'on connections: "to list"');
   seedConns(null);
   await tick();
-  assert.equal(header.$$('.icon-btn').length, 0, 'без подключения кнопок нет: шапка следит за списком в кеше');
+  assert.equal(header.$$('.icon-btn').length, 0, 'no connection, no buttons: the header watches the list in the cache');
 });
 
-test('Header: на экране подключений кнопки обновления нет, даже если список слева (таб) публикует свои ключи', () => {
+test('Header: the connections screen has no refresh button, even if the left list (tab) publishes its keys', () => {
   reset();
   seedConns(SELF);
   ui.set({ refreshKeys: { side: [['list']] } });
   router.current = { name: 'issues', params: {} };
   const header = new Header(ctx, { tools: () => null }).mount(slots.header);
-  assert.ok(header.$('.refresh-btn'), 'подсказка «выберите issue» — кнопка обновляет список');
+  assert.ok(header.$('.refresh-btn'), '"pick an issue" hint: the button refreshes the list');
   router.current = { name: 'connections', params: {} };
   header.redraw();
-  assert.equal(header.$('.refresh-btn'), null, 'экран подключений — без кнопки');
+  assert.equal(header.$('.refresh-btn'), null, 'connections screen: no button');
   router.current = { name: 'issue', params: { id: '1' } };
   ui.set({ refreshKeys: { side: [['list']], main: [['card']] } });
-  assert.ok(header.$('.refresh-btn'), 'карточка — кнопка');
+  assert.ok(header.$('.refresh-btn'), 'card: a button');
 });
 
-test('Header: версия воркера — из запроса ping (кеш kit) и его обновлений; без ответа её нет; redraw после destroy — без ошибок', async () => {
+test('Header: the worker version comes from the ping query (kit cache) and its updates; no reply, no version; redraw after destroy raises no errors', async () => {
   reset();
   const bare = new Header(ctx, { tools: () => null }).mount(slots.header);
-  assert.equal(bare.$('.version'), null, 'ответа ping ещё нет');
+  assert.equal(bare.$('.version'), null, 'no ping reply yet');
   bare.destroy();
   query.client.setQueryData(keys.ping(), { ok: true, version: '1.2.3' });
   const header = new Header(ctx, { tools: () => null }).mount(slots.header);
   assert.equal(header.$('.version').text, 'v1.2.3');
   query.client.setQueryData(keys.ping(), { ok: true, version: '1.2.4' });
   await tick();
-  assert.equal(header.$('.version').text, 'v1.2.4', 'шапка — подписчик запроса, а не разовый снимок');
+  assert.equal(header.$('.version').text, 'v1.2.4', 'the header is a query subscriber, not a one-off snapshot');
   header.destroy();
   assert.doesNotThrow(() => header.redraw());
 });
 
-test('TabLayout.mainView: screens.issue вернул null — в main подсказка Notice «выберите issue» (значок list), выбор снят', async () => {
+test('TabLayout.mainView: screens.issue returned null: main shows the Notice hint "pick an issue" (list icon), selection cleared', async () => {
   reset();
   connsReply = SELF;
   ctx.stores.list.set({ selectedId: '1' });
@@ -256,7 +256,7 @@ test('TabLayout.mainView: screens.issue вернул null — в main подск
   assert.ok(slots.main.querySelector('.view'));
 });
 
-test('SidebarLayout: слоты → Outlet с именами, шапка смонтирована в header, экран — в main', async () => {
+test('SidebarLayout: slots -> Outlets with names, the header is mounted in header, the screen in main', async () => {
   reset();
   const log = [];
   const layout = new SidebarLayout(ctx, {
@@ -272,15 +272,15 @@ test('SidebarLayout: слоты → Outlet с именами, шапка смо�
   assert.equal(layout.outlets.main.name, 'main');
   assert.ok(layout.header instanceof Header);
   assert.equal(layout.header.slotName, 'header');
-  assert.equal(layout.header.$('.conn-label'), null, 'до экрана подключения нет');
+  assert.equal(layout.header.$('.conn-label'), null, 'no connection before the screen');
   await layout.show(router.current);
   assert.equal(layout.outlets.main.current.slotName, 'main');
   assert.equal(slots.main.querySelector('.view').text, 'list');
   assert.deepEqual(log, ['mount list']);
-  assert.equal(layout.header.$('.conn-label').text, 'Self', 'шапка перерисована после ответа вьюхи');
+  assert.equal(layout.header.$('.conn-label').text, 'Self', 'the header redrew after the view replied');
 });
 
-test('SidebarLayout: устаревший show не ложится поверх нового и не трогает шапку; оба ready резолвятся', async () => {
+test('SidebarLayout: a stale show does not land over a new one and does not touch the header; both ready promises resolve', async () => {
   reset();
   const log = [];
   const gates = { issues: deferred(), connections: deferred() };
@@ -303,14 +303,14 @@ test('SidebarLayout: устаревший show не ложится поверх 
   assert.deepEqual(redraws, ['connections']);
 });
 
-test('SidebarLayout: пока вьюха не ответила, в main прежний экран; ответ заменяет его', async () => {
+test('SidebarLayout: until the view replies, main keeps the previous screen; the reply replaces it', async () => {
   reset();
   const gate = deferred();
   const screens = { issues: async () => view('A'), connections: () => gate.promise };
   const layout = new SidebarLayout(ctx, { doc, screens });
   await layout.show(router.current);
   const pending = layout.show({ name: 'connections', params: {} });
-  assert.equal(slots.main.querySelector('.view').text, 'A', 'старый экран виден, слот не пуст');
+  assert.equal(slots.main.querySelector('.view').text, 'A', 'the old screen is visible, the slot is not empty');
   gate.resolve(view('B'));
   await pending;
   assert.deepEqual(
@@ -319,7 +319,7 @@ test('SidebarLayout: пока вьюха не ответила, в main преж
   );
 });
 
-test('SidebarLayout: вьюха бросила — прежний экран остаётся в main', async () => {
+test('SidebarLayout: the view threw: the previous screen stays in main', async () => {
   reset();
   const screens = {
     issues: async () => view('A'),
@@ -333,7 +333,7 @@ test('SidebarLayout: вьюха бросила — прежний экран о�
   assert.equal(slots.main.querySelector('.view').text, 'A');
 });
 
-test('SidebarLayout: быстрые A→B→C — до ответа C виден A, затем только C; поздний B ничего не меняет', async () => {
+test('SidebarLayout: fast A->B->C: A is visible until C replies, then only C; a late B changes nothing', async () => {
   reset();
   const log = [];
   const gates = { connections: deferred(), issue: deferred() };
@@ -361,12 +361,12 @@ test('SidebarLayout: быстрые A→B→C — до ответа C виден
   assert.deepEqual(log, ['mount A', 'mount C']);
 });
 
-test('TabLayout: без подключения — список слева убран (no-side), экран подключений во всю ширину, маршрут connections', async () => {
+test('TabLayout: no connection: the left list is removed (no-side), the connections screen at full width, route connections', async () => {
   reset();
   const layout = new TabLayout(ctx, {
     doc,
     readConnections: async () => {
-      throw new Error('нет связи');
+      throw new Error('no connection');
     },
     screens: { connections: async () => view('connections') },
   });
@@ -389,29 +389,33 @@ const tabData = {
   ],
   activeId: 'c1',
 };
-test('TabLayout: подключение есть — IssueList в side, no-side снят, справа подсказка «выберите issue»; повторный show список не пересоздаёт', async () => {
+test('TabLayout: a connection exists: IssueList in side, no-side removed, the "pick an issue" hint on the right; a repeated show does not recreate the list', async () => {
   reset();
   doc.body.classList.add('no-side');
-  connsReply = tabData; // собственный запрос шапки стартует вместе с раскладкой и получает тот же список
+  connsReply = tabData; // the header's own request starts together with the layout and gets the same list
   const layout = new TabLayout(ctx, { doc, readConnections: async () => read(tabData) });
   await layout.show(router.current);
   await tick();
   assert.ok(!doc.body.classList.contains('no-side'));
   assert.ok(layout.outlets.side.current instanceof IssueList);
   assert.equal(layout.outlets.side.current.slotName, 'side');
-  assert.equal(slots.side.querySelectorAll('.issue').length, 1, 'строки списка в side');
+  assert.equal(slots.side.querySelectorAll('.issue').length, 1, 'list rows in side');
   assert.equal(layout.sideConnId, 'c1');
-  assert.ok(slots.main.querySelector('.view'), 'подсказка в main');
+  assert.ok(slots.main.querySelector('.view'), 'hint in main');
   assert.equal(layout.header.$('.conn-label').text, 'Self');
-  assert.deepEqual(ui.get().refreshKeys.side, [[REQ.issuesList, { connectionId: 'c1' }]], 'кнопка шапки — по списку');
+  assert.deepEqual(
+    ui.get().refreshKeys.side,
+    [[REQ.issuesList, { connectionId: 'c1' }]],
+    'the header button follows the list',
+  );
   const list = layout.outlets.side.current;
   await layout.show(router.current);
   await tick();
-  assert.equal(layout.outlets.side.current, list, 'список для того же подключения не пересоздаётся');
-  assert.equal(listRequests(), 1, 'и не перезапрашивается');
+  assert.equal(layout.outlets.side.current, list, 'the list for the same connection is not recreated');
+  assert.equal(listRequests(), 1, 'and not re-requested');
 });
 
-test('TabLayout: смена подключения — новый IssueList со сброшенными фильтрами и выбором; прежний остаётся, пока подключения не прочитаны', async () => {
+test('TabLayout: a connection change gives a new IssueList with reset filters and selection; the previous one stays until connections are read', async () => {
   reset();
   const gates = [deferred(), deferred()];
   let n = 0;
@@ -425,7 +429,11 @@ test('TabLayout: смена подключения — новый IssueList со
   ctx.stores.conn.set({ pinConn: true, pinnedId: 'c2' });
   const second = layout.show(router.current);
   await tick();
-  assert.equal(layout.outlets.side.current, before, 'до ответа connections.list прежний список на месте');
+  assert.equal(
+    layout.outlets.side.current,
+    before,
+    'before the connections.list reply the previous list stays in place',
+  );
   gates[1].resolve(tabData);
   await second;
   const after = layout.outlets.side.current;
@@ -435,11 +443,11 @@ test('TabLayout: смена подключения — новый IssueList со
   assert.deepEqual(
     [ctx.stores.list.get().selectedId, ctx.stores.list.get().filters.query],
     [null, 'is:unresolved'],
-    'другое подключение — другая org: фильтры и выбор сброшены',
+    'another connection means another org: filters and selection reset',
   );
 });
 
-test('TabLayout: два быстрых show — устаревший не ложится поверх нового и не строит список', async () => {
+test('TabLayout: two fast shows: the stale one does not land over the new one and does not build a list', async () => {
   reset();
   const gates = [deferred(), deferred()];
   let n = 0;
@@ -458,14 +466,14 @@ test('TabLayout: два быстрых show — устаревший не лож
   gates[0].resolve(tabData);
   await first;
   await tick();
-  assert.equal(listRequests(), 1, 'список построил только актуальный вызов');
+  assert.equal(listRequests(), 1, 'only the current call built the list');
   assert.deepEqual(
     slots.main.querySelectorAll('.view').map((v) => v.text),
     ['connections'],
   );
 });
 
-test('SidebarLayout: экран подключений — ConnectionsScreen в main, шапка с подписью и «к списку»; список подключений читается один раз', async () => {
+test('SidebarLayout: the connections screen is ConnectionsScreen in main, header with a label and "to list"; the connection list is read once', async () => {
   reset();
   connsReply = { connections: [{ id: 'c1', name: 'Self', org: 'acme', url: 'https://s.example' }], activeId: 'c1' };
   router.current = { name: 'connections', params: {} };
@@ -475,20 +483,20 @@ test('SidebarLayout: экран подключений — ConnectionsScreen в 
   assert.ok(layout.outlets.main.current instanceof ConnectionsScreen);
   assert.equal(layout.outlets.main.current.slotName, 'main');
   assert.equal(slots.main.querySelectorAll('.conn').length, 1);
-  assert.equal(layout.header.$('.conn-label').text, 'Self', 'подпись шапки — из того же запроса connections.list');
   assert.equal(
-    layout.header.$$('.icon-btn').length,
-    2,
-    'открыть таб и «к списку»; кнопки обновления на подключениях нет',
+    layout.header.$('.conn-label').text,
+    'Self',
+    'the header label comes from the same connections.list query',
   );
+  assert.equal(layout.header.$$('.icon-btn').length, 2, 'open tab and "to list"; no refresh button on connections');
   assert.equal(
     requests.filter(([name]) => name === REQ.connectionsList).length,
     1,
-    'шапка, экран и раскладка делят один запрос',
+    'the header, screen and layout share one request',
   );
 });
 
-test('TabLayout: без подключений — ConnectionsScreen во всю ширину (no-side) с приглашением; с подключением и маршрутом connections — экран справа, список слева', async () => {
+test('TabLayout: no connections: ConnectionsScreen at full width (no-side) with an invitation; with a connection and route connections: screen on the right, list on the left', async () => {
   reset();
   const empty = { connections: [], activeId: null };
   const layout = new TabLayout(ctx, {
@@ -501,7 +509,7 @@ test('TabLayout: без подключений — ConnectionsScreen во всю
   assert.ok(doc.body.classList.contains('no-side'));
   assert.equal(router.current.name, 'connections');
   assert.ok(layout.outlets.main.current instanceof ConnectionsScreen);
-  assert.ok(slots.main.querySelector('.empty'), 'приглашение добавить подключение');
+  assert.ok(slots.main.querySelector('.empty'), 'an invitation to add a connection');
 
   connsReply = tabData;
   const withConn = new TabLayout(ctx, {

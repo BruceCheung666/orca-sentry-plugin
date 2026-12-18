@@ -1,6 +1,6 @@
-/* Общие компоненты экранов: кнопки, пустое состояние, баннер, бейджи, иконки-кнопки. */
+/* Shared screen components: buttons, empty state, banner, badges, icon buttons. */
 
-/* кнопки */
+/* buttons */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -54,7 +54,7 @@
   }
 }
 
-/* пустое состояние */
+/* empty state */
 .empty {
   display: flex;
   flex-direction: column;
@@ -78,7 +78,7 @@
   }
 }
 
-/* баннер «плагин обновлён» */
+/* "plugin updated" banner */
 .update-bar {
   display: flex;
   align-items: center;

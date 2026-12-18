@@ -1,5 +1,5 @@
-// Шапка страницы (ADR 0014 п. 6): не знает экранов — кнопку обновления берёт из ui.refreshKeys (экран пишет туда ключи
-// своих запросов под имя слота), «инструменты раскладки» ей даёт снаружи раскладка.
+// Page header (ADR 0014 item 6): it knows no screens; it takes the refresh button from ui.refreshKeys (a screen writes
+// its query keys there under the slot name), and the layout supplies the "layout tools" from outside.
 import { Component } from '../../kit/panel/component.js';
 import { t } from '../i18n.js';
 import { append, clear, h, icon } from '../core/dom.js';
@@ -9,9 +9,9 @@ import { router } from '../core/router.js';
 import { hasOrca } from '../core/transport.js';
 
 /**
- * props: { tools: () => Node | null }. redraw() зовут после смены экрана; подключение — запрос connections.list и store
- * `conn`, версия воркера — запрос ping (шапка следит за ними сама), ключи обновления шапка читает из store. Экран без
- * ключей (подключения) — без кнопки.
+ * props: { tools: () => Node | null }. redraw() is called after a screen change; the connection is the connections.list
+ * query and store `conn`, the worker version is the ping query (the header watches them itself), and the refresh keys
+ * are read from the store. A screen without keys (connections) gets no button.
  */
 export class Header extends Component {
   render() {
@@ -25,7 +25,7 @@ export class Header extends Component {
       (s) => s.refreshKeys,
       () => this.redraw(),
     );
-    // Подпись подключения — из кеша connections.list: наблюдатель держит его живым и перерисовывает шапку при смене.
+    // The connection label comes from the connections.list cache: the observer keeps it alive and redraws the header on change.
     this.shown = null;
     this.conns = this.query({ key: keys.connections(), ...CONNECTIONS_OPTS }, () => this.onConns());
     this.watch(
@@ -33,7 +33,7 @@ export class Header extends Component {
       (s) => s,
       () => this.redraw(),
     );
-    // Версия воркера: вне Orca воркера нет — запроса тоже (ошибку ответа показывает app.js тостом).
+    // Worker version: outside Orca there is no worker, so no request either (app.js shows a reply error as a toast).
     this.version = null;
     this.ping = this.query({ key: keys.ping(), enabled: hasOrca, ...PING_OPTS }, () => {
       if (this.pingVersion() !== this.version) {
@@ -56,9 +56,9 @@ export class Header extends Component {
     }
   }
 
-  /** Ключи слота main, если они есть, иначе всех слотов: в табе на карточке обновляется карточка, на подсказке — список. */
+  /** Keys of the main slot if present, otherwise of all slots: in the tab the card refreshes the card, the hint screen refreshes the list. */
   refreshPrefixes() {
-    // На экране подключений кнопки нет, хотя список слева в табе живёт и публикует свои ключи.
+    // The connections screen has no button, although the left list in the tab is alive and publishes its keys.
     if (router.current.name === 'connections') {
       return [];
     }
@@ -66,7 +66,7 @@ export class Header extends Component {
     return refreshKeys.main?.length ? refreshKeys.main : Object.values(refreshKeys).flat();
   }
 
-  /** Кнопка обновления: по ключам запросов экрана (крутится, пока они идут); без ключей кнопки нет. */
+  /** Refresh button: by the screen's query keys (spins while they run); no keys, no button. */
   refreshTarget() {
     const prefixes = this.refreshPrefixes();
     if (prefixes.length === 0) {
@@ -97,7 +97,7 @@ export class Header extends Component {
     const refresh = this.refreshTarget();
     const conn = currentConn(this.ctx);
     this.version = this.pingVersion();
-    // append(), не Element.append: условные кнопки дают false/null — нативный append вывел бы их текстом.
+    // append(), not Element.append: conditional buttons yield false/null, and native append would print them as text.
     append(clear(this.root), [
       icon('bug', 16),
       h('span', { class: 'title' }, 'Sentry'),
@@ -122,7 +122,7 @@ export class Header extends Component {
     ]);
   }
 
-  /** «Подключения» на списке и карточке, «К списку» с экрана подключений (если подключение есть). */
+  /** "Connections" on the list and card, "To list" from the connections screen (if a connection exists). */
   navButton(conn) {
     const name = router.current.name;
     if (conn && (name === 'issues' || name === 'issue')) {

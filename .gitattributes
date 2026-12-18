@@ -1,2 +1,2 @@
-# Вендор (tools/vendor.mjs): чужой код, в языковой статистике и диффах не учитывается.
+# Vendor (tools/vendor.mjs): third-party code, excluded from language statistics and diffs.
 panel/vendor/** linguist-vendored

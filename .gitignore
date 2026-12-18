@@ -1,20 +1,20 @@
-# Claude Code: локальные настройки и артефакты воркеров
+# Claude Code: local settings and worker artifacts
 .claude/settings.local.json
 .claude/BRIEF.md
 .claude/REPORT.md
 
-# Orca dev-состояние
+# Orca dev state
 .orca/
 
-# ОС
+# OS
 .DS_Store
 
-# Dev-инструменты (Biome); bun.lock коммитится
+# Dev tools (Biome); bun.lock is committed
 node_modules/
 
-# Временные файлы агентов: логи тестов, тела писем и отчётов, фейковый Sentry, распаковки (CLAUDE.md)
+# Agent temp files: test logs, message and report bodies, fake Sentry, unpacked archives (CLAUDE.md)
 .tmp/
 
-# Сборка tools/build.mjs (ADR 0011): в main её нет, в коммит попадает только релизный (tools/release.mjs, git add -f)
+# tools/build.mjs output (ADR 0011): not in main, only the release commit carries it (tools/release.mjs, git add -f)
 panel/sidebar.html
 panel/tab-built.html

@@ -1,9 +1,9 @@
-// Экран-сообщение в слоте main (ADR 0014 п. 6): ошибка чтения подключений и подсказка «выберите issue» в табе.
+// A message screen in the main slot (ADR 0014 item 6): the connections read error and the "select an issue" hint in the tab.
 import { Component } from '../../kit/panel/component.js';
 import { t } from '../i18n.js';
 import { h, icon } from '../core/dom.js';
 
-/** Блок «значок, заголовок, текст» (`.empty`); extra — узлы под текстом (кнопка «Повторить» и т. п.). */
+/** An "icon, title, text" block (`.empty`); extra — nodes under the text (a "Retry" button etc.). */
 export function issuesMessage(iconName, title, text, ...extra) {
   return h(
     'div',
@@ -16,8 +16,8 @@ export function issuesMessage(iconName, title, text, ...extra) {
 }
 
 /**
- * props: { icon?, title, text?, retry?: () => void, bar?: () => Node[] }. retry — кнопка «Повторить»; bar — панель
- * «Назад…» над сообщением (карточка без подключения).
+ * props: { icon?, title, text?, retry?: () => void, bar?: () => Node[] }. retry — the "Retry" button; bar — the "Back…"
+ * bar above the message (a card without a connection).
  */
 export class Notice extends Component {
   render() {

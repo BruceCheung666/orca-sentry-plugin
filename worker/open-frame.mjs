@@ -1,5 +1,5 @@
-// Кадр стектрейса → файл текущего workspace в редакторе Orca на строке (ORC-14, ADR 0013). Строку умеет только CLI
-// `orca file open --line`; `editor.open` хоста открывает файл без позиции — он фолбэк.
+// Stack frame → file of the current workspace in the Orca editor at a line (ORC-14, ADR 0013). Only the CLI
+// `orca file open --line` can do a line; the host's `editor.open` opens a file without a position, so it is the fallback.
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { realpath, stat } from 'node:fs/promises';
@@ -9,13 +9,13 @@ import { REQUESTS } from './protocol.mjs';
 import { resolveWorkspace } from './workspace.mjs';
 
 const CLI_TIMEOUT_MS = 15_000;
-// Путь кадра — недоверенные данные: длина и глубина ограничены, на каждый суффикс — один stat.
+// The frame path is untrusted data: length and depth are bounded, one stat per suffix.
 const MAX_PATH_LEN = 2048;
 const MAX_SEGMENTS = 32;
 
 /**
- * Путь кадра Sentry → сегменты относительного пути: схема и хост (`webpack://ns/`, `app:///`, `file://`, URL) срезаются
- * вместе с query/hash, затем `./`, `~/`, буква диска; `..` отсекает всё до себя — наружу из корня суффикс не уйдёт.
+ * Sentry frame path → relative path segments: scheme and host (`webpack://ns/`, `app:///`, `file://`, URL) are stripped
+ * together with query/hash, then `./`, `~/`, drive letter; `..` drops everything before it, so no suffix escapes the root.
  */
 export function pathSegments(raw) {
   if (typeof raw !== 'string') {
@@ -41,7 +41,7 @@ export function pathSegments(raw) {
   return rest.length > 0 ? rest.slice(-MAX_SEGMENTS) : null;
 }
 
-// `com.example.Foo$Inner` + `Foo.java` → `com/example/Foo.java`: у JVM/Python пакет есть только в module.
+// `com.example.Foo$Inner` + `Foo.java` → `com/example/Foo.java`: for JVM/Python the package is only in module.
 function moduleSegments(module, filename) {
   const ext = typeof filename === 'string' ? path.extname(filename) : '';
   if (typeof module !== 'string' || !ext || !/^[\w$]+(\.[\w$]+)+$/.test(module)) {
@@ -52,14 +52,14 @@ function moduleSegments(module, filename) {
   return parts[parts.length - 1] ? [...parts.slice(0, -1), `${parts[parts.length - 1]}${ext}`] : null;
 }
 
-/** Кандидаты от самого точного: absPath, filename, module (+ расширение filename). */
+/** Candidates from the most precise: absPath, filename, module (+ filename extension). */
 export function framePaths({ absPath, filename, module } = {}) {
   return [pathSegments(absPath), pathSegments(filename), moduleSegments(module, filename)].filter(Boolean);
 }
 
 const inside = (root, file) => file.startsWith(root.endsWith(path.sep) ? root : root + path.sep);
 
-/** Суффиксы всех кандидатов одной очередью от длинного к короткому: одноимённый файл не обгоняет точный путь. */
+/** Suffixes of all candidates in one queue from long to short: a same-named file does not outrun the exact path. */
 export function frameSuffixes(input) {
   const seen = new Set();
   const out = [];
@@ -73,13 +73,13 @@ export function frameSuffixes(input) {
       }
     }
   }
-  // sort стабилен: при равной длине порядок absPath → filename → module сохраняется.
+  // sort is stable: at equal length the absPath → filename → module order is preserved.
   return out.sort((a, b) => b.length - a.length);
 }
 
 /**
- * Первый существующий файл среди суффиксов, чей realpath внутри realpath корня (симлинк наружу пропускается).
- * Только stat/realpath: дерево не обходится, файлы не читаются. Корень недоступен — null.
+ * The first existing file among the suffixes whose realpath is inside the root's realpath (a symlink pointing outside is skipped).
+ * Only stat/realpath: the tree is not walked, files are not read. Root unavailable: null.
  */
 export async function findFrameFile(root, input) {
   const rootReal = await realpath(root).catch(() => null);
@@ -101,8 +101,8 @@ export async function findFrameFile(root, input) {
 }
 
 /**
- * Кандидаты бинаря Orca CLI по порядку: `ORCA_CLI_COMMAND` / `ORCA_CLI_BIN_DIR` (Orca ставит их своим процессам),
- * `resourcesPath/bin`, от каталога `execPath` — `resources/bin` и `../bin` (как Git Control).
+ * Orca CLI binary candidates in order: `ORCA_CLI_COMMAND` / `ORCA_CLI_BIN_DIR` (Orca sets them for its processes),
+ * `resourcesPath/bin`, relative to the `execPath` directory: `resources/bin` and `../bin` (as in Git Control).
  */
 export function orcaCliCandidates({
   env = process.env,
@@ -121,7 +121,7 @@ export function orcaCliCandidates({
   ].filter(Boolean);
 }
 
-/** Первый абсолютный существующий кандидат; `.cmd`/`.bat` без shell не запустить — пропускаются. Нет — null. */
+/** The first absolute existing candidate; `.cmd`/`.bat` cannot run without a shell, so they are skipped. None: null. */
 export function orcaCliBin({ exists = existsSync, ...where } = {}) {
   return (
     orcaCliCandidates(where).find(
@@ -130,7 +130,7 @@ export function orcaCliBin({ exists = existsSync, ...where } = {}) {
   );
 }
 
-// Массив аргументов без shell: путь кадра не интерпретируется оболочкой.
+// Argument array without a shell: the frame path is not interpreted by a shell.
 const runCli = (bin, args) =>
   new Promise((resolve, reject) => {
     execFile(bin, args, { timeout: CLI_TIMEOUT_MS, windowsHide: true, shell: false }, (err, stdout) =>
@@ -156,8 +156,8 @@ export function cliArgs(file, worktree, line, column) {
 
 /**
  * frame.open { connectionId?, filename?, absPath?, module?, lineNo?, colNo? } → `{ opened: true, path, line }` |
- * `{ opened: false, reason: 'no_workspace' | 'not_found' }`. CLI не нашёлся или упал — `editor.open` без строки
- * (`line: null`). `deps` — для тестов: `bin`, `exec(bin, args) → stdout`.
+ * `{ opened: false, reason: 'no_workspace' | 'not_found' }`. If the CLI is not found or fails, `editor.open` without a line
+ * (`line: null`). `deps` is for tests: `bin`, `exec(bin, args) → stdout`.
  */
 export async function openFrame(orca, input = {}, deps = {}) {
   let ws;
@@ -169,7 +169,7 @@ export async function openFrame(orca, input = {}, deps = {}) {
     }
     throw e;
   }
-  // Относительный или недоступный корень: суффиксы искались бы от cwd воркера.
+  // A relative or unavailable root: suffixes would be searched from the worker's cwd.
   if (
     !path.isAbsolute(ws.path) ||
     !(await stat(ws.path).then(

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { parseMarker, tabShowTarget } from '../panel/layouts/tab.js';
 import { markerContent } from '../worker/workspace.mjs';
 
-test('таб: маркер воркера читается панелью как есть', () => {
+test('tab: the worker marker is read by the panel as is', () => {
   assert.deepEqual(parseMarker(markerContent({ connectionId: 'c1', issueId: '42' })), {
     connectionId: 'c1',
     issueId: '42',
@@ -11,13 +11,13 @@ test('таб: маркер воркера читается панелью как
   assert.deepEqual(parseMarker(markerContent()), { connectionId: null, issueId: null });
 });
 
-test('таб: битый или чужой маркер — ничего не выбрано, без исключения', () => {
+test('tab: a broken or foreign marker selects nothing, no exception', () => {
   for (const text of ['', 'not json', 'null', '[]', '{"connectionId":5,"issueId":{}}', '{"issueId":""}']) {
     assert.deepEqual(parseMarker(text), { connectionId: null, issueId: null }, text);
   }
 });
 
-test('таб: tab.show другого workspace игнорируется; свой id неизвестен — принимается', () => {
+test('tab: tab.show from another workspace is ignored; own id unknown: accepted', () => {
   const own = 'identity:wt2:local:aaa';
   const p = (workspaceId) => ({ workspaceId, connectionId: 'c1', issueId: '7' });
   assert.deepEqual(tabShowTarget(p(own), own), { connectionId: 'c1', issueId: '7' });

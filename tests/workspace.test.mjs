@@ -20,7 +20,7 @@ async function tempDir(t) {
   return dir;
 }
 
-/** Фейк orca: фокусный workspace `root`; `editorFails` — сколько первых editor.open упадут. */
+/** Fake orca: the focused workspace is `root`; `editorFails` is how many first editor.open calls fail. */
 function fakeOrca(root, { ctx, workspaces, editorFails = 0, listFails = false, has = () => true } = {}) {
   const calls = [];
   const posts = [];
@@ -61,7 +61,7 @@ function fakeOrca(root, { ctx, workspaces, editorFails = 0, listFails = false, h
   return { orca, calls, posts, logs };
 }
 
-/** Каталог, похожий на git (есть HEAD) — иначе exclude пропускается. */
+/** A git-like directory (has HEAD); otherwise exclude is skipped. */
 async function gitDirAt(dir) {
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, 'HEAD'), 'ref: refs/heads/main\n');
@@ -70,7 +70,7 @@ async function gitDirAt(dir) {
 const noSleep = { sleep: async () => {} };
 const opens = (calls) => calls.filter((c) => c.method === 'editor.open');
 
-test('workspace: каталог .git — маркер записан, exclude дополнен ровно один раз, editor.open с относительным путём', async (t) => {
+test('workspace: .git directory: marker written, exclude appended exactly once, editor.open with a relative path', async (t) => {
   const root = await tempDir(t);
   await gitDirAt(path.join(root, '.git'));
   await mkdir(path.join(root, '.git', 'info'));
@@ -80,7 +80,7 @@ test('workspace: каталог .git — маркер записан, exclude д
   );
   const f = fakeOrca(root);
 
-  // Без connectionId (status bar, команда) — null: таб остаётся на своём подключении, activeId не подставляется.
+  // Without connectionId (status bar, command): null, the tab stays on its own connection, activeId is not substituted.
   const out = await openTab(f.orca, { issueId: '42' }, noSleep);
   assert.deepEqual(out, { opened: true, path: path.join(root, MARKER) });
   assert.equal(await readFile(path.join(root, MARKER), 'utf8'), '{"connectionId":null,"issueId":"42"}\n');
@@ -89,7 +89,7 @@ test('workspace: каталог .git — маркер записан, exclude д
     { name: EVENTS.tabShow, payload: { workspaceId: 'ws-1', connectionId: null, issueId: '42' } },
   ]);
 
-  // Повтор с другой issue и явным подключением: маркер обновлён, exclude не растёт.
+  // Repeat with another issue and an explicit connection: the marker is updated, exclude does not grow.
   await openTab(f.orca, { issueId: '7', connectionId: 'conn-b' }, noSleep);
   assert.equal(await readFile(path.join(root, MARKER), 'utf8'), '{"connectionId":"conn-b","issueId":"7"}\n');
   const exclude = await readFile(path.join(root, '.git', 'info', 'exclude'), 'utf8');
@@ -97,7 +97,7 @@ test('workspace: каталог .git — маркер записан, exclude д
   assert.equal(opens(f.calls).length, 2);
 });
 
-test('workspace: файл .git (worktree) — exclude в общем каталоге через gitdir → commondir', async (t) => {
+test('workspace: .git file (worktree): exclude in the common directory via gitdir → commondir', async (t) => {
   const base = await tempDir(t);
   const common = path.join(base, 'main', '.git');
   const gitDir = path.join(common, 'worktrees', 'orc-6');
@@ -109,23 +109,23 @@ test('workspace: файл .git (worktree) — exclude в общем катало
   await writeFile(path.join(root, '.git'), `gitdir: ${gitDir}\n`);
 
   assert.equal(await gitExcludePath(root), path.join(common, 'info', 'exclude'));
-  // Параллельно: оба прочли exclude без строки — дописать её должен только один.
+  // In parallel: both read exclude without the line, only one must append it.
   await Promise.all([openTab(fakeOrca(root).orca, {}, noSleep), openTab(fakeOrca(root).orca, {}, noSleep)]);
   assert.equal(
     await readFile(path.join(common, 'info', 'exclude'), 'utf8'),
     'Sentry.sentry\n',
-    'info/ создан, строка одна',
+    'info/ created, a single line',
   );
   assert.equal(await readFile(path.join(root, MARKER), 'utf8'), '{"connectionId":null,"issueId":null}\n');
 
-  // Относительный gitdir и gitdir без commondir — сам себе общий каталог.
+  // A relative gitdir and a gitdir without commondir are their own common directory.
   await writeFile(path.join(root, '.git'), 'gitdir: ../main/.git/worktrees/orc-6\n');
   assert.equal(await gitExcludePath(root), path.join(common, 'info', 'exclude'));
   await rm(path.join(gitDir, 'commondir'));
   assert.equal(await gitExcludePath(root), path.join(gitDir, 'info', 'exclude'));
 });
 
-test('workspace: без .git — маркер записан, ошибок и exclude нет', async (t) => {
+test('workspace: without .git the marker is written, no errors and no exclude', async (t) => {
   const root = await tempDir(t);
   const f = fakeOrca(root);
   assert.equal(await gitExcludePath(root), null);
@@ -135,7 +135,7 @@ test('workspace: без .git — маркер записан, ошибок и ex
   assert.deepEqual(f.logs, []);
 });
 
-test('workspace: exclude уже содержит маркер (в т. ч. /Sentry.sentry) — не дописывается', async (t) => {
+test('workspace: exclude already contains the marker (incl. /Sentry.sentry), not appended', async (t) => {
   const root = await tempDir(t);
   await gitDirAt(path.join(root, '.git'));
   await mkdir(path.join(root, '.git', 'info'));
@@ -144,7 +144,7 @@ test('workspace: exclude уже содержит маркер (в т. ч. /Sentr
   assert.equal(await readFile(path.join(root, '.git', 'info', 'exclude'), 'utf8'), '/Sentry.sentry\n');
 });
 
-test('workspace: resolve — id из readContext, затем однозначные name+branch; иначе понятная ошибка', async (t) => {
+test('workspace: resolve: id from readContext, then unambiguous name+branch; otherwise a clear error', async (t) => {
   const root = await tempDir(t);
   const ws = (id, extra = {}) => ({
     id,
@@ -167,19 +167,19 @@ test('workspace: resolve — id из readContext, затем однозначн�
       resolveWorkspace(fakeOrca(root, opts).orca),
       (e) => e.errorCode === code && e.message.startsWith(`[${code}] `),
     );
-  await reject({ ctx, workspaces: [ws('a'), ws('b')] }, 'workspace_not_found'); // два совпадения — не угадываем
+  await reject({ ctx, workspaces: [ws('a'), ws('b')] }, 'workspace_not_found'); // two matches: do not guess
   await reject({ ctx: null }, 'workspace_not_found');
   await reject({ ctx, workspaces: [] }, 'workspace_not_found');
   await reject({ has: (m) => m !== 'workspace.list' }, 'workspace_not_found');
   await reject({ workspaces: [ws('ws-1', { hostId: 'ssh:box' })] }, 'workspace_remote');
-  await reject({ listFails: true }, 'workspace_not_found'); // ошибка workspace.list — тоже с кодом
+  await reject({ listFails: true }, 'workspace_not_found'); // a workspace.list error also comes with a code
   assert.equal(
     (await resolveWorkspace(fakeOrca(root, { workspaces: [ws('ws-1', { hostId: null })] }).orca)).id,
     'ws-1',
   );
 });
 
-test('workspace: workspace не найден — файл нигде не создаётся', async (t) => {
+test('workspace: workspace not found, no file is created anywhere', async (t) => {
   const root = await tempDir(t);
   const f = fakeOrca(root, { ctx: null });
   await assert.rejects(openTab(f.orca, {}, noSleep), /workspace_not_found/);
@@ -187,7 +187,7 @@ test('workspace: workspace не найден — файл нигде не соз
   assert.deepEqual(opens(f.calls), []);
 });
 
-test('workspace: editor.open промахнулся — один повтор; два промаха — tab_open_failed', async (t) => {
+test('workspace: editor.open missed: one retry; two misses give tab_open_failed', async (t) => {
   const root = await tempDir(t);
   const once = fakeOrca(root, { editorFails: 1 });
   assert.equal((await openTab(once.orca, {}, noSleep)).opened, true);
@@ -195,16 +195,16 @@ test('workspace: editor.open промахнулся — один повтор; �
 
   const twice = fakeOrca(root, { editorFails: 2 });
   await assert.rejects(openTab(twice.orca, {}, noSleep), (e) => e.errorCode === 'tab_open_failed');
-  assert.deepEqual(twice.posts, [], 'tab.show — только после открытия');
+  assert.deepEqual(twice.posts, [], 'tab.show only after opening');
 });
 
-test('workspace: markerContent — только строки-id, остальное null', () => {
+test('workspace: markerContent: id strings only, everything else null', () => {
   assert.equal(markerContent({ connectionId: 'c', issueId: '1' }), '{"connectionId":"c","issueId":"1"}\n');
   assert.equal(markerContent({ connectionId: '', issueId: 5 }), '{"connectionId":null,"issueId":null}\n');
   assert.equal(markerContent(), '{"connectionId":null,"issueId":null}\n');
 });
 
-test('workspace: registerTab — хендлер tab.open и команда openTab со строкой результата', async (t) => {
+test('workspace: registerTab: the tab.open handler and the openTab command with a result string', async (t) => {
   const root = await tempDir(t);
   const handlers = {};
   const commands = {};
@@ -215,7 +215,7 @@ test('workspace: registerTab — хендлер tab.open и команда openT
 
   assert.deepEqual(Object.keys(handlers), [REQUESTS.tabOpen]);
   const out = await handlers[REQUESTS.tabOpen]({ issueId: '3' });
-  assert.deepEqual(JSON.parse(JSON.stringify(out)), out, 'ответ — plain JSON');
+  assert.deepEqual(JSON.parse(JSON.stringify(out)), out, 'response is plain JSON');
   assert.equal(await commands.openTab(), 't:tab.opened');
 
   const lost = fakeOrca(root, { ctx: null });
@@ -224,17 +224,17 @@ test('workspace: registerTab — хендлер tab.open и команда openT
   assert.equal(await commands.openTab(), 'err:workspace_not_found');
 });
 
-test('workspace: маркер — ссылка или каталог: не перезаписывается, marker_not_file, таб не открывается', async (t) => {
+test('workspace: a marker that is a link or directory is not overwritten: marker_not_file, the tab is not opened', async (t) => {
   const root = await tempDir(t);
   const target = path.join(root, 'zshrc');
   await writeFile(target, 'export SECRET=1\n');
   await symlink(target, path.join(root, MARKER));
   const f = fakeOrca(root);
   await assert.rejects(openTab(f.orca, { issueId: '1' }, noSleep), (e) => e.errorCode === 'marker_not_file');
-  assert.equal(await readFile(target, 'utf8'), 'export SECRET=1\n', 'цель ссылки не тронута');
+  assert.equal(await readFile(target, 'utf8'), 'export SECRET=1\n', 'the link target is untouched');
   assert.deepEqual(opens(f.calls), []);
 
-  // Висячая ссылка (цели нет) — тоже не создаём файл по ней.
+  // A dangling link (no target): we do not create a file through it either.
   await rm(path.join(root, MARKER));
   await symlink(path.join(root, 'nowhere'), path.join(root, MARKER));
   await assert.rejects(openTab(f.orca, {}, noSleep), (e) => e.errorCode === 'marker_not_file');
@@ -245,7 +245,7 @@ test('workspace: маркер — ссылка или каталог: не пе�
   await assert.rejects(openTab(f.orca, {}, noSleep), (e) => e.errorCode === 'marker_not_file');
 });
 
-test('workspace: gitdir на несуществующий путь или не git — exclude пропущен, лишних каталогов нет', async (t) => {
+test('workspace: gitdir pointing to a nonexistent path or non-git: exclude skipped, no extra directories', async (t) => {
   const base = await tempDir(t);
   const root = path.join(base, 'ws');
   await mkdir(root);
@@ -256,7 +256,7 @@ test('workspace: gitdir на несуществующий путь или не g
   assert.deepEqual((await readdir(base)).sort(), ['ws']);
   assert.deepEqual(f.logs, []);
 
-  // gitdir есть, но commondir ведёт в каталог без HEAD — info/ там не создаётся.
+  // gitdir exists, but commondir leads to a directory without HEAD: info/ is not created there.
   const gitDir = path.join(base, 'gd');
   await gitDirAt(gitDir);
   await mkdir(path.join(base, 'plain'));

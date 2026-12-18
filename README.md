@@ -2,8 +2,6 @@
 
 # Sentry Issues for Orca
 
-**English** · [Русский](README.ru.md)
-
 Browse and triage [Sentry](https://sentry.io) issues without leaving [Orca](https://github.com/stablyai/orca): an issue
 list in the right sidebar, a full-screen tab for the details, and the usual actions — Resolve, Archive, Assign, Bookmark.
 

@@ -1,18 +1,18 @@
-// Подключение панели (ADR 0014 п. 4, 13.4): store `conn` держит только закрепление — { pinConn, pinnedId }; список
-// подключений — запрос keys.connections() в кеше query-core. Таб (ORC-6) держит своё подключение — из маркера или выбранное
-// в нём, сайдбар следует активному.
+// Panel connection (ADR 0014 items 4, 13.4): store `conn` holds only the pin: { pinConn, pinnedId }; the connection
+// list is the keys.connections() query in the query-core cache. The tab (ORC-6) keeps its own connection, from the
+// marker or chosen in it; the sidebar follows the active one.
 import { keys } from './queries.js';
 
-/** Начальное состояние store `conn`. */
+/** Initial state of store `conn`. */
 export const connState = () => ({ pinConn: false, pinnedId: null });
 
-/** Подключение экрана из данных connections.list: закреплённое (таб), если оно ещё есть, иначе активное. Чистая функция. */
+/** Screen connection from connections.list data: the pinned one (tab) if it still exists, otherwise the active one. Pure function. */
 export function pickConn(data, { pinConn, pinnedId }) {
   const pinned = pinConn && data.connections.find((c) => c.id === pinnedId);
   return pinned || data.connections.find((c) => c.id === data.activeId) || null;
 }
 
-/** Выбор подключения экраном: в табе выбранное запоминается закреплённым (закреплённое пропало → следуем за активным). */
+/** Connection choice by a screen: in the tab the chosen one is remembered as pinned (pinned one gone -> follow the active one). */
 export function settleConn(ctx, data) {
   const store = ctx.stores.conn;
   const conn = pickConn(data, store.get());
@@ -22,11 +22,11 @@ export function settleConn(ctx, data) {
   return conn;
 }
 
-/** Подключение панели сейчас — по кешу connections.list; null — списка в кеше нет или подключений нет. */
+/** Current panel connection from the connections.list cache; null: no list in the cache or no connections. */
 export function currentConn(ctx) {
   const data = ctx.query.get(keys.connections());
   return data ? pickConn(data, ctx.stores.conn.get()) : null;
 }
 
-/** Закрепить подключение (выбор пользователя; в сайдбаре pinnedId не читается). */
+/** Pin a connection (user choice; the sidebar does not read pinnedId). */
 export const pinTo = (ctx, id) => ctx.stores.conn.set({ pinnedId: id }, 'conn/pin');

@@ -1,10 +1,10 @@
-/* Токены, не зависящие от темы: радиусы, лестница z-index, easing, шрифты. */
+/* Theme-independent tokens: radii, z-index ladder, easing, fonts. */
 :root {
   --radius: 8px;
   --r-sm: 6px;
   --r-xs: 4px;
 
-  /* лестница: диалоги < confirm поверх диалога < меню (открываются и из диалогов) < тосты */
+  /* ladder: dialogs < confirm over a dialog < menus (also opened from dialogs) < toasts */
   --z-overlay: 55;
   --z-overlay-stacked: 56;
   --z-menu: 57;

@@ -4,7 +4,7 @@ import { toast } from './overlays.js';
 import { hasOrca } from './transport.js';
 
 export async function openInSentry(url) {
-  // permalink приходит из Sentry — открываем только http(s).
+  // permalink comes from Sentry: open only http(s).
   if (!hasOrca || typeof url !== 'string' || !/^https?:\/\//i.test(url)) {
     toast(t('issues.noLink'), 'error');
     return;

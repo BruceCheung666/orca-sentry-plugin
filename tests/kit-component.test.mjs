@@ -11,7 +11,7 @@ class Card extends Component {
   }
 }
 
-// Сбои очисток уходят в reportError (в Node без него — отложенный throw, который уронил бы прогон).
+// Cleanup failures go to reportError (in Node without it — a deferred throw that would crash the run).
 const reported = [];
 globalThis.reportError = (e) => reported.push(e);
 
@@ -27,7 +27,7 @@ const ctxWith = (log) => ({
   },
 });
 
-test('Component: mount — render один раз, root в slot, mounted после вставки, props заморожены', () => {
+test('Component: mount — render once, root in slot, mounted after insertion, props frozen', () => {
   const calls = [];
   class X extends Component {
     render() {
@@ -41,27 +41,27 @@ test('Component: mount — render один раз, root в slot, mounted пос�
   const slot = new FakeNode('slot', 'old');
   const x = new X({}, { id: 1 }).mount(slot);
   assert.deepEqual(calls, ['render', 'mounted in-slot=true']);
-  assert.equal(slot.children.length, 1, 'replaceChildren: старое содержимое ушло');
+  assert.equal(slot.children.length, 1, 'replaceChildren: the old content is gone');
   assert.ok(Object.isFrozen(x.props));
   assert.equal(x.props.id, 1);
   assert.throws(() => x.mount(slot), /mounted/);
   new X({}).mount(slot, { append: true });
-  assert.equal(slot.children.length, 2, 'append: true — дописать');
+  assert.equal(slot.children.length, 2, 'append: true — add to the end');
 });
 
-test('Component: render без реализации и $ только внутри root', () => {
+test('Component: render without an implementation, and $ only inside root', () => {
   assert.throws(() => new Component({}).mount(new FakeNode()), /render\(\) is not implemented/);
   const outside = new FakeNode('head');
   const slot = new FakeNode('slot', outside);
   const c = new Card({});
   c.mount(slot, { append: true });
-  assert.notEqual(c.$('.head'), outside, 'узел вне root не находится');
+  assert.notEqual(c.$('.head'), outside, 'a node outside root is not found');
   assert.equal(c.$('.head').parent, c.root);
   assert.equal(c.$('.nope'), null);
   assert.equal(c.$$('.head').length, 1);
 });
 
-test('Component.fill: строки — текстовые узлы, дочерние компоненты внутри подслота уничтожаются', () => {
+test('Component.fill: strings are text nodes, child components inside the subslot are destroyed', () => {
   class Two extends Component {
     render() {
       return new FakeNode('two', new FakeNode('left'), new FakeNode('right'));
@@ -77,7 +77,7 @@ test('Component.fill: строки — текстовые узлы, дочерн
   assert.throws(() => c.fill('.nope'), /no element/);
 });
 
-test('Component.destroy: дети → отписки в обратном порядке → root.remove(); идемпотентно', () => {
+test('Component.destroy: children, then unsubscribes in reverse order, then root.remove(); idempotent', () => {
   const log = [];
   const slot = new FakeNode('slot');
   class Kid extends Card {
@@ -102,7 +102,7 @@ test('Component.destroy: дети → отписки в обратном пор�
   assert.throws(() => p.child(Card, {}, slot), /destroyed/);
 });
 
-test('Component: сбой одной очистки не оставляет остальные подписки живыми и не пропадает молча', () => {
+test('Component: a failure in one cleanup does not leave the other subscriptions alive and does not vanish silently', () => {
   const log = [];
   const c = new Card({ log: { debug: (m) => log.push(m) } }).mount(new FakeNode());
   const boom = new Error('boom');
@@ -114,20 +114,20 @@ test('Component: сбой одной очистки не оставляет ос
   reported.length = 0;
   c.destroy();
   assert.deepEqual(log, ['c', 'Card: destroy cleanup failed', 'a']);
-  assert.deepEqual(reported, [boom], 'без включённого логгера ошибка всё равно видна');
+  assert.deepEqual(reported, [boom], 'without an enabled logger the error is still visible');
 });
 
-test('Component: после destroy $ → null, $$ → [], fill → null (ответ мутации приходит и после ухода с экрана)', () => {
+test('Component: after destroy $ → null, $$ → [], fill → null (a mutation response arrives even after leaving the screen)', () => {
   const c = new Card({}).mount(new FakeNode());
   c.destroy();
   assert.equal(c.$('.head'), null);
   assert.deepEqual(c.$$('.head'), []);
   assert.equal(c.fill('.head', 'late'), null);
   const live = new Card({}).mount(new FakeNode());
-  assert.throws(() => live.fill('.nope'), /no element/, 'живой компонент без селектора — по-прежнему ошибка');
+  assert.throws(() => live.fill('.nope'), /no element/, 'a live component without the selector still throws');
 });
 
-test('Component.destroy снимает все подписки: on, watch, query, infinite, mutation, track', () => {
+test('Component.destroy removes all subscriptions: on, watch, query, infinite, mutation, track', () => {
   const log = [];
   const target = new FakeNode('window');
   const store = createStore({ n: 0 }, { name: 's' });
@@ -149,12 +149,12 @@ test('Component.destroy снимает все подписки: on, watch, query
   c.destroy();
   target.emit('focus');
   store.set({ n: 2 });
-  assert.equal(hits, 2, 'после destroy слушатели молчат');
+  assert.equal(hits, 2, 'after destroy the listeners are silent');
   assert.equal(target.listeners.length, 0);
   assert.deepEqual(log.sort(), ['custom', 'infinite.destroy', 'mutation.destroy', 'observe.destroy']);
 });
 
-test('Component.on/track: функция отписки снимает раньше срока и не срабатывает дважды', () => {
+test('Component.on/track: the unsubscribe function removes early and does not fire twice', () => {
   const log = [];
   const c = new Card({}).mount(new FakeNode());
   const off = c.track(() => log.push('x'));
@@ -163,11 +163,11 @@ test('Component.on/track: функция отписки снимает рань�
   c.destroy();
   assert.deepEqual(log, ['x']);
   const late = c.track(() => log.push('late'));
-  assert.deepEqual(log, ['x', 'late'], 'track после destroy — очистка сразу');
+  assert.deepEqual(log, ['x', 'late'], 'track after destroy — cleanup runs immediately');
   late();
 });
 
-test('Component.child: ctx родителя по умолчанию, явное сужение через opts.ctx, slotName от родителя, append', () => {
+test('Component.child: parent ctx by default, explicit narrowing via opts.ctx, slotName from the parent, append', () => {
   const ctx = { v: 1 };
   const p = new Card(ctx);
   p.slotName = 'main';
@@ -184,7 +184,7 @@ test('Component.child: ctx родителя по умолчанию, явное 
   assert.ok(a.destroyed && b.destroyed);
 });
 
-test('Outlet: show уничтожает прежний экран и задаёт slotName до mounted; clear очищает слот', () => {
+test('Outlet: show destroys the previous screen and sets slotName before mounted; clear empties the slot', () => {
   const seen = [];
   class Screen extends Card {
     mounted() {
@@ -206,7 +206,7 @@ test('Outlet: show уничтожает прежний экран и задаё�
   assert.equal(el.children.length, 0);
 });
 
-test('Component + настоящий kit: query/mutation/infinite ходят в request, destroy снимает наблюдателей и глушит слушателей', async (t) => {
+test('Component + real kit: query/mutation/infinite go through request, destroy removes observers and silences listeners', async (t) => {
   const calls = [];
   const kit = createQueryKit({
     request: async (name, input) => {
@@ -232,14 +232,14 @@ test('Component + настоящий kit: query/mutation/infinite ходят в 
   assert.equal(c.issue.result.status, 'pending');
   await new Promise((r) => setTimeout(r, 40));
   assert.equal(c.issue.result.status, 'success');
-  assert.equal(c.$('.body').text, 'success', 'слушатель перерисовал подслот');
+  assert.equal(c.$('.body').text, 'success', 'the listener redrew the subslot');
   const late = c.save.mutate({ ids: ['1'] });
   c.destroy();
   seen.length = 0;
   await late;
   kit.invalidate(['issues.get']);
   await new Promise((r) => setTimeout(r, 40));
-  assert.deepEqual(seen, [], 'после destroy слушатель молчит, ответы идут только в кеш');
+  assert.deepEqual(seen, [], 'after destroy the listener is silent, responses go only to the cache');
   assert.equal(c.fill('.body', 'late'), null);
   assert.deepEqual(calls.sort(), ['issues.get', 'issues.list', 'issues.update']);
 });

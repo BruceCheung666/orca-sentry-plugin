@@ -6,14 +6,14 @@ const big = (bytes) => ({
   items: Array.from({ length: Math.ceil(bytes / 100) }, (_, i) => ({ i, s: `${'ж"\\x'.repeat(20)}😀` })),
 });
 
-test('chunk: маленький ответ — plain JSON, undefined → null, без __parts', () => {
+test('chunk: small response is plain JSON, undefined → null, no __parts', () => {
   const a = createAnswers();
   assert.equal(a.pack(undefined), null);
   assert.deepEqual(a.pack({ ok: true, skip: undefined, n: NaN }), { ok: true, n: null });
   assert.equal(a.pending, 0);
 });
 
-test('chunk: ответ ~2 MiB режется на части ≤ MAX_ANSWER, склеивается, части удаляются после чтения', () => {
+test('chunk: a ~2 MiB response is split into parts ≤ MAX_ANSWER, reassembles, parts are deleted after reading', () => {
   const a = createAnswers();
   const value = big(2 * 1024 * 1024);
   const first = a.pack(value);
@@ -28,11 +28,11 @@ test('chunk: ответ ~2 MiB режется на части ≤ MAX_ANSWER, с
     text += r.part;
   }
   assert.deepEqual(JSON.parse(text), value);
-  assert.equal(a.pending, 0, 'после последней части ответ удалён');
+  assert.equal(a.pending, 0, 'the answer is deleted after the last part');
   assert.throws(() => a.part({ id: first.__parts.id, index: 1 }), { code: 'action_failed' });
 });
 
-test('chunk: непрочитанные части истекают через PART_TTL_MS', () => {
+test('chunk: unread parts expire after PART_TTL_MS', () => {
   let t = 1_000_000;
   const a = createAnswers({ now: () => t });
   const first = a.pack(big(1.5 * 1024 * 1024));
@@ -41,12 +41,12 @@ test('chunk: непрочитанные части истекают через P
   assert.equal(a.pending, 0);
 });
 
-test('chunk: ответ больше MAX_TOTAL — ошибка, а не части', () => {
+test('chunk: a response over MAX_TOTAL is an error, not parts', () => {
   const a = createAnswers({ maxTotal: 2 * 1024 * 1024 });
   assert.throws(() => a.pack(big(3 * 1024 * 1024)), { code: 'action_failed', errorCode: 'answer_too_large' });
 });
 
-test('chunk: wrapHandle прогоняет ответ через pack и передаёт input/context', async () => {
+test('chunk: wrapHandle runs the response through pack and passes input/context', async () => {
   const registered = {};
   const handle = wrapHandle({ handle: (name, fn) => (registered[name] = fn) }, createAnswers());
   handle('echo', (input, ctx) => ({ input, panel: ctx.panel.id, gone: undefined }));

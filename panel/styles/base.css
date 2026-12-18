@@ -1,4 +1,4 @@
-/* Сброс, типографика, шапка, анимации. */
+/* Reset, typography, header, animations. */
 
 * {
   box-sizing: border-box;
@@ -47,12 +47,12 @@ svg {
   text-overflow: ellipsis;
 }
 
-/* корень компонента в слоте страницы (kit Outlet): без своего бокса, содержимое лежит как прямой потомок слота */
+/* component root in a page slot (kit Outlet): no box of its own, the content lies as a direct child of the slot */
 .slot-root {
   display: contents;
 }
 
-/* шапка */
+/* header */
 header {
   display: flex;
   align-items: center;

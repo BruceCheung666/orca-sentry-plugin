@@ -6,12 +6,12 @@ import { errText } from '../core/errors.js';
 import { section } from './issue-sections.js';
 
 const COLLAPSED_TAGS = 6;
-// Порядок тегов задаёт воркер (worker/issues.mjs): панель рисует как пришло.
-// Классы целиком, не шаблоном: оттенки r0…r4 живут в CSS, а build/тест стилей ищет имена в литералах.
+// The worker sets the tag order (worker/issues.mjs): the panel draws it as it comes.
+// Whole class names, not a template: the r0…r4 shades live in CSS, and the build/style test looks for names in literals.
 const SEG_CLASS = ['r0', 'r1', 'r2', 'r3', 'r4'];
 let uid = 0;
 
-/** Доли значений тега от всех событий с этим тегом: { values: [{ value, count, pct }], restPct } (restPct — вне топа). */
+/** Shares of a tag's values among all events with this tag: { values: [{ value, count, pct }], restPct } (restPct — outside the top). */
 export function tagShares(tag) {
   const sum = tag.top.reduce((n, v) => n + v.count, 0);
   const total = Math.max(Number(tag.totalValues) || 0, sum);
@@ -21,7 +21,7 @@ export function tagShares(tag) {
 
 const PERCENT = { style: 'percent', maximumFractionDigits: 0 };
 
-/** «42%» (в ru «42 %»); меньше процента — «<1%», а не 0%; 100% только когда значение единственное. */
+/** "42%" (in ru "42 %"); under one percent — "<1%", not 0%; 100% only when the value is the only one. */
 export function fmtPct(pct) {
   const r = Math.round(pct);
   if (r < 1) {
@@ -126,9 +126,9 @@ function body(tags) {
 }
 
 /**
- * Распределение значений тегов issue — вторичная секция: запрос keys.tags идёт параллельно карточке, не блокирует её
- * и не показывает тост. props: { connectionId, issueId, failed: () => boolean } — failed(): ошибка самой issue уже на
- * экране, вторую строку про теги не показываем.
+ * Distribution of the issue's tag values — a secondary section: the keys.tags query runs in parallel with the card, does not block it
+ * and shows no toast. props: { connectionId, issueId, failed: () => boolean } — failed(): the issue's own error is already on
+ * screen, so no second error line for tags.
  */
 export class TagDist extends Component {
   render() {

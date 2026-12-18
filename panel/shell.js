@@ -1,5 +1,5 @@
-// Общее для раскладок (ADR 0014 п. 6): слоты страницы → Outlet, таблица экранов маршрутов и шапка. Сами раскладки —
-// layouts/sidebar.js и layouts/tab.js; выбор между ними — в app.js.
+// Shared by the layouts (ADR 0014 item 6): page slots -> Outlet, the route screen table and the header. The layouts
+// themselves are layouts/sidebar.js and layouts/tab.js; the choice between them is made in app.js.
 import { t } from './i18n.js';
 import { h, icon } from './core/dom.js';
 import { errText } from './core/errors.js';
@@ -16,19 +16,19 @@ import { refreshChanged } from './views/actions.js';
 import { applyPoll } from './views/notify-bar.js';
 import { PING_OPTS, keys } from './core/queries.js';
 
-// Имена событий воркера (worker/protocol.mjs EVENTS) — build инлайнит только REQUESTS.
+// Worker event names (worker/protocol.mjs EVENTS); build inlines only REQUESTS.
 const EV_CONNECTIONS_CHANGED = 'connections.changed';
 const EV_ISSUES_CHANGED = 'issues.changed';
 
-// Версию воркера показывает шапка (наблюдатель ключа ping); здесь запрос делит с ней загрузку, а отказ — один тост.
+// The header shows the worker version (an observer of the ping key); here the request shares the load with it, and a failure yields one toast.
 export function checkWorker(ctx) {
   return ctx.query
     .fetch(keys.ping(), PING_OPTS)
     .catch((e) => ctx.overlays.toast(t('toast.workerNoReply', { error: errText(e) }), 'error'));
 }
 
-// Подписки на события воркера (app.js и тесты зовут её). connections.changed — инвалидация и рендер одним обработчиком:
-// порядок подписок у Orca не гарантирован. issues.changed: { ids } — кеш, { fresh } поллера (ORC-8) — только store notify.
+// Worker event subscriptions (called by app.js and tests). connections.changed does invalidation and render in one handler:
+// Orca does not guarantee subscription order. issues.changed: { ids } goes to the cache, the poller's { fresh } (ORC-8) only to store notify.
 export function wireEvents(ctx) {
   const { query, router: nav, stores } = ctx;
   query.onEvent(EV_CONNECTIONS_CHANGED, (_p, kit) => {
@@ -41,28 +41,28 @@ export function wireEvents(ctx) {
   });
 }
 
-// Экран маршрута → вьюха (async: запросы к воркеру); вызывается как (ctx, данные connections.list, если раскладка их уже
-// читала). Экран отдаёт описание { Cls, props } (список, карточка, подключения или Notice с ошибкой) — компонент ставит
-// showMain. Новый экран — модуль в views/, маршрут в core/router.js и строка тут.
+// Route screen -> view (async: worker requests); called as (ctx, connections.list data if the layout has already
+// read it). The screen returns a description { Cls, props } (list, card, connections or a Notice with an error), and
+// showMain mounts the component. A new screen is a module in views/, a route in core/router.js and a line here.
 export const SCREENS = {
   connections: viewConnections,
   issues: viewIssues,
   issue: viewIssue,
 };
 
-/** Слоты страницы по id → Outlet(el, имя): документ ищет только раскладка, один раз на старте. */
+/** Page slots by id -> Outlet(el, name): only the layout looks up the document, once at startup. */
 export function createOutlets(doc, names) {
   return Object.fromEntries(names.map((name) => [name, new Outlet(doc.getElementById(name), name)]));
 }
 
-// Последний вызов showMain по слоту: устаревший (его вытеснил более новый) не трогает страницу.
+// Latest showMain call per slot: a stale one (displaced by a newer call) does not touch the page.
 const latestCall = new WeakMap();
 
 /**
- * Экран в слот main: view(call) отдаёт описание { Cls, props } (или null — оставить слот как есть); прежний экран остаётся
- * на месте и живым, пока вьюха не ответила, — Outlet.show заменяет его одним шагом. call.destroyed — true, если слот
- * успел занять более новый вызов. Ошибка view уходит вызывающему, слот не меняется.
- * Резолвится, когда экран показан или вытеснен.
+ * Screen into the main slot: view(call) returns a description { Cls, props } (or null to leave the slot as is); the previous screen
+ * stays in place and alive until the view answers, and Outlet.show replaces it in one step. call.destroyed is true if a
+ * newer call took the slot meanwhile. A view error goes to the caller, the slot is unchanged.
+ * Resolves when the screen is shown or displaced.
  */
 export async function showMain(main, ctx, view) {
   const call = { destroyed: false };
@@ -77,10 +77,10 @@ export async function showMain(main, ctx, view) {
   }
 }
 
-/** Шапка в слот header; tools — кнопки, зависящие от раскладки. */
+/** Header into the header slot; tools are the layout-dependent buttons. */
 export const showHeader = (outlets, ctx, tools) => outlets.header.show(Header, ctx, { tools });
 
-/** Сайдбар → полноэкранный таб с тем же подключением и открытой issue (tab.open пишет файл-маркер). */
+/** Sidebar -> fullscreen tab with the same connection and the open issue (tab.open writes the marker file). */
 export function openTabButton(ctx) {
   const open = async () => {
     const issueId = router.current.name === 'issue' ? router.current.params.id : null;

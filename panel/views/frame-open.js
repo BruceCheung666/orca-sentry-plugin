@@ -3,7 +3,7 @@ import { h } from '../core/dom.js';
 import { errText } from '../core/errors.js';
 import { REQ } from '../core/transport.js';
 
-// Воркер ищет файл stat'ами и ждёт CLI Orca (до 15 с) — запас сверху.
+// The worker looks for the file with stat calls and waits for the Orca CLI (up to 15 s) — with a margin on top.
 const FRAME_OPEN_TIMEOUT_MS = 20000;
 
 const frameHasPath = (f) => Boolean(f.absPath || f.filename);
@@ -35,8 +35,8 @@ async function openFrameInEditor({ ctx, connectionId }, f, btn) {
 }
 
 /**
- * Имя файла кадра: с путём — кнопка «открыть в редакторе» (клик не сворачивает кадр), без пути — текст.
- * env: { ctx, connectionId } — подключение карточки, запрос и тост берутся из ctx.
+ * Frame file name: with a path — an "open in editor" button (a click does not collapse the frame), without a path — text.
+ * env: { ctx, connectionId } — the card's connection; the request and toast come from ctx.
  */
 export function frameFile(env, f, file) {
   if (!frameHasPath(f)) {

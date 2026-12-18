@@ -1,9 +1,9 @@
-// Раскладка сайдбара (ADR 0014 п. 6): шапка, баннер и экран маршрута в main — компоненты IssueList/IssueCard/
-// ConnectionsScreen (или Notice с ошибкой), их описание { Cls, props } отдаёт SCREENS, ставит showMain.
+// Sidebar layout (ADR 0014 item 6): header, banner and the route screen in main are the IssueList/IssueCard/
+// ConnectionsScreen components (or a Notice with an error); SCREENS returns their { Cls, props } description, showMain mounts it.
 import { SCREENS, createOutlets, openTabButton, showHeader, showMain } from '../shell.js';
 
 export class SidebarLayout {
-  /** @param {object} ctx  @param {{ doc?: Document, screens?: object }} [o] doc/screens — подмена в тестах */
+  /** @param {object} ctx  @param {{ doc?: Document, screens?: object }} [o] doc/screens are test overrides */
   constructor(ctx, { doc = document, screens = SCREENS } = {}) {
     this.ctx = ctx;
     this.screens = screens;
@@ -11,7 +11,7 @@ export class SidebarLayout {
     this.header = showHeader(this.outlets, ctx, () => openTabButton(ctx));
   }
 
-  /** Единственная точка смены экрана: резолвится, когда экран показан (или вытеснен более новым). */
+  /** The single screen-change point: resolves when the screen is shown (or displaced by a newer one). */
   show(route) {
     const view = async (call) => {
       const screen = await this.screens[route.name](this.ctx);

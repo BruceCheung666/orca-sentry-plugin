@@ -34,9 +34,9 @@ after(async () => {
   await sentry.close();
 });
 afterEach(() => {
-  // Инвариант тикета на весь файл: ни одного PUT без id — иначе Sentry обновил бы все issues по фильтру.
+  // Ticket invariant for the whole file: no PUT without id, or Sentry would update all issues matching the filter.
   for (const r of sentry.requests.filter((x) => x.method === 'PUT')) {
-    assert.ok(r.query.getAll('id').length > 0, `PUT без id: ${r.path}?${r.query}`);
+    assert.ok(r.query.getAll('id').length > 0, `PUT without id: ${r.path}?${r.query}`);
   }
   deactivate();
 });
@@ -71,9 +71,9 @@ async function setup() {
   const call = async (name, input) => {
     const out = await handlers[name](input, {});
     const text = JSON.stringify(out);
-    assert.deepEqual(JSON.parse(text), out, `${name}: ответ — plain JSON`);
-    assert.ok(Buffer.byteLength(text) <= 960 * 1024, `${name}: ответ ≤ 960 KiB`);
-    assert.ok(!text.includes(TOKEN), `${name}: токен в ответе`);
+    assert.deepEqual(JSON.parse(text), out, `${name}: response is plain JSON`);
+    assert.ok(Buffer.byteLength(text) <= 960 * 1024, `${name}: response ≤ 960 KiB`);
+    assert.ok(!text.includes(TOKEN), `${name}: token in the response`);
     return out;
   };
   const { id } = await call(REQUESTS.connectionsSave, { name: 'Prod', url: sentry.url, org: 'acme', token: TOKEN });
@@ -84,7 +84,7 @@ async function setup() {
 
 const puts = () => sentry.requests.filter((r) => r.method === 'PUT');
 
-// Таблица маппинга действий из критериев ORC-7: patch → что видно в issue после перечитывания.
+// Action mapping table from the ORC-7 criteria: patch → what is visible in the issue after re-reading.
 const ACTIONS = [
   ['Resolve', { status: 'resolved' }, (it) => it.status === 'resolved' && it.substatus === null],
   [
@@ -117,14 +117,14 @@ const ACTIONS = [
 ];
 
 for (const [name, patch, check] of ACTIONS) {
-  test(`issues.update: ${name} → PUT ?id=… с телом ${JSON.stringify(patch)}`, async () => {
+  test(`issues.update: ${name} → PUT ?id=… with body ${JSON.stringify(patch)}`, async () => {
     const { call, id } = await setup();
     const out = await call(REQUESTS.issuesUpdate, { connectionId: id, ids: ['1001'], patch });
     const [put] = puts();
     assert.equal(puts().length, 1);
     assert.equal(put.path, ISSUES);
     assert.deepEqual(put.query.getAll('id'), ['1001']);
-    assert.equal([...put.query.keys()].length, 1, 'в query только id');
+    assert.equal([...put.query.keys()].length, 1, 'only id in the query');
     assert.match(put.headers['content-type'], /^application\/json/);
     assert.equal(put.headers.authorization, `Bearer ${TOKEN}`);
     assert.deepEqual(JSON.parse(put.body), patch);
@@ -134,7 +134,7 @@ for (const [name, patch, check] of ACTIONS) {
   });
 }
 
-test('issues.update: несколько id → ?id=A&id=B, updated — в формате issues.get, событие issues.changed { ids }', async () => {
+test('issues.update: several ids → ?id=A&id=B, updated in issues.get format, issues.changed { ids } event', async () => {
   const { call, id, posts } = await setup();
   const out = await call(REQUESTS.issuesUpdate, {
     connectionId: id,
@@ -154,10 +154,10 @@ test('issues.update: несколько id → ?id=A&id=B, updated — в фор
   const details = await call(REQUESTS.issuesGet, { connectionId: id, id: '1002' });
   assert.deepEqual(Object.keys(out.updated[1]).sort(), Object.keys(details).sort());
   assert.deepEqual(posts, [{ name: EVENTS.issuesChanged, payload: { ids: ['1001', '1002'], connectionId: id } }]);
-  assert.equal(store.issues.get('1003').hasSeen, false, 'не перечисленные issues не тронуты');
+  assert.equal(store.issues.get('1003').hasSeen, false, 'issues not listed are untouched');
 });
 
-test('issues.update: ids: [] и прочий неверный вход → invalid_params до любого запроса', async () => {
+test('issues.update: ids: [] and other invalid input → invalid_params before any request', async () => {
   const { call, id, posts } = await setup();
   const bad = [
     { ids: [], patch: { hasSeen: true } },
@@ -175,7 +175,7 @@ test('issues.update: ids: [] и прочий неверный вход → inval
     { ids: ['1001'], patch: { status: 'ignored', statusDetails: { ignoreDuration: -5 } } },
     { ids: ['1001'], patch: { status: 'ignored', statusDetails: { ignoreUserCount: 5 } } },
     { ids: ['1001'], patch: { assignedTo: 'jane@example.com' } },
-    // несогласованные сочетания статуса и деталей
+    // inconsistent combinations of status and details
     { ids: ['1001'], patch: { status: 'resolved', substatus: 'archived_forever' } },
     { ids: ['1001'], patch: { status: 'unresolved', substatus: 'archived_until_escalating' } },
     { ids: ['1001'], patch: { status: 'ignored', statusDetails: { inNextRelease: true } } },
@@ -196,11 +196,11 @@ test('issues.update: ids: [] и прочий неверный вход → inval
       return true;
     });
   }
-  assert.equal(sentry.requests.length, 0, 'ни одного сетевого вызова');
+  assert.equal(sentry.requests.length, 0, 'no network calls');
   assert.deepEqual(posts, []);
 });
 
-test('issues.update: ids: [] без подключений — тоже invalid_params, а не no_active_connection', async () => {
+test('issues.update: ids: [] without connections is also invalid_params, not no_active_connection', async () => {
   const { call } = await setup();
   await assert.rejects(call(REQUESTS.issuesUpdate, { connectionId: 'nope', ids: [], patch: { hasSeen: true } }), {
     code: 'invalid_params',
@@ -208,7 +208,7 @@ test('issues.update: ids: [] без подключений — тоже invalid_
   assert.equal(sentry.requests.length, 0);
 });
 
-test('issues.update: 403 на PUT → [sentry_forbidden], без события и без перечитывания', async () => {
+test('issues.update: 403 on PUT → [sentry_forbidden], no event and no re-read', async () => {
   const { call, id, posts } = await setup();
   sentry.route(`PUT ${ISSUES}`, () => ({
     status: 403,
@@ -229,7 +229,7 @@ test('issues.update: 403 на PUT → [sentry_forbidden], без события 
   );
 });
 
-test('issues.update: сбой перечитывания не отменяет успешный PUT — issue нет в updated', async () => {
+test('issues.update: a re-read failure does not undo a successful PUT, the issue is absent from updated', async () => {
   const { call, id, posts } = await setup();
   sentry.route(`GET ${ISSUES}1002/`, () => ({ status: 500, body: { detail: 'boom' } }));
   const out = await call(REQUESTS.issuesUpdate, {
@@ -245,7 +245,7 @@ test('issues.update: сбой перечитывания не отменяет �
   assert.deepEqual(posts[0].payload, { ids: ['1001', '1002'], connectionId: id });
 });
 
-test('members.list / teams.list / users.me: поля контракта; приглашённые без user не попадают', async () => {
+test('members.list / teams.list / users.me: contract fields; invitees without a user are excluded', async () => {
   const { call, id } = await setup();
   assert.deepEqual(await call(REQUESTS.membersList, { connectionId: id }), [
     { userId: '41', name: 'User 1', email: 'user1@example.com' },
@@ -263,7 +263,7 @@ test('members.list / teams.list / users.me: поля контракта; при�
   assert.equal(members.query.get('per_page'), '100');
 });
 
-test('members.list: пагинация по Link', async () => {
+test('members.list: Link pagination', async () => {
   const { call, id } = await setup();
   const link = (cursor, results) =>
     `<${sentry.url}/x>; rel="previous"; results="false"; cursor="0:0:1", <${sentry.url}/x>; rel="next"; results="${results}"; cursor="${cursor}"`;
@@ -280,7 +280,7 @@ test('members.list: пагинация по Link', async () => {
   sentry.route('GET /api/0/organizations/acme/members/', () => ({ body: MEMBERS }));
 });
 
-test('users.me: 403 «requires a user» (integration-токен) → null без ошибки; прочие ошибки — ошибка', async () => {
+test('users.me: 403 "requires a user" (integration token) → null without an error; other errors are errors', async () => {
   const conn = { id: 'c1', url: sentry.url, org: 'acme', token: '0'.repeat(64) };
   const a = createActions({ panels: { post() {} }, log() {} }, { resolveConnection: async () => conn });
   sentry.route('GET /api/0/users/me/', () => ({ status: 403, body: { detail: 'This action requires a user.' } }));
@@ -299,7 +299,7 @@ test('users.me: 403 «requires a user» (integration-токен) → null без
   sentry.route('GET /api/0/users/me/', () => ({ body: { id: '41', name: 'User 1' } }));
 });
 
-test('справочники Assign: кэш 5 мин на подключение (и на его url/org)', async () => {
+test('Assign lookups: 5 min cache per connection (and per its url/org)', async () => {
   let t = 1_000_000;
   let conn = { id: 'c1', url: sentry.url, org: 'acme', token: TOKEN };
   const a = createActions(
@@ -315,10 +315,10 @@ test('справочники Assign: кэш 5 мин на подключение
   assert.deepEqual([count('/members/'), count('/teams/'), count('/users/me/')], [1, 1, 1]);
   t += ACTIONS_LOOKUP_TTL_MS - 1;
   await a.members();
-  assert.equal(count('/members/'), 1, 'до истечения — из кэша');
+  assert.equal(count('/members/'), 1, 'before expiry, from cache');
   t += 2;
   await a.members();
-  assert.equal(count('/members/'), 2, 'после 5 мин — заново');
+  assert.equal(count('/members/'), 2, 'after 5 min, fetched again');
   conn = { ...conn, org: 'other' };
   await assert.rejects(a.teams(), /\[sentry_not_found\]/);
 });

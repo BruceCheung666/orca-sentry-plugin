@@ -17,10 +17,10 @@ const hostOf = (url) => {
   }
 };
 
-// Имена из REQ ищутся в момент вызова: модуль не зависит от порядка загрузки (REQ подставляет build).
-// secret: true — токен во входе save/test: kit выбрасывает запись из MutationCache на success/error (guardrail 2).
-// Список после save/delete/setActive перечитывается в любом исходе (при ошибке мог измениться частично). Без await:
-// query-core ждёт onSettled до success/error, и запись с токеном дожила бы в MutationCache до конца перечитывания.
+// Names from REQ are looked up at call time: the module does not depend on load order (REQ is substituted by the build).
+// secret: true — the token is in the save/test input: kit drops the entry from MutationCache on success/error (guardrail 2).
+// The list is re-read after save/delete/setActive whatever the outcome (on error it may have changed partially). No await:
+// query-core waits for onSettled before success/error, and the entry with the token would live in MutationCache until the re-read ends.
 const refreshList = (_data, _error, _vars, _rollback, kit) => {
   void kit.invalidate(keys.connections());
 };
@@ -29,7 +29,7 @@ const DELETE = () => ({ name: REQ.connectionsDelete, onSettled: refreshList });
 const SET_ACTIVE = () => ({ name: REQ.connectionsSetActive, onSettled: refreshList });
 const TEST = () => ({ name: REQ.connectionsTest, secret: true });
 
-/** Один вызов — одна мутация: токен остаётся в наблюдателе только на время вызова (reset), а не до конца жизни экрана. */
+/** One call — one mutation: the token stays in the observer only for the duration of the call (reset), not for the screen's lifetime. */
 async function send(kit, opts, vars) {
   const mutation = kit.mutation(opts);
   try {
@@ -55,7 +55,7 @@ function showTestResult(status, res) {
   }
 }
 
-/** Не удалось прочитать список подключений: заголовок, текст ошибки и «Повторить». */
+/** Failed to read the connections list: title, error text and "Retry". */
 function failedView(e, retry) {
   return h(
     'div',
@@ -69,13 +69,13 @@ function failedView(e, retry) {
   );
 }
 
-// Перерисовка нужна, только когда изменилось то, что видно: query-core уведомляет и о смене служебных полей.
+// A re-render is only needed when something visible changed: query-core also notifies about changes of service fields.
 const connsChanged = (a, b) => !a || ['data', 'status', 'error'].some((f) => a[f] !== b[f]);
 
 /**
- * Экран подключений (ADR 0014 п. 13.4): список из запроса keys.connections() (общий на страницу), мутации save / delete /
- * setActive / test. Активное подключение — pickConn над запросом и store `conn`. Токен живёт только в поле формы
- * диалога: во входе мутации (secret) он уходит прямо в request, в store, кеш и логи не попадает.
+ * Connections screen (ADR 0014 item 13.4): the list comes from the keys.connections() query (shared per page), mutations save / delete /
+ * setActive / test. The active connection is pickConn over the query and the `conn` store. The token lives only in the dialog
+ * form field: in the mutation input (secret) it goes straight into request and does not reach the store, cache or logs.
  */
 export class ConnectionsScreen extends Component {
   render() {
@@ -86,8 +86,8 @@ export class ConnectionsScreen extends Component {
     this.shown = null;
     this.toasted = null;
     this.conns = this.query({ key: keys.connections(), ...CONNECTIONS_OPTS }, () => this.onConns());
-    // Подсветка активной строки — только по данным списка и перемонтированию экрана (router.render после ответа), не по
-    // store conn: закрепление ставится до ответа setActive, а подсветка при этом меняться не должна.
+    // The active row highlight follows only the list data and the screen remount (router.render after the response), not
+    // the conn store: the pin is set before the setActive response, and the highlight must not change meanwhile.
     this.draw();
   }
 
@@ -106,7 +106,7 @@ export class ConnectionsScreen extends Component {
       return;
     }
     if (r.error && r.error !== this.toasted) {
-      // Ошибка перечитывания при данных: список остаётся, сверху тост (один на ошибку).
+      // Re-read error with data present: the list stays, a toast on top (one per error).
       this.toasted = r.error;
       this.ctx.overlays.toast(errText(r.error), 'error');
     }
@@ -188,7 +188,7 @@ export class ConnectionsScreen extends Component {
     );
   }
 
-  /** Форма «добавить / изменить»: «Проверить» и «Сохранить» — мутации test и save; ошибка остаётся в статусе диалога. */
+  /** The "add / edit" form: "Test" and "Save" are the test and save mutations; the error stays in the dialog status. */
   async edit(conn) {
     const isNew = !conn;
     const input = (v) => ({ id: conn?.id, name: v.name, url: v.url, org: v.org, token: v.token.trim() || undefined });
@@ -240,17 +240,17 @@ export class ConnectionsScreen extends Component {
     }
   }
 
-  /** connections.save: input { id?, name, url, org, token? } — токен здесь только на время вызова (secret-мутация). */
+  /** connections.save: input { id?, name, url, org, token? } — the token is here only for the duration of the call (secret mutation). */
   save(input) {
     return send(this.ctx.query, SAVE(), input);
   }
 
-  /** connections.test: по полям формы (с токеном) или по { id } (токен берёт воркер из keyring). */
+  /** connections.test: by form fields (with the token) or by { id } (the worker takes the token from the keyring). */
   test(input) {
     return send(this.ctx.query, TEST(), input);
   }
 
-  /** «Проверить» из меню строки. */
+  /** "Test" from the row menu. */
   async check(conn) {
     const { toast } = this.ctx.overlays;
     try {
@@ -290,7 +290,7 @@ export class ConnectionsScreen extends Component {
   }
 
   async activate(conn) {
-    // Выбор пользователя: таб закрепляет это подключение (в сайдбаре pinnedId не читается).
+    // The user's choice: the tab pins this connection (pinnedId is not read in the sidebar).
     pinTo(this.ctx, conn.id);
     try {
       await send(this.ctx.query, SET_ACTIVE(), { id: conn.id });
@@ -302,9 +302,9 @@ export class ConnectionsScreen extends Component {
 }
 
 /**
- * Экран маршрута connections (SCREENS.connections): читает список подключений (один запрос на страницу) и отдаёт описание
- * экрана { Cls, props } — монтирует его раскладка в main (shell.js showMain). data — connections.list, если раскладка его
- * уже читала. Ошибка чтения — описание Notice с «Повторить»: прежний экран слота остаётся, пока идёт ответ.
+ * The connections route screen (SCREENS.connections): reads the connections list (one request per page) and returns the screen
+ * description { Cls, props } — the layout mounts it in main (shell.js showMain). data — connections.list, if the layout
+ * has already read it. A read error is a Notice description with "Retry": the slot's previous screen stays while the response is pending.
  */
 export async function viewConnections(ctx, data) {
   try {

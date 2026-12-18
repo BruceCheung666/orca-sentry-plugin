@@ -8,14 +8,14 @@
       "tools/**",
       "tests/**",
       ".claude/hooks/**",
-      // Сборка tools/build.mjs: CSS/JS инлайнятся в HTML, форматировать нечего.
+      // tools/build.mjs output: CSS/JS are inlined into the HTML, nothing to format.
       "!panel/sidebar.html",
       "!panel/tab-built.html",
-      // Вендор (tools/vendor.mjs) — чужой код как есть: Biome его не форматирует и не линтит.
+      // Vendor (tools/vendor.mjs) is third-party code as is: Biome neither formats nor lints it.
       "!panel/vendor"
     ]
   },
-  // Параметры — как в Platform (code-style.md): width 120, одинарные кавычки, semicolons always.
+  // Settings as in Platform (code-style.md): width 120, single quotes, semicolons always.
   "formatter": {
     "indentStyle": "space",
     "indentWidth": 2,
@@ -44,13 +44,13 @@
     "rules": {
       "preset": "recommended",
       "style": {
-        // Решение владельца 2026-12-16: тело if/for/while/else — всегда в фигурных скобках.
+        // Owner decision 2026-12-16: the body of if/for/while/else is always in curly braces.
         "useBlockStatements": "error",
-        // CSS панели сгруппирован по компонентам, порядок блоков важнее монотонной специфичности.
+        // Panel CSS is grouped by component; block order matters more than monotonic specificity.
         "noDescendingSpecificity": "off"
       },
       "complexity": {
-        // !important нужен только в @media (prefers-reduced-motion) — отключить анимации везде.
+        // !important is only needed in @media (prefers-reduced-motion) to turn animations off everywhere.
         "noImportantStyles": "off"
       }
     }

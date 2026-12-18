@@ -18,12 +18,12 @@ const rejects = (p, check) =>
   assert.rejects(p, (e) => {
     assert.ok(e instanceof SentryError, 'SentryError');
     assert.equal(e.code, 'action_failed');
-    assert.ok(!String(e.message).includes(TOKEN), 'токен не в тексте ошибки');
+    assert.ok(!String(e.message).includes(TOKEN), 'token is not in the error text');
     check(e);
     return true;
   });
 
-test('apiUrl: без двойных слэшей, /api/0/ ровно один раз, query с повтором параметров', () => {
+test('apiUrl: no double slashes, /api/0/ exactly once, query with repeated parameters', () => {
   assert.equal(apiUrl('https://s.io/', '/organizations/a/'), 'https://s.io/api/0/organizations/a/');
   assert.equal(apiUrl('https://s.io/api/0/', ''), 'https://s.io/api/0/');
   assert.equal(apiUrl(' https://h/sentry// ', 'x/'), 'https://h/sentry/api/0/x/');
@@ -34,7 +34,7 @@ test('apiUrl: без двойных слэшей, /api/0/ ровно один р
   assert.equal(orgPath('my org', '/issues/'), 'organizations/my%20org/issues/');
 });
 
-test('parseLink: next/previous с cursor и results', () => {
+test('parseLink: next/previous with cursor and results', () => {
   const h =
     '<https://s.io/api/0/x/?cursor=0:0:1>; rel="previous"; results="false"; cursor="0:0:1", ' +
     '<https://s.io/api/0/x/?cursor=0:100:0>; rel="next"; results="true"; cursor="0:100:0"';
@@ -45,7 +45,7 @@ test('parseLink: next/previous с cursor и results', () => {
   assert.deepEqual(parseLink(null), { next: null, previous: null });
 });
 
-test('request: Authorization Bearer, Accept, JSON-тело, Link-пагинация', async () => {
+test('request: Authorization Bearer, Accept, JSON body, Link pagination', async () => {
   sentry.route('PUT /api/0/organizations/acme/issues/', (r) => ({
     body: { got: JSON.parse(r.body), ids: r.query.getAll('id') },
     headers: {
@@ -67,7 +67,7 @@ test('request: Authorization Bearer, Accept, JSON-тело, Link-пагинац�
   assert.equal(rec.path, '/api/0/organizations/acme/issues/');
 });
 
-test('request: 401 со строковым detail', async () => {
+test('request: 401 with a string detail', async () => {
   sentry.route('GET /api/0/', () => ({ status: 401, body: { detail: 'Invalid token' } }));
   await rejects(request(conn, ''), (e) => {
     assert.equal(e.status, 401);
@@ -76,7 +76,7 @@ test('request: 401 со строковым detail', async () => {
   });
 });
 
-test('request: 401 с объектным detail { code, message, extra }', async () => {
+test('request: 401 with an object detail { code, message, extra }', async () => {
   sentry.route('GET /api/0/sso/', () => ({
     status: 401,
     body: { detail: { code: 'sso-required', message: 'Must login via SSO', extra: { loginUrl: 'https://x' } } },
@@ -88,7 +88,7 @@ test('request: 401 с объектным detail { code, message, extra }', async
   });
 });
 
-test('request: 403 и 404', async () => {
+test('request: 403 and 404', async () => {
   sentry.route('GET /api/0/organizations/acme/', () => ({
     status: 403,
     body: { detail: 'You do not have permission to perform this action.' },
@@ -100,7 +100,7 @@ test('request: 403 и 404', async () => {
   });
 });
 
-test('request: 429 без Retry-After → resetAt из X-Sentry-Rate-Limit-Reset', async () => {
+test('request: 429 without Retry-After → resetAt from X-Sentry-Rate-Limit-Reset', async () => {
   sentry.route('GET /api/0/busy/', () => ({
     status: 429,
     body: { detail: 'You are attempting to use this endpoint too frequently. Limit is 40 requests in 1 seconds' },
@@ -112,7 +112,7 @@ test('request: 429 без Retry-After → resetAt из X-Sentry-Rate-Limit-Reset
   });
 });
 
-test('request: не-JSON ответ — ошибка, не HTML в тексте', async () => {
+test('request: a non-JSON response is an error, no HTML in the text', async () => {
   sentry.route('GET /api/0/html/', () => ({ status: 502, raw: '<html>Bad gateway</html>' }));
   await rejects(request(conn, 'html/'), (e) => {
     assert.equal(e.status, 502);
@@ -126,7 +126,7 @@ test('request: не-JSON ответ — ошибка, не HTML в тексте'
   });
 });
 
-test('request: таймаут и недоступный хост → status 0 с читаемым текстом', async () => {
+test('request: timeout and unreachable host → status 0 with readable text', async () => {
   sentry.route('GET /api/0/slow/', () => ({ delayMs: 500, body: {} }));
   await rejects(request(conn, 'slow/', { timeoutMs: 50 }), (e) => {
     assert.equal(e.status, 0);
@@ -140,12 +140,12 @@ test('request: таймаут и недоступный хост → status 0 с
   });
 });
 
-test('request: ошибка с эхом токена в detail — токен вырезан', async () => {
+test('request: an error echoing the token in detail has the token stripped', async () => {
   sentry.route('GET /api/0/echo/', () => ({ status: 400, body: { detail: `bad header Bearer ${TOKEN}` } }));
   await rejects(request(conn, 'echo/'), (e) => assert.ok(!String(e.detail).includes(TOKEN)));
 });
 
-test('request: статус → стабильный errorCode в префиксе message; code остаётся host-кодом', async () => {
+test('request: status → stable errorCode in the message prefix; code stays the host code', async () => {
   const cases = [
     [401, 'sentry_unauthorized'],
     [403, 'sentry_forbidden'],
@@ -160,7 +160,7 @@ test('request: статус → стабильный errorCode в префикс
     await rejects(request(conn, 'codes/'), (e) => {
       assert.equal(e.errorCode, errorCode, String(status));
       assert.equal(e.message.startsWith('[') ? e.message.slice(1, e.message.indexOf(']')) : undefined, errorCode);
-      assert.match(e.message, /\(\d{3}\): Why$/, 'detail Sentry — после первого «: »');
+      assert.match(e.message, /\(\d{3}\): Why$/, 'Sentry detail comes after the first ": "');
     });
   }
 });

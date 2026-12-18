@@ -1,5 +1,5 @@
-// Минимальный DOM для тестов kit в Node: ровно те методы, которых касается Component (ADR 0014 п. 2).
-// Селекторы — только `.класс`; строки в replaceChildren/append становятся текстовыми узлами.
+// Minimal DOM for kit tests in Node: exactly the methods Component touches (ADR 0014 item 2).
+// Selectors are `.class` only; strings in replaceChildren/append become text nodes.
 export class FakeNode {
   constructor(cls = '', ...children) {
     this.cls = cls;

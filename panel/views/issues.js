@@ -28,16 +28,16 @@ const SORTS = [
 
 const SEARCH_DEBOUNCE_MS = 300;
 
-// Фокус окна и показ панели приходят на каждый возврат — не дёргать Sentry чаще (ADR 0014 п. 5: staleTime списка).
+// Window focus and panel show fire on every return — do not poke Sentry more often (ADR 0014 item 5: the list's staleTime).
 const FOCUS_REFRESH_MS = 15000;
 
-// Справочники проектов и окружений воркер и так кеширует на 60 с (LOOKUP_TTL_MS).
+// The worker already caches the project and environment directories for 60 s (LOOKUP_TTL_MS).
 const LOOKUPS_STALE_MS = 60000;
 
-// Уход в карточку и «Назад» не должны терять «Ещё»-страницы и позицию: список живёт в кеше дольше умолчания query-core.
+// Going into a card and "Back" must not lose the "More" pages and the position: the list lives in the cache longer than the query-core default.
 const LIST_GC_MS = 60 * 60 * 1000;
 
-// Выбранное значение, которого (ещё) нет в справочнике, остаётся опцией — фильтр не сбрасывается молча.
+// A selected value that is (not yet) in the directory stays as an option — the filter is not silently reset.
 const withCurrent = (opts, value) => (value && !opts.some(([v]) => v === value) ? [...opts, [value, value]] : opts);
 
 const projectOptions = (data, current) =>
@@ -58,10 +58,10 @@ function fillSelect(el, options, error) {
   el.title = error ? t('issues.lookupFailed', { error: errText(error) }) : el.getAttribute('aria-label');
 }
 
-// Перерисовка нужна, только когда изменилось то, что видно: query-core уведомляет и о смене служебных полей.
+// A re-render is only needed when something visible changed: query-core also notifies about changes of service fields.
 const resultChanged = (a, b) => !a || ['data', 'status', 'error', 'updatedAt'].some((f) => a[f] !== b[f]);
 
-/** Кнопка шапки обновляет и крутится по ключам слота экрана; при destroy ключи снимаются (шапка не знает экранов). */
+/** The header button refreshes and spins by the screen slot's keys; on destroy the keys are removed (the header knows no screens). */
 export function publishRefresh(view, prefixes) {
   const ui = view.ctx.stores.ui;
   const put = (v) => ui.set((s) => ({ refreshKeys: { ...s.refreshKeys, [view.slotName]: v } }), 'screen/refresh');
@@ -69,21 +69,21 @@ export function publishRefresh(view, prefixes) {
   view.track(() => put([]));
 }
 
-/** Из списка в карточку: подключение, с которым она открыта, запоминает store `card` (в маршруте его нет). */
+/** From the list into a card: the `card` store remembers the connection it is opened with (the route does not have it). */
 export function openIssue(ctx, connectionId, id) {
   ctx.stores.card.set({ connectionId }, 'card/open');
   ctx.router.go(route('issue', { id, event: 'latest' }));
 }
 
 /**
- * Список issues (ADR 0014 п. 13.3): панель фильтров и строки (IssueRow); страницы — observeInfinite под ключом
- * keys.issues(подключение, фильтры). Смена фильтров — setKey: прежний список остаётся до ответа, устаревший ответ ложится в
- * кеш своего ключа. props: { connectionId }. Фильтры, выбор и прокрутка живут в store `list` и переживают уход в карточку.
+ * Issues list (ADR 0014 item 13.3): the filter bar and rows (IssueRow); pages are observeInfinite under the key
+ * keys.issues(connection, filters). A filter change is setKey: the previous list stays until the response, a stale response lands in
+ * the cache of its own key. props: { connectionId }. Filters, selection and scroll live in the `list` store and survive going into a card.
  */
 export class IssueList extends Component {
   constructor(ctx, props) {
     super(ctx, props);
-    // Другое подключение — другая org: фильтры, выбор, прокрутка и счётчик «N new» прежнего не переносятся.
+    // Another connection is another org: the previous one's filters, selection, scroll and "N new" counter are not carried over.
     if (ctx.stores.list.get().connectionId !== props.connectionId) {
       ctx.stores.list.set({ ...listState(), connectionId: props.connectionId }, 'list/reset');
       ctx.stores.notify.set(notifyState(), 'notify/reset');
@@ -119,7 +119,7 @@ export class IssueList extends Component {
       }
     });
     this.selects = {};
-    // Системная стрелка select съедает правый отступ (правый отступ больше левого) — своя стрелка поверх, appearance: none.
+    // The system select arrow eats the right padding (the right padding is larger than the left) — our own arrow on top, appearance: none.
     const select = (key, options, label) => {
       const el = h(
         'select',
@@ -166,7 +166,7 @@ export class IssueList extends Component {
     const { connectionId } = this.props;
     const list = this.ctx.stores.list;
     this.listEl = this.$('.issue-list');
-    this.rows = new Map(); // id → { wrap, item, row }: строка пересоздаётся, только когда её issue заменена в кеше
+    this.rows = new Map(); // id → { wrap, item, row }: a row is recreated only when its issue is replaced in the cache
     this.shown = null;
     this.loadingMore = false;
     this.moreGen = 0;
@@ -175,7 +175,7 @@ export class IssueList extends Component {
     this.track(() => clearTimeout(this.searchTimer));
     this.track(() => list.set({ scroll: this.slot.scrollTop }, 'list/scroll'));
     publishRefresh(this, [keys.issuesOf(connectionId)]);
-    // Слушатели query не зовутся синхронно: начальное состояние — handle.result (draw* ниже).
+    // Query listeners are not called synchronously: the initial state is handle.result (draw* below).
     this.issues = this.infinite(
       {
         key: keys.issues(connectionId, list.get().filters),
@@ -213,7 +213,7 @@ export class IssueList extends Component {
   }
 
   onFilters(filters) {
-    // «Ещё» от прежнего ключа не доклеивается: его ответ ляжет в кеш прежнего ключа.
+    // "More" from the previous key is not appended: its response will land in the cache of the previous key.
     this.moreGen++;
     this.loadingMore = false;
     this.drawMore();
@@ -237,13 +237,13 @@ export class IssueList extends Component {
     }
     const items = listItems(r.data);
     if (r.error) {
-      // Ошибка повторного запроса или «Ещё» при данных: список остаётся, сверху тост (один на ошибку).
+      // A refetch or "More" error with data present: the list stays, a toast on top (one per error).
       if (r.error !== this.toasted) {
         this.toasted = r.error;
         this.ctx.overlays.toast(errText(r.error), 'error');
       }
     } else if (r.status === 'success' && r.updatedAt > this.clearedAt) {
-      // Свежая загрузка списка — «N new» учтены (поллер считает от прошлой проверки).
+      // A fresh list load — "N new" are accounted for (the poller counts from the previous check).
       this.clearedAt = r.updatedAt;
       this.ctx.stores.notify.set({ unseen: 0 }, 'notify/seen');
     }
@@ -282,7 +282,7 @@ export class IssueList extends Component {
     this.rows.clear();
   }
 
-  /** Строки по порядку данных; та же issue (identity из кеша) — тот же узел, изменённая — новая строка на месте старой. */
+  /** Rows in data order; the same issue (identity from the cache) — the same node, a changed one — a new row in place of the old. */
   syncRows(items) {
     const next = new Map();
     for (const it of items) {
@@ -303,7 +303,7 @@ export class IssueList extends Component {
     this.rows = next;
     const want = [...[...next.values()].map((e) => e.wrap), ...(this.issues.hasNext ? [this.more] : [])];
     const have = [...this.listEl.childNodes];
-    // Перестановка узлов сбрасывает фокус внутри строк — только когда состав или порядок действительно изменились.
+    // Reordering nodes drops focus inside rows — only when the set or the order really changed.
     if (want.length !== have.length || want.some((n, i) => n !== have[i])) {
       this.listEl.replaceChildren(...want);
     }
@@ -322,7 +322,7 @@ export class IssueList extends Component {
     this.loadingMore = true;
     this.drawMore();
     try {
-      // Ошибку страницы показывает draw (тост при данных): fetchNext её не бросает.
+      // The page error is shown by draw (a toast when data is present): fetchNext does not throw it.
       await this.issues.fetchNext();
     } finally {
       if (gen === this.moreGen && !this.destroyed) {
@@ -350,8 +350,8 @@ export class IssueList extends Component {
 }
 
 /**
- * Экран маршрута issues (SCREENS.issues): проверяет подключение и отдаёт описание списка { Cls, props } — монтирует его
- * раскладка в main (shell.js showMain). data — connections.list, если раскладка его уже читала.
+ * The issues route screen (SCREENS.issues): checks the connection and returns the list description { Cls, props } — the layout
+ * mounts it in main (shell.js showMain). data — connections.list, if the layout has already read it.
  */
 export async function viewIssues(ctx, data) {
   try {

@@ -5,7 +5,7 @@ import { keys } from '../core/queries.js';
 import { REQ } from '../core/transport.js';
 import { errText } from '../core/errors.js';
 
-/** Событие поллера issues.changed { fresh, checkedAt } (ORC-8) → store `notify`. Список и кеш запросов оно не трогает. */
+/** The poller event issues.changed { fresh, checkedAt } (ORC-8) → the `notify` store. It does not touch the list or the query cache. */
 export function applyPoll(store, payload) {
   const fresh = Number(payload?.fresh) || 0;
   const checkedAt = Number(payload?.checkedAt) || 0;
@@ -13,9 +13,9 @@ export function applyPoll(store, payload) {
 }
 
 /**
- * Полоса уведомлений над списком (ADR 0014 п. 13.4): «Check now», счётчик «N new» и время проверки — из store `notify`;
- * идущая проверка — мутация notify.check (кнопка гаснет по kit.mutating, поэтому не залипает после ошибки и таймаута).
- * props: { connectionId } — «N new» перезапрашивает списки этого подключения.
+ * Notification bar above the list (ADR 0014 item 13.4): "Check now", the "N new" counter and the check time — from the `notify` store;
+ * a check in progress is the notify.check mutation (the button greys out via kit.mutating, so it does not stick after an error or timeout).
+ * props: { connectionId } — "N new" refetches the lists of this connection.
  */
 export class NotifyBar extends Component {
   render() {
@@ -26,7 +26,7 @@ export class NotifyBar extends Component {
     this.checking = false;
     this.run = this.mutation({
       name: REQ.notifyCheck,
-      // Колбэки мутации переживают уход с экрана: проверка дошла — время и тост не теряются.
+      // Mutation callbacks outlive leaving the screen: once the check completes, the time and toast are not lost.
       onSuccess: (r) => {
         if (r?.checkedAt) {
           this.ctx.stores.notify.set({ checkedAt: r.checkedAt }, 'notify/check');
@@ -54,7 +54,7 @@ export class NotifyBar extends Component {
       return;
     }
     const { unseen, checkedAt } = this.ctx.stores.notify.get();
-    // append() из h(), не root.append: нативный append печатает `false` текстом.
+    // append() from h(), not root.append: the native append prints `false` as text.
     append(clear(this.root), [
       h(
         'button',
@@ -84,7 +84,7 @@ export class NotifyBar extends Component {
     if (this.checking || this.run.result.status === 'pending') {
       return;
     }
-    // Ошибку и тост показывает onError мутации — здесь её только гасим.
+    // The mutation's onError shows the error and toast — here we only swallow it.
     await this.run.mutate({}).catch(() => {});
   }
 }

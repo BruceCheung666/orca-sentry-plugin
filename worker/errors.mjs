@@ -1,6 +1,6 @@
-// Orca передаёт панели `code` ошибки; `status`/`detail` (HTTP-статус и тело ответа Sentry) тоже доходят.
-// `code` — host error code Orca (не код Sentry): код Sentry остаётся внутри `detail` объектной формы.
-// Стабильный код для перевода (ERROR_CODES) до панели доходит только в `message` как префикс `[code] ` (ADR 0007).
+// Orca passes the error `code` to the panel; `status`/`detail` (HTTP status and Sentry response body) get through too.
+// `code` is an Orca host error code (not a Sentry code): the Sentry code stays inside the object-form `detail`.
+// The stable translation code (ERROR_CODES) reaches the panel only in `message` as a `[code] ` prefix (ADR 0007).
 export class SentryError extends Error {
   code = 'action_failed';
 

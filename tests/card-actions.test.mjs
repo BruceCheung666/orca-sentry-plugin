@@ -8,7 +8,7 @@ import { FakeEl, installFakePage } from './helpers/fake-page.mjs';
 
 const { doc, slots } = installFakePage();
 console.warn = () => {};
-// Длинные таймеры тостов не должны держать процесс теста.
+// Long toast timers must not keep the test process alive.
 const realSetTimeout = globalThis.setTimeout;
 globalThis.setTimeout = (fn, ms, ...rest) => {
   const timer = realSetTimeout(fn, ms, ...rest);
@@ -59,7 +59,7 @@ const issueOf = (id, extra = {}) => ({
   ...extra,
 });
 
-// Действия текущего теста (набор привязан к kit теста): setup подставляет его до первого вызова.
+// Actions of the current test (the set is bound to the test's kit): setup installs it before the first call.
 let actions;
 
 function setup(handlers) {
@@ -82,14 +82,14 @@ function setup(handlers) {
     },
     overlays: { toast: () => {} },
   });
-  // Подключение панели — из кеша connections.list (currentConn): действие на чужом подключении не уходит.
+  // The panel's connection comes from the connections.list cache (currentConn): an action on another connection is not sent.
   query.client.setQueryData(keys.connections(), { connections: [CONN], activeId: 'c1' });
   actions = actionsFor(ctx);
   return { ctx, calls, query };
 }
 
 const LIST_KEY = keys.issues('c1', listState().filters);
-/** Список в кеше: одна страница, как отдаёт observeInfinite ({ pages, pageParams }). */
+/** The list in the cache: one page, as observeInfinite returns it ({ pages, pageParams }). */
 const seedList = (query, rows) =>
   query.client.setQueryData(LIST_KEY, { pages: [{ items: rows, next: null }], pageParams: [undefined] });
 const listRow = (query, id = '1') => listItems(query.get(LIST_KEY)).find((r) => r.id === id);
@@ -112,7 +112,7 @@ const toastTexts = () => toastsEl.children.map((t) => t.text);
 const buttons = (main) => main.current.$('.card-actions').querySelectorAll('.btn');
 const statusOf = (query, id = '1') => query.get(keys.issue('c1', id)).status;
 
-test('issues.update из карточки: оптимистично в кеше → ответ Sentry заменяет, шапка перерисована своей подпиской, таймаут и вход как раньше', async () => {
+test('issues.update from the card: optimistic in the cache → the Sentry response replaces it, the header is redrawn by its own subscription, timeout and input as before', async () => {
   reset();
   const gate = deferred();
   const { ctx, calls, query } = setup(base({ [REQ.issuesUpdate]: () => gate.promise }));
@@ -122,25 +122,25 @@ test('issues.update из карточки: оптимистично в кеше 
   assert.equal(main.current.$('.badge').cls.includes('st-unresolved'), true);
   actions.resolve(['1'], null, 'c1');
   await tick();
-  assert.equal(statusOf(query), 'resolved', 'оптимистично');
-  assert.equal(main.current.$('.badge').cls.includes('st-resolved'), true, 'шапка перерисована по кешу');
+  assert.equal(statusOf(query), 'resolved', 'optimistic');
+  assert.equal(main.current.$('.badge').cls.includes('st-resolved'), true, 'the header is redrawn from the cache');
   assert.equal(buttons(main).length, 2, 'Unresolve + Assign');
   assert.ok(
     buttons(main).every((b) => b.disabled === true),
-    'пока идёт запрос кнопки заблокированы (kit.mutating)',
+    'while the request is in flight the buttons are blocked (kit.mutating)',
   );
   assert.deepEqual(updates(calls), [
     [REQ.issuesUpdate, { connectionId: 'c1', ids: ['1'], patch: { status: 'resolved' } }, 40000],
   ]);
   gate.resolve({ updated: [issueOf('1', { status: 'resolved', substatus: null, title: 'From Sentry' })] });
   await tick();
-  assert.equal(query.get(keys.issue('c1', '1')).title, 'From Sentry', 'ответ Sentry — в кеше');
+  assert.equal(query.get(keys.issue('c1', '1')).title, 'From Sentry', 'the Sentry response is in the cache');
   assert.equal(main.current.$('.card-title').text, 'From Sentry');
   assert.ok(buttons(main).every((b) => b.disabled === false));
   assert.deepEqual(toastTexts(), ['actions.done.resolved']);
 });
 
-test('issues.update: повторное действие над той же issue, пока идёт первое, не отправляется', async () => {
+test('issues.update: a repeated action on the same issue while the first is in flight is not sent', async () => {
   reset();
   const gate = deferred();
   const { ctx, calls } = setup(base({ [REQ.issuesUpdate]: () => gate.promise }));
@@ -156,7 +156,7 @@ test('issues.update: повторное действие над той же issu
   await tick();
 });
 
-test('issues.update: ошибка — откат кеша к снимку, тост ошибки, кнопки разблокированы; строка списка откатывается тоже', async () => {
+test('issues.update: error — the cache rolls back to the snapshot, an error toast, buttons unblocked; the list row rolls back too', async () => {
   reset();
   const { ctx, query } = setup(base({ [REQ.issuesUpdate]: () => Promise.reject(fail('sentry_unavailable', 'down')) }));
   seedList(query, [issueOf('1'), issueOf('2')]);
@@ -165,15 +165,15 @@ test('issues.update: ошибка — откат кеша к снимку, то�
   await tick();
   await actions.resolve(['1'], null, 'c1');
   await tick();
-  assert.equal(statusOf(query), 'unresolved', 'кеш откатан');
-  assert.equal(listRow(query).status, 'unresolved', 'строка списка откатана');
+  assert.equal(statusOf(query), 'unresolved', 'the cache is rolled back');
+  assert.equal(listRow(query).status, 'unresolved', 'the list row is rolled back');
   assert.equal(listRow(query).substatus, 'ongoing');
   assert.equal(main.current.$('.badge').cls.includes('st-unresolved'), true);
-  assert.deepEqual(toastTexts(), ['[sentry_unavailable] down'], 'тост с текстом ошибки');
+  assert.deepEqual(toastTexts(), ['[sentry_unavailable] down'], 'a toast with the error text');
   assert.ok(buttons(main).every((b) => b.disabled === false));
 });
 
-test('issues.update: оптимистично правит строку списка (до ответа), ответ Sentry подменяет поля действий; чужие строки не тронуты', async () => {
+test('issues.update: optimistically edits the list row (before the response), the Sentry response replaces the action fields; other rows are untouched', async () => {
   reset();
   const gate = deferred();
   const { query } = setup(base({ [REQ.issuesUpdate]: () => gate.promise }));
@@ -181,27 +181,27 @@ test('issues.update: оптимистично правит строку спис
   const other = listRow(query, '2');
   const run = actions.assign(['1'], { type: 'user', id: '9', name: 'Ann' }, 'c1');
   await tick();
-  assert.deepEqual(listRow(query).assignedTo, { type: 'user', id: '9', name: 'Ann' }, 'оптимистично');
-  assert.equal(listRow(query, '2'), other, 'строка без правки — тот же объект (identity для diff списка)');
+  assert.deepEqual(listRow(query).assignedTo, { type: 'user', id: '9', name: 'Ann' }, 'optimistic');
+  assert.equal(listRow(query, '2'), other, 'an unedited row is the same object (identity for the list diff)');
   gate.resolve({
     updated: [issueOf('1', { assignedTo: { type: 'user', id: '9', name: 'Ann B.' }, title: 'Not a list field' })],
   });
   await run;
-  assert.equal(listRow(query).assignedTo.name, 'Ann B.', 'ответ Sentry — в строке');
-  assert.equal(listRow(query).title, 'Title 1', 'поля вне ACTION_FIELDS из ответа не берутся');
+  assert.equal(listRow(query).assignedTo.name, 'Ann B.', 'the Sentry response is in the row');
+  assert.equal(listRow(query).title, 'Title 1', 'fields outside ACTION_FIELDS are not taken from the response');
 });
 
-test('issues.update: 403 — тост с подсказкой про event:write', async () => {
+test('issues.update: 403 — a toast with a hint about event:write', async () => {
   reset();
   const { ctx } = setup(base({ [REQ.issuesUpdate]: () => Promise.reject(fail('sentry_forbidden', 'no')) }));
   const main = new Outlet(slots.main, 'main');
   main.show(IssueCard, ctx, props);
   await tick();
   await actions.resolve(['1'], null, 'c1');
-  assert.ok(toastTexts()[0].startsWith('[sentry_forbidden] no. '), 'текст ошибки и подсказка scopes');
+  assert.ok(toastTexts()[0].startsWith('[sentry_forbidden] no. '), 'the error text and the scopes hint');
 });
 
-test('issues.update: таймаут — без отката, фактическое состояние перечитывается из Sentry и кладётся в кеш', async () => {
+test('issues.update: timeout — no rollback, the actual state is re-read from Sentry and put into the cache', async () => {
   reset();
   let reads = 0;
   const { ctx, calls, query } = setup(
@@ -218,13 +218,13 @@ test('issues.update: таймаут — без отката, фактическ�
   await tick();
   await actions.resolve(['1'], null, 'c1');
   await tick();
-  assert.equal(statusOf(query), 'resolved', 'PUT дошёл до Sentry — состояние из перечитывания');
+  assert.equal(statusOf(query), 'resolved', 'the PUT reached Sentry — the state comes from the re-read');
   assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 2);
   assert.deepEqual(toastTexts(), ['actions.timeoutRechecked']);
   assert.equal(main.current.$('.badge').cls.includes('st-resolved'), true);
 });
 
-test('issues.update: действие из строки списка меняет и строку, и открытую карточку (кеш)', async () => {
+test('issues.update: an action from a list row changes both the row and the open card (cache)', async () => {
   reset();
   const { ctx, query } = setup(base({ [REQ.issuesUpdate]: () => ({ updated: [] }) }));
   seedList(query, [issueOf('1')]);
@@ -236,7 +236,7 @@ test('issues.update: действие из строки списка меняе�
   assert.equal(statusOf(query), 'ignored');
 });
 
-test('issues.update: другое подключение (сменили, пока открыто меню) — ничего не отправляется', async () => {
+test('issues.update: another connection (switched while the menu was open) — nothing is sent', async () => {
   reset();
   const { ctx, calls } = setup(base({ [REQ.issuesUpdate]: () => ({ updated: [] }) }));
   new Outlet(slots.main, 'main').show(IssueCard, ctx, props);
@@ -246,7 +246,7 @@ test('issues.update: другое подключение (сменили, пок
   assert.equal(updates(calls).length, 0);
 });
 
-test('issues.changed из другой панели: затронутая открытая issue перечитывается и обновляет карточку; свои id и чужие без копии — нет', async () => {
+test('issues.changed from another panel: the affected open issue is re-read and updates the card; own ids and foreign ones without a copy are not', async () => {
   reset();
   let reads = 0;
   const { ctx, calls } = setup(
@@ -262,28 +262,28 @@ test('issues.changed из другой панели: затронутая отк
   await tick();
   await changed(ctx, ['7', '999'], 'c1');
   await tick();
-  assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 2, 'чужая 999 без копии не читалась');
+  assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 2, 'foreign 999 without a copy was not read');
   assert.equal(main.current.$('.card-title').text, 'Changed elsewhere');
   await changed(ctx, ['7'], 'other-conn');
-  assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 2, 'событие другого подключения игнорируется');
+  assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 2, 'an event of another connection is ignored');
   await refreshChanged({ fresh: 3, checkedAt: 1 }, ctx);
-  assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 2, 'событие поллера { fresh } — не наше');
+  assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 2, 'a poller { fresh } event is not ours');
 });
 
-test('issues.changed: строка списка без открытой карточки перечитывается и получает поля действий; прочие поля строки остаются', async () => {
+test('issues.changed: a list row without an open card is re-read and gets the action fields; the other row fields stay', async () => {
   reset();
   const { ctx, calls, query } = setup(
     base({ [REQ.issuesGet]: ({ id }) => issueOf(id, { status: 'resolved', substatus: null, title: 'Fresh title' }) }),
   );
   seedList(query, [issueOf('5', { level: 'error' }), issueOf('6')]);
   await changed(ctx, ['5', '999'], 'c1');
-  assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 1, 'только строка, которая есть в списке');
+  assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 1, 'only the row that is in the list');
   assert.equal(listRow(query, '5').status, 'resolved');
-  assert.equal(listRow(query, '5').level, 'error', 'level строки не затёрт (его нет в issues.get)');
-  assert.equal(listRow(query, '5').title, 'Title 5', 'не поле действий — из строки');
+  assert.equal(listRow(query, '5').level, 'error', 'the row level is not overwritten (it is absent from issues.get)');
+  assert.equal(listRow(query, '5').title, 'Title 5', 'not an action field — taken from the row');
 });
 
-test('issues.update: таймаут — кнопки карточки разблокированы после перечитывания: данные совпали с оптимистичными', async () => {
+test('issues.update: timeout — the card buttons are unblocked after the re-read: the data matched the optimistic ones', async () => {
   reset();
   const gate = deferred();
   const { ctx, calls } = setup(
@@ -299,7 +299,7 @@ test('issues.update: таймаут — кнопки карточки разбл
   await tick();
   assert.ok(
     buttons(main).every((b) => b.disabled === true),
-    'пока идёт перечитывание — заблокированы',
+    'while the re-read is in flight — blocked',
   );
   gate.resolve(issueOf('21', { status: 'resolved', substatus: null }));
   await run;
@@ -308,11 +308,11 @@ test('issues.update: таймаут — кнопки карточки разбл
   assert.ok(buttons(main).length > 0);
   assert.ok(
     buttons(main).every((b) => b.disabled === false),
-    'после перечитывания — доступны',
+    'after the re-read — available',
   );
 });
 
-test('issues.update: таймаут и сбой перечитывания — кнопки карточки всё равно разблокированы', async () => {
+test('issues.update: timeout and a failed re-read — the card buttons are unblocked anyway', async () => {
   reset();
   const { ctx } = setup(
     base({
@@ -333,11 +333,11 @@ test('issues.update: таймаут и сбой перечитывания — �
   assert.ok(buttons(main).length > 0);
   assert.ok(
     buttons(main).every((b) => b.disabled === false),
-    'перечитывание упало — кнопки не мертвы',
+    'the re-read failed — the buttons are not dead',
   );
 });
 
-test('перечитывание после таймаута и issues.changed — без повторов (retry: false): сбой сети читается один раз', async () => {
+test('re-read after a timeout and issues.changed — no retries (retry: false): a network failure is read once', async () => {
   reset();
   const { ctx, calls } = setup(
     base({
@@ -350,7 +350,7 @@ test('перечитывание после таймаута и issues.changed �
       },
     }),
   );
-  // Глобальная политика kit повторила бы network_error: она включается в настройках клиента.
+  // The global kit policy would retry network_error: it is enabled in the client settings.
   const defaults = ctx.query.client.getDefaultOptions();
   ctx.query.client.setDefaultOptions({ ...defaults, queries: { ...defaults.queries, retry: 1, retryDelay: 0 } });
   const main = new Outlet(slots.main, 'main');
@@ -358,10 +358,10 @@ test('перечитывание после таймаута и issues.changed �
   await tick();
   await actions.resolve(['23'], null, 'c1');
   await tick();
-  assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 2, 'одно перечитывание без повтора');
+  assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 2, 'a single re-read without a retry');
 });
 
-test('issues.changed: занятые (идёт своё действие) id не перечитываются', async () => {
+test('issues.changed: busy ids (own action in flight) are not re-read', async () => {
   reset();
   const gate = deferred();
   const { ctx, calls } = setup(base({ [REQ.issuesUpdate]: () => gate.promise }));
@@ -370,12 +370,12 @@ test('issues.changed: занятые (идёт своё действие) id н�
   await tick();
   const run = actions.resolve(['31'], null, 'c1');
   await tick();
-  await changed(ctx, ['31'], 'c1'); // снимает метку «своё событие»
+  await changed(ctx, ['31'], 'c1'); // clears the "own event" mark
   await changed(ctx, ['31'], 'c1');
-  assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 1, 'пока действие идёт — чтения нет');
+  assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 1, 'while the action is in flight — no read');
   gate.resolve({ updated: [] });
   await run;
   await tick();
   await changed(ctx, ['31'], 'c1');
-  assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 2, 'после действия — читается');
+  assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 2, 'after the action — read');
 });

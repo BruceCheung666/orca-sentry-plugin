@@ -10,7 +10,7 @@ test('routeToString: issues, connections, issue/<id>?event=<eid>', () => {
   assert.equal(routeToString(route('issue', { id: 'a/b c', event: 'x&y' })), 'issue/a%2Fb%20c?event=x%26y');
 });
 
-test('parseRoute: обратное к routeToString', () => {
+test('parseRoute: inverse of routeToString', () => {
   assert.deepEqual(parseRoute('issues'), { name: 'issues', params: {} });
   assert.deepEqual(parseRoute('connections'), { name: 'connections', params: {} });
   assert.deepEqual(parseRoute('issue/42?event=latest'), { name: 'issue', params: { id: '42', event: 'latest' } });
@@ -23,10 +23,10 @@ test('parseRoute: обратное к routeToString', () => {
   ]) {
     assert.deepEqual(parseRoute(routeToString(r)), r, routeToString(r));
   }
-  assert.deepEqual(parseRoute('/issue/42?event=e1'), { name: 'issue', params: { id: '42', event: 'e1' } }, 'ведущий /');
+  assert.deepEqual(parseRoute('/issue/42?event=e1'), { name: 'issue', params: { id: '42', event: 'e1' } }, 'leading /');
 });
 
-test('parseRoute: неизвестный или битый маршрут → issues', () => {
+test('parseRoute: an unknown or broken route -> issues', () => {
   const home = { name: 'issues', params: {} };
   for (const bad of ['', 'nope', 'issue', 'issue/', 'issue/1/2', 'issues/1', 'issue/%E0%A4%A', undefined, null, 42]) {
     assert.deepEqual(parseRoute(bad), home, String(bad));
@@ -34,13 +34,13 @@ test('parseRoute: неизвестный или битый маршрут → is
   assert.deepEqual(route('nope', { id: '1' }), home);
 });
 
-test('route: params нормализуются — только известные ключи экрана, всё строками, пустое отброшено', () => {
+test('route: params are normalized: only the known screen keys, all as strings, empty ones dropped', () => {
   assert.deepEqual(route('issue', { id: 5, event: '', foo: 'x' }), { name: 'issue', params: { id: '5' } });
   assert.deepEqual(route('issues', { id: '1' }), { name: 'issues', params: {} });
   assert.deepEqual(parseRoute('issue/1?foo=bar&event=e'), { name: 'issue', params: { id: '1', event: 'e' } });
 });
 
-test('router.go: текущий маршрут уходит в стек, рисует зарегистрированная функция', () => {
+test('router.go: the current route goes to the stack, the registered function renders', () => {
   const router = createRouter();
   const drawn = [];
   router.mount(() => drawn.push(routeToString(router.current)));
@@ -51,7 +51,7 @@ test('router.go: текущий маршрут уходит в стек, рис�
   assert.deepEqual(router.stack.map(routeToString), ['issues', 'issue/1?event=latest']);
 });
 
-test('router.back: по стеку; пустой стек → fallback (по умолчанию issues)', () => {
+test('router.back: through the stack; empty stack -> fallback (issues by default)', () => {
   const router = createRouter();
   router.go(route('issue', { id: '1' }));
   router.go('connections');
@@ -60,12 +60,12 @@ test('router.back: по стеку; пустой стек → fallback (по у�
   router.back();
   assert.equal(routeToString(router.current), 'issues');
   router.back();
-  assert.equal(routeToString(router.current), 'issues', 'стек пуст — issues');
+  assert.equal(routeToString(router.current), 'issues', 'stack empty: issues');
   router.back('connections');
-  assert.equal(routeToString(router.current), 'connections', 'стек пуст — свой fallback');
+  assert.equal(routeToString(router.current), 'connections', 'stack empty: own fallback');
 });
 
-test('router.go: тот же маршрут не дублируется в стеке, но перерисовывается', () => {
+test('router.go: the same route is not duplicated in the stack but is redrawn', () => {
   const router = createRouter();
   let draws = 0;
   router.mount(() => draws++);
@@ -75,7 +75,7 @@ test('router.go: тот же маршрут не дублируется в ст�
   assert.deepEqual(router.stack, []);
 });
 
-test('router.go принимает и строку маршрута; неизвестная → issues', () => {
+test('router.go also accepts a route string; unknown -> issues', () => {
   const router = createRouter('connections');
   router.go('issue/9?event=e1');
   assert.deepEqual(router.current, { name: 'issue', params: { id: '9', event: 'e1' } });
@@ -83,7 +83,7 @@ test('router.go принимает и строку маршрута; неизв�
   assert.deepEqual(router.current, { name: 'issues', params: {} });
 });
 
-test('router.replace — перенаправление без стека и отрисовки; update правит params текущего маршрута молча', () => {
+test('router.replace is a redirect without stack and rendering; update edits the current route params silently', () => {
   const router = createRouter();
   let draws = 0;
   router.mount(() => draws++);
@@ -91,14 +91,14 @@ test('router.replace — перенаправление без стека и о�
   router.update({ event: 'e2' });
   assert.deepEqual(router.current, { name: 'issue', params: { id: '1', event: 'e2' } });
   router.update({ foo: 'x' });
-  assert.deepEqual(router.current.params, { id: '1', event: 'e2' }, 'чужие ключи отброшены');
+  assert.deepEqual(router.current.params, { id: '1', event: 'e2' }, 'foreign keys dropped');
   router.replace('connections');
   assert.equal(routeToString(router.current), 'connections');
-  assert.equal(draws, 1, 'только go рисует');
-  assert.deepEqual(router.stack.map(routeToString), ['issues'], 'replace стек не трогает');
+  assert.equal(draws, 1, 'only go renders');
+  assert.deepEqual(router.stack.map(routeToString), ['issues'], 'replace leaves the stack alone');
 });
 
-test('router: стек ограничен, render без mount безопасен', () => {
+test('router: the stack is capped, render without mount is safe', () => {
   const router = createRouter();
   assert.equal(router.render(), undefined);
   for (let i = 0; i < 120; i++) {

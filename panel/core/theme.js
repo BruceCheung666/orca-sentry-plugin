@@ -1,7 +1,7 @@
 import { h } from './dom.js';
 import { hasOrca } from './transport.js';
 
-// Светлая/тёмная тема — класс html.light (палитра — styles/theme.css); определяем по яркости фона из --orca-background.
+// Light/dark theme is the html.light class (palette in styles/theme.css); detected from the --orca-background brightness.
 function syncTheme() {
   const probe = h('div', {
     style: { position: 'absolute', visibility: 'hidden', background: 'var(--orca-background, var(--bg))' },
@@ -20,7 +20,7 @@ function syncTheme() {
   document.documentElement.classList.toggle('light', lum > 0.4);
 }
 
-/** Единая точка темы: первичная синхронизация и все подписки на её смену (Orca меняет стиль/класс html и <head>). */
+/** Single theme entry point: initial sync and all subscriptions to its change (Orca changes the html style/class and <head>). */
 export function initTheme() {
   syncTheme();
   new MutationObserver(syncTheme).observe(document.documentElement, {

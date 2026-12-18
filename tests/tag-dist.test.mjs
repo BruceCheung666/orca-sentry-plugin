@@ -9,7 +9,7 @@ const tag = (key, totalValues, top = [['a', totalValues]]) => ({
   top: top.map(([value, count]) => ({ value, count })),
 });
 
-test('tagShares: доли от totalValues, остаток вне топа — restPct', () => {
+test('tagShares: shares of totalValues, the remainder outside the top is restPct', () => {
   const s = tagShares(
     tag('env', 200, [
       ['prod', 100],
@@ -23,7 +23,7 @@ test('tagShares: доли от totalValues, остаток вне топа — r
   assert.equal(s.restPct, 25);
 });
 
-test('tagShares: totalValues меньше суммы топа или нулевой — доли от суммы, остатка нет', () => {
+test('tagShares: totalValues below the top sum or zero — shares of the sum, no remainder', () => {
   assert.equal(
     tagShares(
       tag('x', 0, [
@@ -44,7 +44,7 @@ test('tagShares: totalValues меньше суммы топа или нулев�
   );
 });
 
-test('fmtPct: округление, «<1%» и 100% только для единственного значения', () => {
+test('fmtPct: rounding, "<1%" and 100% only for the sole value', () => {
   assert.equal(fmtPct(42.4), '42%');
   assert.equal(fmtPct(0.3), '<1%');
   assert.equal(fmtPct(99.7), '99%');

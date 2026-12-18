@@ -68,20 +68,20 @@ async function setup({ issues = [], routes } = {}) {
 
 const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => issueFixture(from + i));
 
-test('notify: первый цикл — 0 уведомлений; 7 новых — ровно 5 notifications.show', async () => {
+test('notify: first cycle has 0 notifications; 7 new ones give exactly 5 notifications.show', async () => {
   const t = await setup({ issues: range(1, 3) });
   try {
     const first = await t.notifier.check();
     assert.equal(first.fresh, 0);
     assert.deepEqual(t.f.shown(), []);
 
-    t.state.issues = range(1, 10).reverse(); // sort=new: свежие первыми
+    t.state.issues = range(1, 10).reverse(); // sort=new: newest first
     const next = await t.notifier.check();
     assert.equal(next.fresh, 7);
     assert.equal(t.f.shown().length, MAX_NOTIFY);
     assert.deepEqual(t.f.shown()[0], { title: 'New Sentry issue · web', body: 'ACME-10 TypeError: boom 10' });
 
-    // known обновлён: следующий цикл без новых молчит
+    // known is updated: the next cycle with no new ones stays silent
     assert.equal((await t.notifier.check()).fresh, 0);
     assert.equal(t.f.shown().length, MAX_NOTIFY);
 
@@ -93,7 +93,7 @@ test('notify: первый цикл — 0 уведомлений; 7 новых �
   }
 });
 
-test('notify: запрос дешёвый (collapse=stats, sort=new, limit=25, is:unresolved), токен — в заголовке', async () => {
+test('notify: the request is cheap (collapse=stats, sort=new, limit=25, is:unresolved), token in the header', async () => {
   const t = await setup();
   try {
     await t.notifier.check();
@@ -108,7 +108,7 @@ test('notify: запрос дешёвый (collapse=stats, sort=new, limit=25, i
   }
 });
 
-test('notify: storage notify.v1:<id> — только knownIds и checkedAt, без title/culprit; токена нет нигде', async () => {
+test('notify: storage notify.v1:<id> has only knownIds and checkedAt, no title/culprit; the token is nowhere', async () => {
   const t = await setup({ issues: range(1, 2) });
   try {
     await t.notifier.check();
@@ -124,7 +124,7 @@ test('notify: storage notify.v1:<id> — только knownIds и checkedAt, б�
   }
 });
 
-test('notify: notifyNewIssues=off — опрос и status bar идут, уведомлений нет; настройка читается каждый цикл', async () => {
+test('notify: notifyNewIssues=off: polling and status bar run, no notifications; the setting is read every cycle', async () => {
   const t = await setup({ issues: range(1, 2) });
   try {
     await t.notifier.check();
@@ -145,7 +145,7 @@ test('notify: notifyNewIssues=off — опрос и status bar идут, уве�
   }
 });
 
-test('notify: status bar — счётчик копится и сбрасывается показом списка; tooltip ≤ 256 с именем и временем', async () => {
+test('notify: status bar counter accumulates and is reset by showing the list; tooltip ≤ 256 with name and time', async () => {
   const t = await setup({ issues: range(1, 2) });
   try {
     await t.notifier.check();
@@ -159,7 +159,7 @@ test('notify: status bar — счётчик копится и сбрасывае
     assert.ok(t.f.bar().tooltip.length <= 256);
     assert.match(t.f.bar().tooltip, /^Acme — checked /);
 
-    // cursor-страница списка — не «показ»; первая — показ
+    // a cursor page of the list is not a "show"; the first page is
     let handled = null;
     const wrapped = t.notifier.seenOnList((_name, fn) => (handled = fn));
     wrapped(REQUESTS.issuesList, () => 'list');
@@ -174,7 +174,7 @@ test('notify: status bar — счётчик копится и сбрасывае
   }
 });
 
-test('notify: нет активного подключения — цикл пропускается без ошибок и запросов', async () => {
+test('notify: no active connection, the cycle is skipped without errors or requests', async () => {
   const t = await setup();
   try {
     await t.f.orca.storage.set('connections.v1', { connections: [], activeId: null });
@@ -186,7 +186,7 @@ test('notify: нет активного подключения — цикл пр
   }
 });
 
-test('notify: 429 — следующий цикл отложен до resetAt, причина в tooltip, расписание ошибок не бросает', async () => {
+test('notify: 429 defers the next cycle until resetAt, the reason is in the tooltip, the schedule throws no errors', async () => {
   const resetAt = Math.floor(Date.now() / 1000) + 120;
   const t = await setup({
     routes: () => ({
@@ -203,13 +203,13 @@ test('notify: 429 — следующий цикл отложен до resetAt, �
 
     const before = t.sentry.requests.length;
     await assert.rejects(() => t.notifier.check(), { errorCode: 'sentry_rate_limited' });
-    assert.equal(t.sentry.requests.length, before, 'на паузе запросов к Sentry нет');
+    assert.equal(t.sentry.requests.length, before, 'no Sentry requests while paused');
   } finally {
     await t.done();
   }
 });
 
-test('notify: ошибка Sentry (500) — в tooltip, состояние не ломается, следующий цикл работает', async () => {
+test('notify: a Sentry error (500) goes to the tooltip, state is not broken, the next cycle works', async () => {
   let fail = true;
   const t = await setup({ routes: () => (fail ? { status: 500, body: {} } : { body: range(1, 2) }) });
   try {
@@ -223,7 +223,7 @@ test('notify: ошибка Sentry (500) — в tooltip, состояние не 
   }
 });
 
-test('notify: сбой notifications.show глотается, остальные уведомления идут', async () => {
+test('notify: a notifications.show failure is swallowed, the other notifications go on', async () => {
   const t = await setup({ issues: range(1, 1) });
   try {
     await t.notifier.check();
@@ -244,7 +244,7 @@ test('notify: сбой notifications.show глотается, остальные
   }
 });
 
-test('notify: параллельный check при занятом цикле не удваивает запрос', async () => {
+test('notify: a parallel check while a cycle is busy does not double the request', async () => {
   const t = await setup({ routes: () => ({ body: [], delayMs: 30 }) });
   try {
     const [a, b] = await Promise.all([t.notifier.check(), t.notifier.check()]);
@@ -256,7 +256,7 @@ test('notify: параллельный check при занятом цикле н
   }
 });
 
-test('notify: язык уведомления — из notify.locale (ru), хранится и подхватывается после рестарта', async () => {
+test('notify: notification language comes from notify.locale (ru), is stored and picked up after a restart', async () => {
   const t = await setup({ issues: range(1, 1) });
   try {
     assert.deepEqual(await t.notifier.setLocale({ locale: 'ru-RU' }), { locale: 'ru' });
@@ -279,7 +279,7 @@ test('notify: язык уведомления — из notify.locale (ru), хр�
   }
 });
 
-test('notify: текст из Sentry в уведомлении — плоская строка ограниченной длины', async () => {
+test('notify: Sentry text in a notification is a flat string of bounded length', async () => {
   const evil = issueFixture(1, { title: `Line1\nLine2‮${'x'.repeat(500)}`, project: { id: '1', slug: 'p\nq' } });
   const t = await setup({ issues: [] });
   try {
@@ -295,7 +295,7 @@ test('notify: текст из Sentry в уведомлении — плоска�
   }
 });
 
-test('activate: ORCA_SENTRY_POLL_MS=50 — опрос по таймеру, команда checkNow и хендлеры notify.*', async () => {
+test('activate: ORCA_SENTRY_POLL_MS=50 gives timer polling, the checkNow command and notify.* handlers', async () => {
   const sentry = await startFakeSentry();
   let issues = range(1, 3);
   sentry.route('GET /api/0/organizations/acme/issues/', () => ({ body: issues }));
@@ -310,13 +310,13 @@ test('activate: ORCA_SENTRY_POLL_MS=50 — опрос по таймеру, ко�
     activate(f.orca);
     assert.ok(f.handlers[REQUESTS.notifyCheck]);
     assert.ok(f.handlers[REQUESTS.notifyLocale]);
-    await until(() => sentry.requests.length >= 2); // первый цикл заполнил known, второй — тишина
+    await until(() => sentry.requests.length >= 2); // the first cycle filled known, the second is silent
     assert.deepEqual(f.shown(), []);
 
     issues = range(1, 10);
     await until(() => f.shown().length >= MAX_NOTIFY);
     await new Promise((r) => setTimeout(r, 150));
-    assert.equal(f.shown().length, MAX_NOTIFY, 'ровно 5, дальше новых нет');
+    assert.equal(f.shown().length, MAX_NOTIFY, 'exactly 5, no more new ones after that');
 
     issues = [...range(1, 10), issueFixture(11)];
     const r = await f.commands.checkNow();

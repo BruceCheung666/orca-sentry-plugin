@@ -1,4 +1,4 @@
-// Версия воркера в шапке при hasOrca === true: шапка сама запрашивает ping, checkWorker делит с ней одну загрузку.
+// Worker version in the header when hasOrca === true: the header requests ping itself, checkWorker shares one load with it.
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { createQueryKit } from '../kit/panel/query.js';
@@ -8,7 +8,7 @@ import { installFakePage } from './helpers/fake-page.mjs';
 
 const { slots } = installFakePage();
 console.warn = () => {};
-// transport.js вычисляет hasOrca при загрузке: window.orca должен быть до импорта.
+// transport.js computes hasOrca at load time: window.orca must exist before the import.
 globalThis.window = { orca: {}, innerWidth: 1200 };
 
 const { REQ } = await import('../panel/core/transport.js');
@@ -49,13 +49,13 @@ const setup = (ping) => {
   return { ctx, calls, toasts };
 };
 
-test('Header (hasOrca): шапка сама запрашивает ping, checkWorker склеивается с ним — один запрос, версия в шапке, тостов нет', async () => {
+test('Header (hasOrca): the header requests ping itself, checkWorker joins it: one request, version in the header, no toasts', async () => {
   const ping = deferred();
   const { ctx, calls, toasts } = setup(ping);
   const header = new Header(ctx, { tools: () => null }).mount(slots.header);
   const checked = checkWorker(ctx);
   await tick();
-  assert.equal(calls.filter((c) => c === REQ.ping).length, 1, 'одна загрузка на двоих');
+  assert.equal(calls.filter((c) => c === REQ.ping).length, 1, 'one load for both');
   assert.equal(header.$('.version'), null);
   ping.resolve({ ok: true, version: '9.9.9' });
   await checked;
@@ -65,7 +65,7 @@ test('Header (hasOrca): шапка сама запрашивает ping, checkWo
   header.destroy();
 });
 
-test('checkWorker: воркер не ответил — один тост workerNoReply с текстом ошибки, шапка без версии', async () => {
+test('checkWorker: the worker did not reply: one workerNoReply toast with the error text, header without a version', async () => {
   const ping = deferred();
   const { ctx, calls, toasts } = setup(ping);
   const header = new Header(ctx, { tools: () => null }).mount(slots.header);

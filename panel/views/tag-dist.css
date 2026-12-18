@@ -1,4 +1,4 @@
-/* Распределение тегов по событиям issue (views/tag-dist.js): полоса долей топ-значений и раскрытие по клику. */
+/* Tag distribution over the issue's events (views/tag-dist.js): a bar of top-value shares and expand on click. */
 
 .tagdist-tag + .tagdist-tag,
 .tagdist-tag + .tagdist-rest,
@@ -44,7 +44,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Полоса: сегменты идут подряд, оттенок акцента светлеет от самого частого значения (r0…r4 = место в топе). */
+/* The bar: segments run in a row, the accent shade lightens away from the most frequent value (r0…r4 = rank in the top). */
 .tagdist-bar,
 .tagdist-mini {
   display: flex;

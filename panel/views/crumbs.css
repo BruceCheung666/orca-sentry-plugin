@@ -1,4 +1,4 @@
-/* Breadcrumbs карточки (views/crumbs.js). */
+/* Card breadcrumbs (views/crumbs.js). */
 
 .crumbs {
   width: 100%;
@@ -18,7 +18,7 @@
     vertical-align: top;
   }
 }
-/* Списки селекторов не вкладываем: `&` в :is() взял бы наибольшую специфичность списка. */
+/* We do not nest selector lists: `&` in :is() would take the highest specificity of the list. */
 .crumbs th:first-child,
 .c-time {
   width: 6.2em;
@@ -40,7 +40,7 @@
     -webkit-line-clamp: unset;
     line-clamp: unset;
   }
-  /* 16px = шеврон 12 (crumbs.js) + gap 4 у .crumb-toggle: текст строк без кнопки на одной вертикали. */
+  /* 16px = chevron 12 (crumbs.js) + gap 4 of .crumb-toggle: the text of rows without a button sits on one vertical. */
   &.crumb-plain {
     padding-left: 16px;
   }

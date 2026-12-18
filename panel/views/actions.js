@@ -9,34 +9,34 @@ import { REQ, request } from '../core/transport.js';
 import { errCode, errText } from '../core/errors.js';
 import { openInSentry } from '../core/external.js';
 
-// EV_ISSUES_CHANGED: `{ ids, connectionId }` — после PUT (здесь); `{ fresh, checkedAt }` — поллер ORC-8 (notify-bar).
+// EV_ISSUES_CHANGED: `{ ids, connectionId }` — after a PUT (here); `{ fresh, checkedAt }` — the ORC-8 poller (notify-bar).
 
-// Строке списка из ответа берём только поля, которые меняют действия: в issues.get нет level/stats строки.
+// From the response, a list row only takes the fields that actions change: issues.get has no level/stats of the row.
 const ACTION_FIELDS = ['status', 'substatus', 'assignedTo', 'isBookmarked', 'hasSeen'];
 
-// issues.changed от собственного PUT не перечитывает строки: иначе Resolve сразу убрал бы строку из is:unresolved.
+// issues.changed from our own PUT does not re-read rows: otherwise Resolve would immediately drop the row from is:unresolved.
 const OWN_UPDATE_TTL_MS = 60000;
 
 const MAX_CHANGED_READBACK = 10;
 
-const ownUpdates = new Map(); // id → до какого момента событие считать своим
+const ownUpdates = new Map(); // id → until when the event counts as ours
 
-// Пока по id идёт действие, новые над ним не принимаются: двойной клик по Resolve иначе послал бы и Unresolve
-// (кнопка на том же месте синхронно перерисовывается).
+// While an action is in flight for an id, new ones on it are rejected: a double click on Resolve would otherwise send Unresolve too
+// (the button in the same place is re-rendered synchronously).
 const pendingAct = new Set();
 
 const isBusy = (id) => pendingAct.has(id);
 
-// Строки списка и карточка — данные кеша query-core: действие правит обе копии через kit.set, а наблюдатели
-// (IssueList, IssueCard) перерисовывают своё сами.
+// List rows and the card are query-core cache data: an action patches both copies via kit.set, and the observers
+// (IssueList, IssueCard) re-render themselves.
 const listPrefix = keys.issuesOf;
 
-/** Поля действий issue → строка списка: в issues.get нет level/stats строки, их не трогаем. */
+/** Issue action fields → list row: issues.get has no level/stats of the row, so we leave them alone. */
 const actionFields = (it) => Object.fromEntries(ACTION_FIELDS.map((k) => [k, it[k]]));
 
-/** Правка строк списка подключения: patches — Map id → поля; строки без правки остаются теми же объектами. */
-// Время загрузки списка сохраняется (updatedAt): правка кеша — не загрузка, она не освежает список для focus-рефреша
-// и не должна считаться свежей загрузкой («N new» гаснет только от настоящего запроса).
+/** Patches the connection's list rows: patches — Map id → fields; rows without a patch stay the same objects. */
+// The list load time is preserved (updatedAt): a cache patch is not a load, it does not refresh the list for the focus refresh
+// and must not count as a fresh load ("N new" only clears on a real request).
 function patchRows(kit, connectionId, patches) {
   if (patches.size === 0) {
     return;
@@ -50,23 +50,23 @@ function patchRows(kit, connectionId, patches) {
   }
 }
 
-/** Строки issue во всех закешированных списках подключения (данные без загрузки — пропускаются). */
+/** Issue rows in all of the connection's cached lists (entries without data are skipped). */
 const cachedRows = (kit, connectionId, ids) =>
   kit.client
     .getQueriesData({ queryKey: listPrefix(connectionId) })
     .flatMap(([, data]) => listItems(data))
     .filter((row) => ids.includes(row.id));
 
-/** Есть ли у issue копия в панели: строка списка или запись кеша карточки. */
+/** Whether the issue has a copy in the panel: a list row or a card cache entry. */
 const hasCopies = (kit, id, connectionId) =>
   kit.get(keys.issue(connectionId, id)) !== undefined || cachedRows(kit, connectionId, [id]).length > 0;
 
-// Bookmark, Mark as seen и «Мне» — per-user: у integration/org-токена Sentry их не хранит (research §2, ADR 0006).
+// Bookmark, Mark as seen and "Me" are per-user: Sentry does not store them for an integration/org token (research §2, ADR 0006).
 const perUserToken = (conn) => conn?.tokenKind !== 'integration' && conn?.tokenKind !== 'org';
 
 const isTimeout = (e) => errCode(e) === 'timeout' || e?.code === 'timeout' || /timed? ?out/i.test(e?.message || '');
 
-// Как Sentry выставляет substatus сам: unresolve → ongoing, архив на срок → until condition met.
+// How Sentry sets substatus itself: unresolve → ongoing, archive for a duration → until condition met.
 function optimisticFields(patch, assignee) {
   const out = {};
   if (patch.status) {
@@ -86,24 +86,24 @@ function optimisticFields(patch, assignee) {
   return out;
 }
 
-/** Ответы Sentry (issues.get / issues.update) → строки списка: подменяются только поля действий. */
+/** Sentry responses (issues.get / issues.update) → list rows: only the action fields are replaced. */
 const freshPatches = (issues) => new Map(issues.filter((f) => f?.id).map((f) => [f.id, actionFields(f)]));
 
-// Чтение issue для перечитывания: без повторов (глобальная политика ждала бы ещё до 40 с при заблокированных кнопках);
-// ответ кладётся в кеш карточки сам.
+// Reading an issue for a re-read: no retries (the global policy would wait up to 40 s more with the buttons locked);
+// the response goes into the card cache by itself.
 const readIssue = (kit, connectionId, id) =>
   kit.client.fetchQuery({ queryKey: keys.issue(connectionId, id), staleTime: 0, retry: false });
 
-// Таймаут не значит «не применилось»: PUT мог дойти до Sentry — вместо отката перечитываем фактическое состояние.
+// A timeout does not mean "not applied": the PUT may have reached Sentry — instead of rolling back, re-read the actual state.
 async function rereadIssues(kit, ids, connectionId) {
   const res = await Promise.allSettled(ids.map((id) => readIssue(kit, connectionId, id)));
   patchRows(kit, connectionId, freshPatches(res.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))));
 }
 
 /**
- * Оптимистично меняет строки списка и кеш карточки, шлёт issues.update (мутация kit, meta.ids — «занят» для кнопок);
- * ошибка — откат и тост. connectionId фиксируется при рисовании кнопки/меню: сменили подключение, пока открыт confirm
- * или меню, — ничего не шлём.
+ * Optimistically changes the list rows and the card cache, sends issues.update (a kit mutation, meta.ids — "busy" for the buttons);
+ * on error — rollback and a toast. connectionId is fixed when the button/menu is drawn: if the connection changed while a
+ * confirm or menu was open, nothing is sent.
  */
 async function updateIssues(ctx, ids, patch, { connectionId, done, assignee } = {}) {
   if (!connectionId || currentConn(ctx)?.id !== connectionId || ids.some(isBusy)) {
@@ -118,8 +118,8 @@ async function updateIssues(ctx, ids, patch, { connectionId, done, assignee } = 
   const mutation = kit.mutation({
     name: REQ.issuesUpdate,
     meta: { ids },
-    // Идущее перечитывание не должно затереть оптимистичное состояние (первая загрузка без данных — не трогаем: после
-    // отмены она не перезапустилась бы); возврат — снимки карточек и строк для отката.
+    // An in-flight re-read must not overwrite the optimistic state (a first load without data is left alone: after
+    // cancelling it would not restart); returns snapshots of cards and rows for the rollback.
     onMutate: async (_vars, k) => {
       const issueKeys = ids.map((id) => keys.issue(connectionId, id));
       const loadedLists = k.client
@@ -144,7 +144,7 @@ async function updateIssues(ctx, ids, patch, { connectionId, done, assignee } = 
     },
     onError: async (e, _vars, before, k) => {
       if (isTimeout(e)) {
-        // Мутация остаётся pending на время перечитывания: кнопки карточки заблокированы, а после — пересчитаны.
+        // The mutation stays pending during the re-read: the card buttons are locked, and recalculated afterwards.
         await rereadIssues(k, ids, connectionId);
         return;
       }
@@ -161,7 +161,7 @@ async function updateIssues(ctx, ids, patch, { connectionId, done, assignee } = 
     if (isTimeout(e)) {
       toast(t('actions.timeoutRechecked'), 'error');
     } else {
-      // 403 на PUT — почти всегда нет event:write (снимок scopes мог устареть, ADR 0006): подсказываем, что выдать.
+      // 403 on PUT is almost always a missing event:write (the scopes snapshot may be stale, ADR 0006): hint what to grant.
       const forbidden = e?.status === 403 || errCode(e) === 'sentry_forbidden';
       toast(forbidden ? `${errText(e)}. ${scopeHint('event:write')}` : errText(e), 'error');
     }
@@ -180,9 +180,9 @@ const ARCHIVE_FOR = [
 ];
 
 /**
- * Именованные действия (контракт ORC-7): единственное место, где собирается patch для issues.update.
- * actionsFor(ctx).<name>(ids, arg, connectionId) — connectionId подключения, на котором нарисованы кнопка или меню.
- * Набор на ctx один (WeakMap): строки списка и карточка берут его из своего ctx.
+ * Named actions (the ORC-7 contract): the only place where the patch for issues.update is built.
+ * actionsFor(ctx).<name>(ids, arg, connectionId) — connectionId of the connection the button or menu was drawn on.
+ * One set per ctx (WeakMap): list rows and the card take it from their own ctx.
  */
 const actionSets = new WeakMap();
 export function actionsFor(ctx) {
@@ -232,7 +232,7 @@ function makeActions(ctx) {
       ),
     unresolve: (ids, _arg, connectionId) =>
       update(ids, { status: 'unresolved' }, { connectionId, done: t('actions.done.unresolved') }),
-    // actor: { type: 'user'|'team', id, name } | null — снять назначение.
+    // actor: { type: 'user'|'team', id, name } | null — unassign.
     assign: (ids, actor, connectionId) =>
       update(
         ids,
@@ -254,7 +254,7 @@ function makeActions(ctx) {
   };
 }
 
-/** Неактивность по scopes (can() из ORC-10): null — не проверено, действие разрешено; 403 всё равно ловим. */
+/** Disabled state by scopes (can() from ORC-10): null — not checked, the action is allowed; we still catch the 403. */
 const deniedBy = (conn, scope) => (can(conn, scope) === false ? { disabled: true, title: scopeHint(scope) } : {});
 
 function archiveItems(actions, ids, connectionId) {
@@ -276,14 +276,14 @@ function archiveItems(actions, ids, connectionId) {
   ];
 }
 
-/** Контекстное меню строки (ПКМ и «⋯»); подменю Archive и Assign открываются на месте того же якоря. */
+/** Row context menu (right click and "⋯"); the Archive and Assign submenus open in place of the same anchor. */
 export function issueMenu(ctx, anchor, it) {
   const actions = actionsFor(ctx);
   const ids = [it.id];
   const conn = currentConn(ctx);
   const connectionId = conn?.id;
   const run = (name, arg) => () => actions[name](ids, arg, connectionId);
-  // Пока по issue идёт действие — пункты неактивны (без подсказки scopes: дело не в правах).
+  // While an action is in flight for the issue the items are disabled (no scopes hint: it is not about permissions).
   const w = isBusy(it.id) ? { disabled: true } : deniedBy(conn, 'event:write');
   const open = it.status === 'unresolved';
   const perUser = perUserToken(conn);
@@ -312,7 +312,7 @@ export function issueMenu(ctx, anchor, it) {
   ]);
 }
 
-/** Assign: «Мне» (если users.me не null), «Снять», участники с поиском, команды. Справочники кэширует воркер. */
+/** Assign: "Me" (if users.me is not null), "Unassign", members with search, teams. The worker caches the directories. */
 async function assignMenu(ctx, anchor, it) {
   const actions = actionsFor(ctx);
   const conn = currentConn(ctx);
@@ -320,13 +320,13 @@ async function assignMenu(ctx, anchor, it) {
   const loading = menu(anchor, [{ label: t('actions.loading'), disabled: true }]);
   const ask = (name, scope) =>
     can(conn, scope) === false ? Promise.resolve(null) : request(name, { connectionId }, LIST_TIMEOUT_MS);
-  // users/me знает только personal token (ADR 0006): у integration/org-токена «Мне» не спрашиваем вовсе.
+  // Only a personal token knows users/me (ADR 0006): for an integration/org token we do not ask for "Me" at all.
   const [members, teams, me] = await Promise.allSettled([
     ask(REQ.membersList, 'member:read'),
     ask(REQ.teamsList, 'team:read'),
     perUserToken(conn) ? request(REQ.usersMe, { connectionId }, LIST_TIMEOUT_MS) : Promise.resolve(null),
   ]);
-  // Меню закрыли, пока грузились справочники, или сменилось подключение — не открывать заново.
+  // The menu was closed while the directories loaded, or the connection changed — do not reopen it.
   if (!loading.isConnected || currentConn(ctx)?.id !== connectionId) {
     return;
   }
@@ -376,8 +376,8 @@ async function assignMenu(ctx, anchor, it) {
 }
 
 /**
- * Кнопки действий в карточке: Resolve/Unresolve, Archive, Assign, «⋯». props: { issue, connectionId }.
- * «Занят» — мутация issues.update с meta.ids (kit.mutating): кнопки гаснут на месте, шапку карточки не перерисовываем.
+ * Action buttons in the card: Resolve/Unresolve, Archive, Assign, "⋯". props: { issue, connectionId }.
+ * "Busy" is an issues.update mutation with meta.ids (kit.mutating): the buttons grey out in place, the card header is not re-rendered.
  */
 export class CardActions extends Component {
   render() {
@@ -386,7 +386,7 @@ export class CardActions extends Component {
     const actions = actionsFor(this.ctx);
     const ids = [it.id];
     const denied = deniedBy(currentConn(this.ctx), 'event:write');
-    // locked — кнопка недоступна по правам независимо от «занят».
+    // locked — the button is unavailable by permissions regardless of "busy".
     this.buttons = [];
     const track = (el, locked) => {
       this.buttons.push([el, locked]);
@@ -453,8 +453,8 @@ export class CardActions extends Component {
 }
 
 /**
- * issues.changed { ids, connectionId } из другой панели (сайдбар ↔ таб) — перечитать затронутые строки и карточку
- * (kit.onEvent, ADR 0014 п. 5); ctx — подключение панели берётся из него (currentConn). Событие поллера { fresh } сюда тоже приходит: без ids оно не наше.
+ * issues.changed { ids, connectionId } from another panel (sidebar ↔ tab) — re-read the affected rows and the card
+ * (kit.onEvent, ADR 0014 item 5); ctx — the panel's connection is taken from it (currentConn). The poller's { fresh } event arrives here too: without ids it is not ours.
  */
 export async function refreshChanged(payload, ctx) {
   const { connectionId } = payload ?? {};
@@ -470,7 +470,7 @@ export async function refreshChanged(payload, ctx) {
     }
     return !(own > now) && !isBusy(id) && hasCopies(kit, id, connectionId);
   });
-  // Ответ ложится в кеш карточки — она перерисуется своей подпиской; строки списка — подменой полей действий.
+  // The response lands in the card cache — the card re-renders via its own subscription; list rows — by replacing the action fields.
   const res = await Promise.allSettled(
     foreign.slice(0, MAX_CHANGED_READBACK).map((id) => readIssue(kit, connectionId, id)),
   );

@@ -7,7 +7,7 @@ import { errText } from '../core/errors.js';
 import { section } from './issue-sections.js';
 
 const GRAPH_SVG_NS = 'http://www.w3.org/2000/svg';
-// Ширина корзины и высота шкалы в единицах viewBox: SVG растягивается по ширине (preserveAspectRatio none), текста в нём нет.
+// Bucket width and scale height in viewBox units: the SVG stretches by width (preserveAspectRatio none), it has no text.
 const BAR_W = 10;
 const BAR_GAP = 2;
 const SCALE_H = 100;
@@ -27,13 +27,13 @@ const GRAPH_METRICS = [
 const GRAPH_UNIT_SECONDS = { m: 60, h: 3600, d: 86400 };
 const AXIS_TIME = new Intl.DateTimeFormat(LOCALE, { timeStyle: 'short' });
 
-/** Интервал Sentry (`5m`, `6h`, `1d`) → секунды; непонятное → 0. */
+/** Sentry interval (`5m`, `6h`, `1d`) → seconds; unrecognized → 0. */
 export function intervalSeconds(interval) {
   const m = /^(\d+)([mhd])$/.exec(String(interval));
   return m ? Number(m[1]) * GRAPH_UNIT_SECONDS[m[2]] : 0;
 }
 
-/** Верх шкалы: максимум ряда, округлённый вверх до 1/2/5 × 10^n (1…10 для пустого ряда). */
+/** Scale top: the series maximum rounded up to 1/2/5 × 10^n (1…10 for an empty series). */
 export function niceMax(max) {
   const v = Math.max(1, Number(max) || 0);
   const pow = 10 ** Math.floor(Math.log10(v));
@@ -41,7 +41,7 @@ export function niceMax(max) {
   return step * pow;
 }
 
-/** Ряд [[ts, n]…] → столбики { i, ts, value, x, y, w, h } во viewBox `${points × BAR_W} × SCALE_H`; top — верх шкалы. */
+/** Series [[ts, n]…] → bars { i, ts, value, x, y, w, h } in the viewBox `${points × BAR_W} × SCALE_H`; top — the scale top. */
 export function barsOf(points) {
   const top = niceMax(Math.max(0, ...points.map((p) => p[1])));
   const bars = points.map(([ts, value], i) => {
@@ -51,7 +51,7 @@ export function barsOf(points) {
   return { top, bars };
 }
 
-/** Индекс корзины под курсором: x — смещение от левого края графика, width — его ширина; вне графика → -1. */
+/** Index of the bucket under the cursor: x — offset from the graph's left edge, width — its width; outside the graph → -1. */
 export function bucketAt(x, width, count) {
   if (!(width > 0) || count <= 0 || x < 0 || x > width) {
     return -1;
@@ -59,18 +59,18 @@ export function bucketAt(x, width, count) {
   return Math.min(count - 1, Math.floor((x / width) * count));
 }
 
-// Корзины Sentry выровнены по полуночи UTC: даты от 6 ч — в UTC, иначе западнее UTC дата съезжает на день.
+// Sentry buckets are aligned to UTC midnight: dates from 6 h up are shown in UTC, otherwise west of UTC the date shifts by a day.
 const UTC = { timeZone: 'UTC' };
 const DAY = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', ...UTC });
 const DAY_SHORT = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', ...UTC });
 
-/** Метка корзины: интервал в сутки и больше — только дата, иначе дата и время; секунды Sentry → мс. */
+/** Bucket label: an interval of a day or more — date only, otherwise date and time; Sentry seconds → ms. */
 export function fmtBucket(ts, interval) {
   const ms = ts * 1000;
   return intervalSeconds(interval) < GRAPH_UNIT_SECONDS.d ? fmtDate(ms) : DAY.format(new Date(ms));
 }
 
-// Подпись оси: до 6 ч — время, дальше — день и месяц (крупные корзины по часам не различить).
+// Axis label: up to 6 h — time, beyond that — day and month (large buckets cannot be told apart by hour).
 function fmtAxis(ts, interval) {
   const fmt = intervalSeconds(interval) < 6 * GRAPH_UNIT_SECONDS.h ? AXIS_TIME : DAY_SHORT;
   return fmt.format(new Date(ts * 1000));
@@ -108,7 +108,7 @@ function plotView(data, metric) {
   );
 
   const tip = h('div', { class: 'graph-tip', 'aria-live': 'polite', hidden: true });
-  // Метка без числа: итог пользователей может быть неизвестен (events/ не ответил) — «0» был бы ложью.
+  // A label without a number: the users total may be unknown (events/ did not answer) — "0" would be a lie.
   const known = Number.isFinite(graphTotal(data, metric));
   const wrap = h('div', {
     class: 'graph-plot',
@@ -129,7 +129,7 @@ function plotView(data, metric) {
       h('b', null, graphCount(metric, bars[i].value)),
       h('span', null, fmtBucket(bars[i].ts, data.interval)),
     );
-    // Зажим 15–85%: подсказка не уезжает за край карточки у первого и последнего столбика.
+    // Clamp to 15–85%: the tooltip does not run past the card edge at the first and last bars.
     tip.style.left = `${Math.min(85, Math.max(15, ((i + 0.5) / bars.length) * 100))}%`;
   };
   wrap.addEventListener('pointermove', (e) => {
@@ -174,7 +174,7 @@ function chartView(data, metric) {
     return h('div', { class: 'graph-skel', 'aria-hidden': 'true' });
   }
   const total = graphTotal(data, metric);
-  // Пустой ряд и нулевые корзины одинаково «нет событий»: рамка без столбиков ничего не говорит.
+  // An empty series and zero buckets both mean "no events": a frame without bars says nothing.
   const empty = data[metric].every((p) => p[1] === 0);
   return [
     h('div', { class: 'graph-total' }, total === null ? '—' : graphCount(metric, total)),
@@ -184,13 +184,13 @@ function chartView(data, metric) {
   ];
 }
 
-// Ряды воркера для не-error категорий отличаются dataset'ом; null и 'error' — один и тот же запрос.
+// Worker series for non-error categories differ by dataset; null and 'error' are the same request.
 const statsCategory = (category) => (category && category !== 'error' ? category : null);
 
 /**
- * График issue (ADR 0014 п. 11): ряды — запрос keys.stats, метрика и период — состояние компонента.
- * props: { connectionId, issueId, period, category, failed: () => boolean } — period по умолчанию из списка, category
- * известна, если issue уже в кеше; failed() — ошибка самой issue уже на экране, вторую строку про график не показываем.
+ * Issue graph (ADR 0014 item 11): the series is the keys.stats query, the metric and period are component state.
+ * props: { connectionId, issueId, period, category, failed: () => boolean } — period defaults from the list, category
+ * is known if the issue is already cached; failed() — the issue's own error is already on screen, so no second graph error line.
  */
 export class IssueGraph extends Component {
   render() {
@@ -211,7 +211,7 @@ export class IssueGraph extends Component {
     return keys.stats(connectionId, issueId, this.period, this.category);
   }
 
-  /** issue пришла позже графика и оказалась не error — ряды из errors пусты, берём ряды с её категорией. */
+  /** The issue arrived after the graph and turned out not to be error — the errors series is empty, take the series of its category. */
   setCategory(category) {
     const next = statsCategory(category);
     if (next && next !== this.category) {
@@ -235,7 +235,7 @@ export class IssueGraph extends Component {
     this.draw();
   }
 
-  /** Перерисовка из состояния: ответ запроса, смена метрики/периода/категории, ошибка issue. */
+  /** Re-render from state: the query response, a metric/period/category change, an issue error. */
   draw() {
     if (this.destroyed) {
       return;
@@ -244,7 +244,7 @@ export class IssueGraph extends Component {
     let view = null;
     if (!this.props.failed()) {
       if (status === 'error') {
-        // Период остаётся над ошибкой: сменить период — повторить попытку без перезагрузки карточки.
+        // The period stays above the error: changing the period retries without reloading the card.
         const msg = h('p', { class: 'hint', role: 'status' }, t('card.graphFailed', { error: errText(error) }));
         view = section(this.ctx, 'graph', t('card.graph'), [this.controls(h('div', { class: 'graph-chart' })), msg]);
       } else {
@@ -253,7 +253,7 @@ export class IssueGraph extends Component {
       }
     }
     this.root.replaceChildren(...[view].filter(Boolean));
-    // renderGraph пересоздаёт панель управления — фокус возвращаем в новый селектор периода, а не в отсоединённый.
+    // renderGraph recreates the control panel — focus goes back to the new period selector, not the detached one.
     if (this.refocus) {
       this.$('.graph-period')?.focus();
     }
@@ -272,7 +272,7 @@ export class IssueGraph extends Component {
             for (const el of tabs) {
               el.setAttribute('aria-pressed', String(el === btn));
             }
-            // chartView возвращает вложенный массив (plot: [график, ось]) — append разворачивает на любую глубину.
+            // chartView returns a nested array (plot: [graph, axis]) — append flattens it to any depth.
             clear(chart);
             append(chart, chartView(this.stats.result.data, metric));
           },

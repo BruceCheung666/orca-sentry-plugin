@@ -1,4 +1,4 @@
-// Фоновый опрос новых issues активного подключения: уведомления Orca, status bar, notify.check (ADR 0009).
+// Background polling for new issues of the active connection: Orca notifications, status bar, notify.check (ADR 0009).
 import { readFileSync } from 'node:fs';
 import { createI18n, pickLocale } from '../panel/i18n.js';
 import { SentryError } from './errors.mjs';
@@ -12,13 +12,13 @@ export const LOCALE_KEY = 'notify.locale';
 export const SETTING_KEY = 'notifyNewIssues';
 export const STATUS_ID = 'sentry';
 export const LIST_LIMIT = 25;
-// Orca может потерять элементы status bar при перезагрузке окна — переотправляем периодически.
+// Orca may lose status bar items on a window reload, so we resend them periodically.
 const STATUS_REFRESH_MS = 60_000;
 const CONSENT_RETRY_MS = 10_000;
 const MAX_PAUSE_MS = 3_600_000;
 const TOOLTIP_MAX = 256;
 
-// Текст из Sentry и имя подключения — в уведомление и tooltip только плоской строкой ограниченной длины.
+// Sentry text and the connection name go into the notification and tooltip only as a flat string of bounded length.
 const clean = (s, max) => {
   const text = String(s ?? '')
     .replace(/[\p{Cc}\p{Cf}\u00a0\u2028\u2029]+/gu, ' ')
@@ -48,7 +48,7 @@ export function createNotifier(orca, connections, options = {}) {
   let pollTimer = null;
   let statusTimer = null;
   let retryTimer = null;
-  // Состояние для status bar; `unseen` копится до показа списка (issues.list без cursor).
+  // State for the status bar; `unseen` accumulates until the list is shown (issues.list without cursor).
   const last = { connId: null, connName: '', checkedAt: 0, error: null, pausedUntil: 0, unseen: 0 };
 
   function setLocale(value) {
@@ -100,7 +100,7 @@ export function createNotifier(orca, connections, options = {}) {
       await orca.host.call('statusBar.update', statusParams());
     } catch (e) {
       orca.log(`statusBar.update: ${e?.message || e}`);
-      // Orca перезапускает плагин после согласия/включения — повторяем один раз чуть позже.
+      // Orca restarts the plugin after consent/enabling, so retry once a bit later.
       if (/consent|not enabled/i.test(String(e?.message)) && !stopped) {
         clearTimeout(retryTimer);
         retryTimer = setTimeout(updateStatus, CONSENT_RETRY_MS);
@@ -137,7 +137,7 @@ export function createNotifier(orca, connections, options = {}) {
     }
   }
 
-  /** Один цикл; ошибки пишутся в состояние status bar и пробрасываются (расписание их глотает). */
+  /** One cycle; errors are written to the status bar state and rethrown (the scheduler swallows them). */
   async function runCycle() {
     let conn;
     try {
@@ -162,7 +162,7 @@ export function createNotifier(orca, connections, options = {}) {
       const items = Array.isArray(res.data) ? res.data.map((it) => toIssue(it, conn)) : [];
       const t = now();
       const { fresh, known } = diffNew(await loadKnown(conn.id), items, t);
-      // Сначала запись: если storage упал, лучше пропустить уведомление, чем слать его каждый цикл.
+      // Write first: if storage failed, better to skip the notification than to send it every cycle.
       await orca.storage.set(storageKey(conn.id), { knownIds: known, checkedAt: t });
       last.checkedAt = t;
       last.error = null;
@@ -185,7 +185,7 @@ export function createNotifier(orca, connections, options = {}) {
       last.checkedAt = now();
       last.error = errorText(e);
       if (e?.status === 429) {
-        // Sentry присылает сброс окна; нет заголовка — пропускаем один обычный интервал.
+        // Sentry sends the window reset; with no header we skip one regular interval.
         const until = e.resetAt > now() ? e.resetAt : now() + pollMs;
         last.pausedUntil = Math.min(until, now() + MAX_PAUSE_MS);
       }
@@ -193,7 +193,7 @@ export function createNotifier(orca, connections, options = {}) {
     }
   }
 
-  /** Цикл вне очереди (checkNow / notify.check); при занятом цикле или паузе 429 — последнее состояние / ошибка. */
+  /** Out-of-schedule cycle (checkNow / notify.check); if a cycle is busy or paused by 429, the last state / error. */
   async function check() {
     if (busy) {
       return { fresh: 0, checkedAt: last.checkedAt };
@@ -258,7 +258,7 @@ export function createNotifier(orca, connections, options = {}) {
     firstTimer = retryTimer = pollTimer = statusTimer = null;
   }
 
-  /** Список показан пользователю — счётчик «N new» сбрасывается. */
+  /** The list was shown to the user, so the "N new" counter is reset. */
   function seen() {
     if (last.unseen) {
       last.unseen = 0;
@@ -280,7 +280,7 @@ export function createNotifier(orca, connections, options = {}) {
     return { locale: next };
   }
 
-  /** handle для issues.*: первая страница списка (без cursor) считается «показом» — сбрасывает счётчик. */
+  /** handle for issues.*: the first list page (without cursor) counts as a "show" and resets the counter. */
   const seenOnList = (handle) => (name, fn) =>
     handle(
       name,
@@ -294,12 +294,12 @@ export function createNotifier(orca, connections, options = {}) {
         : fn,
     );
 
-  // text — переводчик на языке панели для других команд воркера (результат openTab, ORC-6).
+  // text is a translator in the panel's language for other worker commands (the openTab result, ORC-6).
   const text = { t: (key, params) => tr().t(key, params), errorText };
   return { start, stop, check, seen, seenOnList, setLocale: setPanelLocale, updateStatus, state: last, text };
 }
 
-/** Регистрирует notify.check / notify.locale и команду checkNow; возвращает notifier (start/stop — в main.mjs). */
+/** Registers notify.check / notify.locale and the checkNow command; returns the notifier (start/stop are in main.mjs). */
 export function registerNotify(orca, handle, notifier) {
   handle(REQUESTS.notifyCheck, () => notifier.check());
   handle(REQUESTS.notifyLocale, (input) => notifier.setLocale(input ?? {}));

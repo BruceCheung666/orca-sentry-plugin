@@ -1,7 +1,7 @@
-// Роутер экранов панели (ADR 0011): маршрут — { name, params }, текущий и стек «Назад» живут в самом роутере, а не в
-// location.hash/history — во фрейме Orca они не проверены. Модуль без DOM и импортов: тесты берут его как есть.
+// Panel screen router (ADR 0011): a route is { name, params }; the current route and the "Back" stack live in the router
+// itself, not in location.hash/history, which are unverified in the Orca frame. No DOM and no imports: tests take it as is.
 
-// Известные экраны: params, идущие в путь (по порядку), и в query. Новый экран — строка здесь + вьюха в views/ + запись в shell.js.
+// Known screens: params that go into the path (in order) and into the query. A new screen is a line here + a view in views/ + an entry in shell.js.
 const ROUTES = {
   issues: { path: [], query: [] },
   issue: { path: ['id'], query: ['event'] },
@@ -10,7 +10,7 @@ const ROUTES = {
 export const DEFAULT_ROUTE = 'issues';
 const MAX_STACK = 50;
 
-/** Маршрут с нормализованными params: только известные ключи экрана, пустые отброшены. Неизвестный экран → issues. */
+/** Route with normalized params: only the screen's known keys, empty ones dropped. Unknown screen -> issues. */
 export function route(name, params = {}) {
   const spec = ROUTES[name];
   if (!spec) {
@@ -34,7 +34,7 @@ export function routeToString({ name, params = {} }) {
   return search ? `${path.join('/')}?${search}` : path.join('/');
 }
 
-/** Обратное к routeToString; неизвестный экран, нет обязательного сегмента пути или битая строка → issues. */
+/** Inverse of routeToString; unknown screen, missing required path segment or a malformed string -> issues. */
 export function parseRoute(text) {
   try {
     const [pathPart, search = ''] = String(text ?? '')
@@ -61,9 +61,9 @@ export function parseRoute(text) {
 const toRoute = (next) => (typeof next === 'string' ? parseRoute(next) : route(next?.name, next?.params));
 
 /**
- * Роутер: `go` кладёт текущий маршрут в стек и рисует новый, `back` достаёт из стека (пустой → fallback),
- * `replace` — перенаправление без истории и отрисовки (вьюха сама вернёт узел), `update` — правка params
- * текущего маршрута без отрисовки (смена события в карточке). Рисует функция, зарегистрированная `mount`.
+ * Router: `go` pushes the current route onto the stack and renders the new one, `back` pops from the stack (empty -> fallback),
+ * `replace` is a redirect without history and rendering (the view returns the node itself), `update` edits the params of
+ * the current route without rendering (event change in the card). Rendering is done by the function registered with `mount`.
  */
 export function createRouter(initial = DEFAULT_ROUTE) {
   let renderer = null;

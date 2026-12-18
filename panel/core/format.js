@@ -2,7 +2,7 @@ import { t, fmtDate, fmtRelative, fmtNumber } from '../i18n.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-// Время и числа — Intl.* из i18n.js (fmtRelative/fmtDate/fmtNumber) с языком Orca.
+// Time and numbers: Intl.* from i18n.js (fmtRelative/fmtDate/fmtNumber) with the Orca language.
 export const relTime = (iso) => fmtRelative(iso);
 
 export const absTime = (iso) => fmtDate(iso);
@@ -12,7 +12,7 @@ export const fmtCount = (n) => {
   return v < 1000 ? fmtNumber(v) : fmtNumber(v, { notation: 'compact', maximumFractionDigits: 1 });
 };
 
-/** Sparkline из stats [[ts, n]…]: SVG через createElementNS, в атрибуты попадают только числа. */
+/** Sparkline from stats [[ts, n]…]: SVG via createElementNS, only numbers end up in attributes. */
 export function sparkline(stats, w = 56, ht = 18) {
   const svg = document.createElementNS(SVG_NS, 'svg');
   for (const [k, v] of Object.entries({ width: w, height: ht, viewBox: `0 0 ${w} ${ht}`, class: 'spark' })) {
@@ -44,7 +44,7 @@ export function sparkline(stats, w = 56, ht = 18) {
   return svg;
 }
 
-/** Строка после trim() начинается с `{`/`[` и проходит JSON.parse → значение, иначе null (скаляры не раскрываем). */
+/** String after trim() starts with `{`/`[` and passes JSON.parse -> the value, otherwise null (scalars are not expanded). */
 export function parseJsonContainer(text) {
   if (typeof text !== 'string') {
     return null;
@@ -61,12 +61,12 @@ export function parseJsonContainer(text) {
   }
 }
 
-// Sentry JS SDK пишет в message console-breadcrumb String(arg), сам объект — в data.arguments.
+// The Sentry JS SDK writes String(arg) into the console-breadcrumb message and the object itself into data.arguments.
 const OBJECT_PLACEHOLDER = '[object Object]';
 
 /**
- * Что показать в строке breadcrumb: summary — свёрнутый текст, source — откуда он взят (message | arguments | data),
- * messageJson — разобранный JSON из message, data — блок «Данные» (null, если равен messageJson), dataCut — data обрезан.
+ * What to show in a breadcrumb row: summary is the collapsed text, source is where it came from (message | arguments | data),
+ * messageJson is the JSON parsed from message, data is the "Data" block (null if equal to messageJson), dataCut means data was truncated.
  */
 export function crumbParts(b) {
   const data = b?.data !== null && typeof b?.data === 'object' ? b.data : null;
@@ -85,9 +85,9 @@ export function crumbParts(b) {
     source = 'data';
   }
   const parsed = parseJsonContainer(message);
-  // `{}`/`[]` раскрывать нечего — кнопка без пользы.
+  // Nothing to expand in `{}`/`[]`: the button would be useless.
   const messageJson = parsed !== null && Object.keys(parsed).length > 0 ? parsed : null;
-  // Один и тот же JSON в message и data показываем один раз — в message.
+  // The same JSON in message and data is shown once, in message.
   const dataDup = dataVal !== null && messageJson !== null && JSON.stringify(dataVal) === JSON.stringify(messageJson);
   return { summary, source, messageJson, data: dataDup ? null : dataVal, dataCut };
 }

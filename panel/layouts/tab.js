@@ -1,7 +1,7 @@
-// Раскладка полноэкранного таба (ORC-6, ADR 0012, ADR 0014 п. 6): слева список (aside#side, IssueList), справа экран
-// маршрута (main) — карточка, подключения или подсказка. Экраны те же, что в сайдбаре; таб — custom editor
-// файла-маркера Sentry.sentry: с чего начать и что показать после повторного tab.open, говорит маркер
-// { connectionId, issueId } и событие tab.show.
+// Fullscreen tab layout (ORC-6, ADR 0012, ADR 0014 item 6): the list is on the left (aside#side, IssueList), the route
+// screen (main) on the right: card, connections or a hint. The screens are the same as in the sidebar; the tab is a custom
+// editor of the marker file Sentry.sentry: where to start and what to show after a repeated tab.open is told by the marker
+// { connectionId, issueId } and the tab.show event.
 import { t } from '../i18n.js';
 import { h, icon } from '../core/dom.js';
 import { router } from '../core/router.js';
@@ -11,14 +11,14 @@ import { SCREENS, createOutlets, showHeader, showMain } from '../shell.js';
 import { Notice } from '../views/notice.js';
 import { IssueList, openIssue } from '../views/issues.js';
 
-// Уже этого список не помещается рядом с карточкой — становится drawer'ом (как у Git Control).
+// Narrower than this the list no longer fits beside the card and becomes a drawer (as in Git Control).
 const TAB_COMPACT_PX = 820;
-// Имя события воркера (worker/protocol.mjs EVENTS.tabShow) — build инлайнит только REQUESTS.
+// Worker event name (worker/protocol.mjs EVENTS.tabShow); build inlines only REQUESTS.
 const EV_TAB_SHOW = 'tab.show';
 
 const idOf = (v) => (typeof v === 'string' && v ? v : null);
 
-/** Текст документа-маркера → { connectionId, issueId }; битый или пустой файл — «ничего не выбрано». */
+/** Marker document text -> { connectionId, issueId }; a broken or empty file means "nothing selected". */
 export function parseMarker(text) {
   try {
     const v = JSON.parse(text);
@@ -28,7 +28,7 @@ export function parseMarker(text) {
   }
 }
 
-/** Событие tab.show → { connectionId, issueId } для этого таба; null — событие другого workspace. */
+/** tab.show event -> { connectionId, issueId } for this tab; null means the event is for another workspace. */
 export function tabShowTarget(payload, ownWs) {
   const ws = idOf(payload?.workspaceId);
   if (ws && ownWs && ws !== ownWs) {
@@ -43,7 +43,7 @@ const isCompact = () => window.innerWidth <= TAB_COMPACT_PX;
 
 export class TabLayout {
   /** @param {object} ctx  @param {{ doc?: Document, screens?: object, readConnections?: () => Promise<object> }} [o]
-   *  doc/screens/readConnections — подмена в тестах */
+   *  doc/screens/readConnections are test overrides */
   constructor(
     ctx,
     {
@@ -58,13 +58,13 @@ export class TabLayout {
     this.readConnections = readConnections;
     this.outlets = createOutlets(doc, ['header', 'banner', 'main', 'side']);
     this.header = showHeader(this.outlets, ctx, () => this.drawerToggle());
-    // Для какого подключения нарисован список слева: список перерисовывается только при смене подключения.
+    // Which connection the left list was drawn for: the list is redrawn only when the connection changes.
     this.sideConnId = null;
-    // Маркер и tab.show приходят парой на один tab.open — по очереди, второй то же самое уже не перерисует.
+    // The marker and tab.show arrive as a pair for one tab.open; handled in turn, the second one redraws nothing new.
     this.showQueue = Promise.resolve();
   }
 
-  /** Единственная точка смены экрана: резолвится, когда экран показан (или вытеснен более новым). */
+  /** The single screen-change point: resolves when the screen is shown (or displaced by a newer one). */
   show() {
     return showMain(this.outlets.main, this.ctx, (call) => this.mainView(call));
   }
@@ -73,7 +73,7 @@ export class TabLayout {
     this.doc.body.classList.toggle('drawer-open', open && isCompact());
   }
 
-  // Без выбранной issue справа только подсказка — в узком табе список сразу открыт.
+  // With no issue selected only a hint is on the right; in a narrow tab the list is open right away.
   autoDrawer() {
     this.setDrawer(router.current.name === 'issues' && this.sideConnId !== null);
   }
@@ -83,7 +83,7 @@ export class TabLayout {
     if (body.classList.contains('compact') === isCompact()) {
       return;
     }
-    // Смена режима — без анимации drawer'а (иначе он «уезжает» при каждом сужении окна).
+    // A mode change skips the drawer animation (otherwise it slides away on every window narrowing).
     body.classList.add('resizing');
     body.classList.toggle('compact', isCompact());
     this.autoDrawer();
@@ -103,7 +103,7 @@ export class TabLayout {
     );
   }
 
-  // Строки списка слушают store `list` и сами переключают `.selected`.
+  // List rows listen to store `list` and toggle `.selected` themselves.
   markSelected(id) {
     this.ctx.stores.list.set({ selectedId: id }, 'list/select');
   }
@@ -112,7 +112,7 @@ export class TabLayout {
     return { Cls: Notice, props: { icon: 'list', title: t('tab.pickIssue'), text: t('tab.pickIssueHint') } };
   }
 
-  /** Вьюха main: подключение → список слева (при смене) → описание экрана маршрута. Устаревший вызов (call.destroyed) — null. */
+  /** The main view: connection -> left list (on change) -> route screen description. A stale call (call.destroyed) yields null. */
   async mainView(call) {
     const { side } = this.outlets;
     const data = await this.readConnections().catch(() => null);
@@ -122,20 +122,20 @@ export class TabLayout {
     const conn = data && settleConn(this.ctx, data);
     let screen;
     if (!conn) {
-      // Нет подключения или список не прочитан: экран подключений во всю ширину (ошибку и «Повторить» рисует он сам).
+      // No connection or the list was not read: the connections screen at full width (it draws the error and "Retry" itself).
       this.sideConnId = null;
       side.clear();
       this.doc.body.classList.add('no-side');
       router.replace('connections');
       screen = await this.screens.connections(this.ctx, data ?? undefined);
     } else {
-      // Прежний список остаётся, пока подключения не прочитаны (await выше); другое подключение — новый список.
+      // The previous list stays until the connections are read (await above); a different connection gets a new list.
       if (this.sideConnId !== conn.id || !side.current) {
         side.show(IssueList, this.ctx, { connectionId: conn.id });
         this.sideConnId = conn.id;
         this.doc.body.classList.remove('no-side');
       }
-      // Карточка осталась от прежнего подключения (issue другой org) — закрыть.
+      // The card is left over from the previous connection (an issue of another org): close it.
       if (router.current.name === 'issue' && this.ctx.stores.card.get().connectionId !== conn.id) {
         router.replace('issues');
       }
@@ -164,7 +164,7 @@ export class TabLayout {
     return this.showQueue;
   }
 
-  /** Открыть в табе { connectionId, issueId } из маркера/tab.open — это всегда действие пользователя (ORC-6). */
+  /** Open { connectionId, issueId } from the marker/tab.open in the tab; this is always a user action (ORC-6). */
   async showTarget({ connectionId, issueId }) {
     const switchConn = connectionId && connectionId !== currentConn(this.ctx)?.id;
     if (switchConn) {
@@ -173,7 +173,7 @@ export class TabLayout {
     if (switchConn || !this.sideConnId) {
       await router.render();
     }
-    // Подключения из маркера уже нет (подставлено активное) — его issue из другой org не открываем.
+    // The marker's connection is gone (the active one was substituted): do not open its issue from another org.
     const listConn = this.sideConnId;
     if (!issueId || !listConn || (connectionId && connectionId !== listConn)) {
       return;
@@ -190,14 +190,14 @@ export class TabLayout {
     openIssue(this.ctx, listConn, issueId);
   }
 
-  /** Вход таба (app.js при IN_TAB): старт из маркера, затем его изменения и tab.show. */
+  /** Tab entry point (app.js when IN_TAB): start from the marker, then follow its changes and tab.show. */
   async start() {
     this.ctx.stores.conn.set({ pinConn: true }, 'conn/pinMode');
     this.syncCompact();
     window.addEventListener('resize', () => this.syncCompact());
     this.doc.getElementById('drawer-backdrop')?.addEventListener('click', () => this.setDrawer(false));
-    // tab.show приходит во все фреймы плагина: чужой workspace — не нам. readContext отвечает про фокусный workspace —
-    // свой он, пока таб виден; id не узнали — принимаем все, как раньше.
+    // tab.show reaches all plugin frames: another workspace's event is not ours. readContext answers for the focused
+    // workspace, which is ours while the tab is visible; if the id is unknown, accept everything, as before.
     let ownWs = null;
     const readOwnWs = () =>
       window.orca.host
@@ -218,7 +218,7 @@ export class TabLayout {
     const start = parseMarker(last);
     pinTo(this.ctx, start.connectionId);
     this.enqueue(start);
-    // onDidChange сначала повторяет текущий документ — его уже показали.
+    // onDidChange first replays the current document, which was already shown.
     window.orca.document.onDidChange?.((doc) => {
       const text = docText(doc);
       if (text !== last) {

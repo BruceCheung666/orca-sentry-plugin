@@ -12,7 +12,7 @@ const PAGE2 = '0:50:0';
 let sentry;
 before(async () => {
   sentry = await startFakeSentry();
-  // Две страницы: первая с next results="true", вторая — с results="false" (курсор Sentry отдаёт всегда).
+  // Two pages: the first with next results="true", the second with results="false" (Sentry always returns a cursor).
   sentry.route(ISSUES, (r) => {
     const second = r.query.get('cursor') === PAGE2;
     const link = (results, cursor) =>
@@ -52,7 +52,7 @@ before(async () => {
 after(() => sentry.close());
 afterEach(() => deactivate());
 
-// Минимальный fake orca: storage/secrets в памяти, хендлеры — в таблицу.
+// Minimal fake orca: in-memory storage/secrets, handlers go into a table.
 async function setup(org = 'acme') {
   const handlers = {};
   const store = new Map();
@@ -83,9 +83,9 @@ async function setup(org = 'acme') {
   const call = async (name, input) => {
     const out = await handlers[name](input, {});
     const text = JSON.stringify(out);
-    assert.deepEqual(JSON.parse(text), out, `${name}: ответ — plain JSON`);
-    assert.ok(Buffer.byteLength(text) <= 960 * 1024, `${name}: ответ ≤ 960 KiB`);
-    assert.ok(!text.includes(TOKEN), `${name}: токен в ответе`);
+    assert.deepEqual(JSON.parse(text), out, `${name}: response is plain JSON`);
+    assert.ok(Buffer.byteLength(text) <= 960 * 1024, `${name}: response ≤ 960 KiB`);
+    assert.ok(!text.includes(TOKEN), `${name}: token in the response`);
     return out;
   };
   const { id } = await call(REQUESTS.connectionsSave, { name: 'Prod', url: sentry.url, org, token: TOKEN });
@@ -97,17 +97,17 @@ const lastQuery = (key = ISSUES) => {
   return r.query;
 };
 
-test('issues.list: две страницы по Link — next.cursor на первой, null на второй', async () => {
+test('issues.list: two pages via Link, next.cursor on the first, null on the second', async () => {
   const { call } = await setup();
   const first = await call(REQUESTS.issuesList, {});
   assert.equal(first.items.length, ISSUES_LIMIT);
   assert.deepEqual(first.next, { cursor: PAGE2 });
   const q = lastQuery();
-  assert.equal(q.get('query'), 'is:unresolved', 'query по умолчанию');
+  assert.equal(q.get('query'), 'is:unresolved', 'default query');
   assert.equal(q.get('limit'), '50');
   assert.equal(q.get('statsPeriod'), '24h');
   assert.equal(q.get('sort'), 'date');
-  assert.equal(q.has('project'), false, 'пустой project не передаётся');
+  assert.equal(q.has('project'), false, 'an empty project is not passed');
   assert.equal(q.has('environment'), false);
   assert.equal(q.has('cursor'), false);
   assert.equal(sentry.requests.at(-1).headers.authorization, `Bearer ${TOKEN}`);
@@ -118,7 +118,7 @@ test('issues.list: две страницы по Link — next.cursor на пер
   assert.equal(second.next, null);
 });
 
-test('issues.list: элемент — только поля контракта, count числом, stats массивом', async () => {
+test('issues.list: an item has contract fields only, count as a number, stats as an array', async () => {
   const { call } = await setup();
   const { items } = await call(REQUESTS.issuesList, {});
   const it = items[2];
@@ -151,7 +151,7 @@ test('issues.list: элемент — только поля контракта, 
   assert.equal(it.stats.length, 24);
   assert.deepEqual(it.stats[1], [1_765_900_000 + 3600, 1]);
 
-  // Вторая страница: нет permalink/stats, assignedTo null, count не число.
+  // Second page: no permalink/stats, assignedTo null, count is not a number.
   const { items: page2 } = await call(REQUESTS.issuesList, { cursor: PAGE2 });
   assert.equal(page2[0].permalink, `${sentry.url}/organizations/acme/issues/1051/`);
   assert.deepEqual(page2[0].stats, []);
@@ -159,7 +159,7 @@ test('issues.list: элемент — только поля контракта, 
   assert.equal(page2[0].count, 0);
 });
 
-test('issues.list: фильтры — массивы повтором параметра, пустой query как есть', async () => {
+test('issues.list: filters as arrays via repeated parameters, an empty query as is', async () => {
   const { call } = await setup();
   await call(REQUESTS.issuesList, {
     query: '',
@@ -179,7 +179,7 @@ test('issues.list: фильтры — массивы повтором парам
   await assert.rejects(call(REQUESTS.issuesList, { statsPeriod: 'forever' }), /Invalid period/);
 });
 
-test('issues.list: 403 Sentry — SentryError со статусом, без токена', async () => {
+test('issues.list: Sentry 403 is a SentryError with a status, without the token', async () => {
   const { call } = await setup('denied');
   await assert.rejects(call(REQUESTS.issuesList, {}), (e) => {
     assert.equal(e.name, 'SentryError');
@@ -191,13 +191,13 @@ test('issues.list: 403 Sentry — SentryError со статусом, без то
   });
 });
 
-test('issues.list: без подключения — понятная ошибка', async () => {
+test('issues.list: no connection gives a clear error', async () => {
   const { call, id } = await setup();
   await call(REQUESTS.connectionsDelete, { id });
   await assert.rejects(call(REQUESTS.issuesList, {}), { errorCode: 'no_active_connection' });
 });
 
-test('projects.list и environments.list: org-scoped пути, пагинация проектов, только поля контракта', async () => {
+test('projects.list and environments.list: org-scoped paths, project pagination, contract fields only', async () => {
   const { call } = await setup();
   const before = sentry.requests.length;
   assert.deepEqual(await call(REQUESTS.projectsList, {}), [
@@ -217,7 +217,7 @@ test('projects.list и environments.list: org-scoped пути, пагинаци�
   assert.equal(lastQuery('GET /api/0/organizations/acme/environments/').get('visibility'), 'visible');
 });
 
-test('справочники: кэш 60 с на подключение', async () => {
+test('lookups: 60 s cache per connection', async () => {
   let t = 1_000_000;
   const conn = { id: 'c1', url: sentry.url, org: 'acme', token: TOKEN };
   const other = { ...conn, id: 'c2' };
@@ -229,10 +229,10 @@ test('справочники: кэш 60 с на подключение', async (
   const base = count();
   await s.environments({});
   await s.environments({});
-  assert.equal(count(), base + 1, 'повтор в пределах TTL — из кэша');
+  assert.equal(count(), base + 1, 'a repeat within the TTL is served from cache');
   await s.environments({ connectionId: 'c2' });
-  assert.equal(count(), base + 2, 'другое подключение — свой кэш');
+  assert.equal(count(), base + 2, 'another connection has its own cache');
   t += LOOKUP_TTL_MS;
   await s.environments({});
-  assert.equal(count(), base + 3, 'по истечении TTL — новый запрос');
+  assert.equal(count(), base + 3, 'after the TTL expires, a new request');
 });

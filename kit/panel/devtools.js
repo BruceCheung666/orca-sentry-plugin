@@ -1,14 +1,14 @@
-// Адаптеры Redux DevTools (ADR 0014 п. 10). Без расширения (ext не задан) — no-op без ошибок: во фрейме Orca его
-// обычно нет, а в прод-сборке адаптеры остаются.
+// Redux DevTools adapters (ADR 0014 item 10). Without the extension (ext not set) they are a no-op with no errors: the
+// Orca frame usually lacks it, and the adapters stay in the production build.
 
 const NOOP = () => {};
 const extension = () => globalThis.__REDUX_DEVTOOLS_EXTENSION__;
 const JUMPS = ['JUMP_TO_STATE', 'JUMP_TO_ACTION'];
 
 /**
- * init(store.get()); на каждый set — send({ type: имя действия }, state), кроме '@@devtools/*'; прыжок по истории —
- * полная замена состояния (replace) без повторного send. Поэтому состояние обязано быть сериализуемым.
- * @returns {() => void} отписка
+ * init(store.get()); on every set — send({ type: action name }, state), except '@@devtools/*'; a history jump is
+ * a full state replacement (replace) without another send. Hence the state must be serializable.
+ * @returns {() => void} unsubscribe
  */
 export function connectDevtools(store, { name = store.name, ext = extension() } = {}) {
   if (typeof ext?.connect !== 'function') {
@@ -26,7 +26,7 @@ export function connectDevtools(store, { name = store.name, ext = extension() } 
       try {
         store.set(JSON.parse(msg.state), '@@devtools/jump', { replace: true });
       } catch {
-        // Битое состояние от расширения — не повод ронять панель.
+        // A broken state from the extension is no reason to crash the panel.
       }
     }
   });
@@ -37,9 +37,9 @@ export function connectDevtools(store, { name = store.name, ext = extension() } 
 }
 
 /**
- * Кеш query-core — только метаданные { [queryHash]: { status, fetchStatus, updatedAt, error: message } }: данные
- * (событие — до 900 KiB) в DevTools не уходят; мутации — только имя и статус, без variables. Только чтение.
- * @returns {() => void} отписка
+ * The query-core cache — metadata only { [queryHash]: { status, fetchStatus, updatedAt, error: message } }: data
+ * (an event is up to 900 KiB) does not go to DevTools; mutations — name and status only, no variables. Read-only.
+ * @returns {() => void} unsubscribe
  */
 export function connectQueryDevtools(kit, { name = 'query', ext = extension() } = {}) {
   if (typeof ext?.connect !== 'function') {

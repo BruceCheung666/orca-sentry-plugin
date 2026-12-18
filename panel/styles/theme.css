@@ -1,6 +1,6 @@
-/* Слой темы: единственное место с цветом. Тема Orca приходит переменными --orca-*; остальное — color-mix от --bg/--fg.
-   Поверхности --bg → --raised → --card → --card-hi; текст --t1 · --t2 · --t3. Светлая палитра — html.light
-   (класс ставит initTheme в core/theme.js). Новая тема или палитра — правка только этого файла. */
+/* Theme layer: the only place with color. The Orca theme arrives as --orca-* variables; the rest is color-mix of --bg/--fg.
+   Surfaces --bg → --raised → --card → --card-hi; text --t1 · --t2 · --t3. The light palette is html.light
+   (the class is set by initTheme in core/theme.js). A new theme or palette means editing this file only. */
 :root {
   --bg: var(--orca-background, #111216);
   --fg: var(--orca-foreground, #e6e7ea);

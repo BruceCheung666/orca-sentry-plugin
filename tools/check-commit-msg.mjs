@@ -1,20 +1,20 @@
 #!/usr/bin/env node
-// Проверка сообщения коммита по .claude/docs/process/commits.md.
-// Вызывается хуком .githooks/commit-msg (после `git config core.hooksPath .githooks`)
-// и тестами:
-//   node tools/check-commit-msg.mjs <файл-с-сообщением>
+// Commit message check per .claude/docs/process/commits.md.
+// Called by the .githooks/commit-msg hook (after `git config core.hooksPath .githooks`)
+// and by tests:
+//   node tools/check-commit-msg.mjs <message-file>
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const TYPES = ['feat', 'bug', 'fix', 'docs', 'chore', 'refactor', 'test'];
-const SCOPES = ['orc', 'lsdpl']; // lsdpl — старый скоуп Platform, допустим
+const SCOPES = ['orc', 'lsdpl']; // lsdpl — the old Platform scope, allowed
 
-// "type(orc-N): action" или "type: action"
+// "type(orc-N): action" or "type: action"
 const SUBJECT = new RegExp(`^(${TYPES.join('|')})(\\((${SCOPES.join('|')})-\\d+\\))?: \\S.*$`);
 const SUBJECT_MAX = 100;
 
-// Упоминание модели/инструмента запрещено; пути CLAUDE.md и .claude/ — нет,
-// поэтому для claude — `(?<!\.)\bclaude\b(?!\.md)`.
+// Mentioning the model/tool is forbidden; the CLAUDE.md and .claude/ paths are not,
+// so for claude — `(?<!\.)\bclaude\b(?!\.md)`.
 const AI_MARKERS = new RegExp(
   [
     'co-authored-by',
@@ -29,9 +29,9 @@ const AI_MARKERS = new RegExp(
   'i',
 );
 
-/** @returns {string[]} ошибки; пустой массив — сообщение принято */
+/** @returns {string[]} errors; an empty array means the message is accepted */
 export function checkCommitMessage(text) {
-  const lines = text.split(/\r?\n/).filter((line) => !line.startsWith('#')); // комментарии git
+  const lines = text.split(/\r?\n/).filter((line) => !line.startsWith('#')); // git comments
   while (lines.length && !lines[lines.length - 1].trim()) {
     lines.pop();
   }

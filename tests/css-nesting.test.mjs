@@ -6,7 +6,7 @@ import { compare, family, flatten, specificity } from '../tools/css-nesting.mjs'
 
 const sel = (css) => flatten(css).entries.map((e) => `${e.ctx ? `${e.ctx} ` : ''}${e.selector}|${e.prop}`);
 
-test('css-nesting: специфичность по Selectors 4', () => {
+test('css-nesting: specificity per Selectors 4', () => {
   assert.deepEqual(specificity('.a .b:hover'), [0, 3, 0]);
   assert.deepEqual(specificity('body.compact.drawer-open #side'), [1, 2, 1]);
   assert.deepEqual(specificity('.btn:hover:not(:disabled)'), [0, 3, 0]);
@@ -15,7 +15,7 @@ test('css-nesting: специфичность по Selectors 4', () => {
   assert.deepEqual(specificity(':where(.a) b'), [0, 0, 1]);
 });
 
-test('css-nesting: вложенность разворачивается в тот же плоский селектор и порядок', () => {
+test('css-nesting: nesting expands into the same flat selector and order', () => {
   const nested = `.a { color: red; &:hover { color: blue } & .b { margin: 0; &.c { margin: 1px } }
     @media (min-width: 1px) { padding: 0 } &[x='1'] > i, & + .a { top: 0 } }`;
   assert.deepEqual(sel(nested), [
@@ -29,7 +29,7 @@ test('css-nesting: вложенность разворачивается в то
   ]);
 });
 
-test('css-nesting: список в родителе даёт :is(), нарушения правил вложенности перечислены', () => {
+test('css-nesting: a list in the parent gives :is(), nesting rule violations are listed', () => {
   const issues = (css) => flatten(css).issues;
   const [row] = flatten('.a, #b { & .c { color: red } }').entries;
   assert.equal(row.selector, ':is(.a,#b) .c');
@@ -37,14 +37,14 @@ test('css-nesting: список в родителе даёт :is(), наруше
   assert.equal(issues('.a, .b { & .c { color: red } }').length, 1);
   assert.equal(issues('.a { &-x { color: red } }').length >= 1, true);
   assert.equal(issues('.a { .b { color: red } }').length, 1);
-  assert.equal(issues('.a { div & { color: red } }').length, 1, "'&' не в начале селектора");
+  assert.equal(issues('.a { div & { color: red } }').length, 1, "'&' not at the start of the selector");
   assert.deepEqual(issues('.a { & div, &:hover { color: red } }'), []);
   assert.equal(issues('.a { & .b { color: red; & .c { color: red; & .d { top: 0 } } } }').length, 1);
   assert.equal(issues('.a { & .b { top: 0 } color: red }').length, 1);
   assert.deepEqual(issues('.a { color: red; & .b { top: 0 } @media (x) { & .c { top: 0 } } }'), []);
 });
 
-test('css-nesting: compare ловит потерю декларации, смену селектора и перестановку равных по специфичности', () => {
+test('css-nesting: compare catches a lost declaration, a changed selector and a swap of equal-specificity rules', () => {
   const entries = (css) => flatten(css).entries.map((e) => ({ ...e, layer: 'views' }));
   const flat = entries('.a .b { color: red } .a:hover { color: blue } .x i { top: 0 } .y b { top: 1px }');
   const same = entries('.a { & .b { color: red } &:hover { color: blue } } .x i { top: 0 } .y b { top: 1px }');
@@ -52,11 +52,11 @@ test('css-nesting: compare ловит потерю декларации, сме�
 
   const swapped = entries('.a:hover { color: blue } .a .b { color: red }');
   assert.equal(compare(flat.slice(0, 2), swapped).reordered.length, 1);
-  // разные типы элементов на одном месте не пересекаются — перестановка безвредна
+  // different element types in the same place never overlap — a swap is harmless
   const disjoint = entries('.y b { top: 1px } .x i { top: 0 }');
   assert.equal(compare(flat.slice(2), disjoint).reordered.length, 0);
 
-  // сокращённое свойство с другим префиксом: inset ↔ top
+  // a shorthand with a different prefix: inset ↔ top
   const insetFirst = entries('.m { inset: 0 } .m { top: 1px }');
   const insetSwapped = entries('.m { top: 1px } .m { inset: 0 }');
   assert.equal(compare(insetFirst, insetSwapped).reordered.length, 1);
@@ -83,7 +83,7 @@ test('css-nesting: compare ловит потерю декларации, сме�
   assert.equal(diff.extra.length, 1);
 });
 
-test('css-nesting: файлы панели соблюдают правила вложенности (ADR 0011: глубина ≤ 3, без &-склейки и списков-родителей)', () => {
+test('css-nesting: panel files follow the nesting rules (ADR 0011: depth ≤ 3, no &-name concatenation or parent lists)', () => {
   const problems = [];
   for (const [, file] of STYLES) {
     const { issues } = flatten(readFileSync(new URL(`../panel/${file}`, import.meta.url), 'utf8'));

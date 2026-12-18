@@ -1,5 +1,5 @@
-// Фейковая страница для тестов раскладок: глобальные document/Node, которых касаются h()/icon(), и getElementById
-// по слотам. Поверх FakeNode (селекторы — только `.класс`); ставится один раз на тестовый файл.
+// Fake page for layout tests: the global document/Node that h()/icon() touch, and getElementById
+// by slot. Built on FakeNode (selectors are `.class` only); installed once per test file.
 import { FakeNode, FakeText } from './fake-dom.mjs';
 
 export class FakeEl extends FakeNode {
@@ -46,7 +46,7 @@ export class FakeEl extends FakeNode {
   }
 }
 
-/** Страница со слотами по id; body — тоже элемент с classList. Возвращает { doc, slots }. */
+/** A page with slots by id; body is also an element with classList. Returns { doc, slots }. */
 export function installFakePage(ids = ['header', 'banner', 'main', 'side', 'drawer-backdrop']) {
   const slots = Object.fromEntries(ids.map((id) => [id, new FakeEl('div')]));
   const doc = {

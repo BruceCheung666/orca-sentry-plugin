@@ -6,7 +6,7 @@ import { REQUESTS } from '../worker/protocol.mjs';
 
 const manifest = JSON.parse(readFileSync(new URL('../orca-plugin.json', import.meta.url), 'utf8'));
 
-// Фейк orca по образцу Git Control (research/orca-plugin-testing §4).
+// Fake orca modeled on Git Control (research/orca-plugin-testing §4).
 function fakeOrca() {
   const handlers = {};
   const commands = {};
@@ -31,35 +31,35 @@ function fakeOrca() {
 
 const timers = () => process.getActiveResourcesInfo().filter((r) => r === 'Timeout');
 
-test('worker: activate регистрирует хендлеры, команду и показывает status bar; deactivate чистит таймеры', async () => {
+test('worker: activate registers handlers, the command and shows the status bar; deactivate clears timers', async () => {
   const before = timers().length;
   const f = fakeOrca();
   activate(f.orca);
-  assert.ok(timers().length > before, 'активный воркер держит таймер status bar');
+  assert.ok(timers().length > before, 'an active worker holds the status bar timer');
   try {
     assert.deepEqual(Object.keys(f.handlers).sort(), Object.values(REQUESTS).sort());
     assert.deepEqual(await f.handlers.ping(null), { ok: true, version: manifest.version });
 
-    // Фейковый host не знает фокусного workspace — команда отвечает текстом ошибки, файл не пишет (ORC-6).
+    // The fake host does not know the focused workspace: the command answers with error text and writes no file (ORC-6).
     assert.match(await f.commands.openTab(), /workspace/i);
 
     const bar = f.calls.find((c) => c.method === 'statusBar.update');
-    assert.ok(bar, 'statusBar.update при активации');
+    assert.ok(bar, 'statusBar.update on activation');
     assert.equal(bar.params.id, manifest.contributes.statusBarItems[0].id);
     assert.equal(bar.params.visible, true);
     assert.ok(bar.params.tooltip.length <= 256);
 
-    // Ответы хендлеров — plain JSON ≤ 960 KiB (тест-кит Orca это не проверяет).
+    // Handler responses are plain JSON ≤ 960 KiB (the Orca test kit does not check this).
     const out = await f.handlers.ping(null);
     assert.deepEqual(JSON.parse(JSON.stringify(out)), out);
   } finally {
     deactivate();
   }
-  assert.equal(timers().length, before, 'после deactivate нет таймеров воркера');
+  assert.equal(timers().length, before, 'no worker timers after deactivate');
   assert.deepEqual(f.logs, []);
 });
 
-test('worker: ошибка statusBar.update пишется в лог, активация не падает', async () => {
+test('worker: a statusBar.update error is logged, activation does not fail', async () => {
   const f = fakeOrca();
   f.orca.host.call = async () => {
     throw new Error('capability not enabled');

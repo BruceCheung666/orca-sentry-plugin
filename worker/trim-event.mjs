@@ -1,12 +1,12 @@
-// Событие Sentry → контракт issues.event: только whitelist-поля (vars, registers, debugmeta, _meta, packages,
-// sdkUpdates не копируются), лимиты на тяжёлые части и бюджет размера всего ответа. Чистая функция (ADR 0008).
+// Sentry event → issues.event contract: whitelisted fields only (vars, registers, debugmeta, _meta, packages,
+// sdkUpdates are not copied), limits on heavy parts and a size budget for the whole response. Pure function (ADR 0008).
 
 export const MAX_EVENT_BYTES = 900 * 1024;
-export const CONTEXT_RADIUS = 2; // ≤ 5 строк контекста: lineNo ± 2
+export const CONTEXT_RADIUS = 2; // ≤ 5 context lines: lineNo ± 2
 export const MAX_BREADCRUMBS = 100;
 export const MAX_CRUMB_DATA = 1024;
 export const MAX_REQUEST_DATA = 4096;
-// Строка исходника минифицированного JS может быть огромной — без своего лимита пять строк съедят бюджет.
+// A minified JS source line can be huge; without its own limit five lines would eat the budget.
 const MAX_LINE = 300;
 const MAX_TEXT = 1024;
 const MAX_MESSAGE = 8192;
@@ -14,7 +14,7 @@ const MAX_TAGS = 200;
 const MAX_HEADERS = 100;
 const MAX_VALUES = 50;
 const MAX_THREADS = 100;
-// Шаг бюджета: длинный стек сжимается до головы и хвоста по стольку кадров.
+// Budget step: a long stack is shrunk to this many frames of head and tail.
 const FRAMES_KEEP = 50;
 const REMOVED = ['debugmeta', '_meta', 'packages', 'sdkUpdates'];
 
@@ -26,7 +26,7 @@ const num = (v) =>
       ? Number(v)
       : null;
 
-/** Обрезка по байтам UTF-8 (с «…» — не больше max) без половинки символа в конце. */
+/** UTF-8 byte truncation (with "…", no more than max) without half a character at the end. */
 function cutBytes(s, max) {
   if (Buffer.byteLength(s) <= max) {
     return s;
@@ -37,7 +37,7 @@ function cutBytes(s, max) {
     .replace(/\uFFFD+$/, '')}…`;
 }
 
-/** { version, shortVersion } | null: Sentry отдаёт релиз объектом, старые ответы — строкой. */
+/** { version, shortVersion } | null: Sentry returns a release as an object, older responses as a string. */
 export function toRelease(r) {
   if (typeof r === 'string' && r) {
     return { version: r.slice(0, MAX_TEXT), shortVersion: r.slice(0, MAX_TEXT) };
@@ -75,7 +75,7 @@ export function trimEvent(raw, { maxBytes = MAX_EVENT_BYTES } = {}) {
     return arr.slice(0, max).map(([k, v]) => [text(k), text(v)]);
   };
   const entry = (type) => (Array.isArray(ev.entries) ? ev.entries : []).find((e) => e?.type === type)?.data;
-  // UI Sentry показывает стек newest-first для всех платформ, кроме python (research/sentry-api-mvp §4).
+  // The Sentry UI shows the stack newest-first for all platforms except python (research/sentry-api-mvp §4).
   const newestFirst = ev.platform !== 'python';
   const order = (arr) => (newestFirst ? arr.slice().reverse() : arr);
 
@@ -124,7 +124,7 @@ export function trimEvent(raw, { maxBytes = MAX_EVENT_BYTES } = {}) {
     return list.slice(0, max);
   };
 
-  // --- exception (или одиночный stacktrace сообщения — как значение без типа) ---
+  // --- exception (or a message's lone stacktrace, as a value without a type) ---
   let values = capList(entry('exception')?.values, MAX_VALUES, 'exceptions').map((v) => ({
     type: text(v?.type),
     value: text(v?.value, MAX_MESSAGE),
@@ -150,7 +150,7 @@ export function trimEvent(raw, { maxBytes = MAX_EVENT_BYTES } = {}) {
     frames: frames(th?.stacktrace),
   }));
 
-  // --- breadcrumbs: последние MAX_BREADCRUMBS, data каждого ≤ 1 KiB ---
+  // --- breadcrumbs: the last MAX_BREADCRUMBS, each one's data ≤ 1 KiB ---
   const crumbsAll = Array.isArray(entry('breadcrumbs')?.values) ? entry('breadcrumbs').values : [];
   if (crumbsAll.length > MAX_BREADCRUMBS) {
     truncated.breadcrumbs = { total: crumbsAll.length, kept: MAX_BREADCRUMBS };
@@ -171,7 +171,7 @@ export function trimEvent(raw, { maxBytes = MAX_EVENT_BYTES } = {}) {
     };
   });
 
-  // --- request: cookies и env не отдаём; data ≤ 4 KiB ---
+  // --- request: cookies and env are not returned; data ≤ 4 KiB ---
   const rq = entry('request');
   let request = null;
   if (rq && typeof rq === 'object') {
@@ -249,8 +249,8 @@ export function trimEvent(raw, { maxBytes = MAX_EVENT_BYTES } = {}) {
 }
 
 /**
- * Пошаговое ужатие до maxBytes: от наименее ценного к ценному. Последний рубеж — событие без стеков,
- * breadcrumbs и request: такой ответ гарантированно мал (все строки уже ограничены).
+ * Step-by-step shrinking to maxBytes: from the least valuable to the most. The last resort is an event without stacks,
+ * breadcrumbs and request: such a response is guaranteed small (all strings are already bounded).
  */
 function fitBudget(out, maxBytes, mark) {
   const stacks = () => [...out.exception.values, ...(out.threads?.values ?? [])];

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Релиз из changesets (.claude/docs/decisions/0002-release-model.md): бамп version в
-// orca-plugin.json, секция в CHANGELOG.md, удаление применённых .changeset/*.md.
+// Release from changesets (.claude/docs/decisions/0002-release-model.md): bump version in
+// orca-plugin.json, a section in CHANGELOG.md, removal of the applied .changeset/*.md.
 //   node tools/release.mjs [--dry-run] [--root <dir>] [--git]
-// Без --git git не трогается. С --git (ADR 0002, ORC-32): коммит версии на текущей ветке и отдельный релизный коммит
-// с собранными страницами панели на detached HEAD + аннотированный тег vX.Y.Z; ветка дальше коммита версии не
-// двигается, push — вручную, только по слову владельца.
+// Without --git, git is not touched. With --git (ADR 0002, ORC-32): a version commit on the current branch and a separate release commit
+// with the built panel pages on a detached HEAD + an annotated tag vX.Y.Z; the branch does not move past the version
+// commit, push is manual, only on the owner's word.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -49,7 +49,7 @@ function section(to, date, entries) {
   return `## ${to} — ${date}\n\n${bullets.join('\n')}\n`;
 }
 
-/** Читает changesets и манифест, ничего не пишет. */
+/** Reads changesets and the manifest, writes nothing. */
 export function planRelease({ root, now = new Date() }) {
   const dir = join(root, '.changeset');
   const files = existsSync(dir)
@@ -79,7 +79,7 @@ export function applyRelease(plan, { root }) {
 
   const changelogPath = join(root, 'CHANGELOG.md');
   const current = existsSync(changelogPath) ? readFileSync(changelogPath, 'utf8') : '# Changelog\n';
-  // Новая секция идёт перед предыдущими: пояснение под заголовком остаётся сверху.
+  // The new section goes before the previous ones: the note under the heading stays on top.
   const first = current.search(/^## /m);
   const next =
     first === -1
@@ -103,16 +103,16 @@ const run = (root, [cmd, ...args]) => {
   try {
     return execFileSync(cmd, args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   } catch (err) {
-    // Без stderr причина (хук, git, orca validate) теряется: в message execFileSync его нет.
+    // Without stderr the cause (hook, git, orca validate) is lost: execFileSync's message does not include it.
     throw new Error(`${[cmd, ...args].join(' ')}: ${String(err.stderr || err.stdout || err.message).trim()}`);
   }
 };
 const git = (root, ...args) => run(root, ['git', ...args]);
 
 /**
- * Релизный коммит: страницы панели в `main` не лежат (ADR 0011), а установка по Git URL берёт файлы коммита без
- * сборки — поэтому сборка едет в отдельном коммите под тегом. Вызывать с HEAD на коммите версии, на ветке.
- * Возвращает { sha, tag }; ветка остаётся на коммите версии.
+ * Release commit: panel pages are not in `main` (ADR 0011), and installing by Git URL takes the commit's files without
+ * a build — so the build rides in a separate commit under the tag. Call with HEAD on the version commit, on a branch.
+ * Returns { sha, tag }; the branch stays on the version commit.
  */
 export function releaseBundle({ root, to, build = BUILD, checks = CHECKS }) {
   const branch = git(root, 'symbolic-ref', '--short', '-q', 'HEAD');
@@ -126,7 +126,7 @@ export function releaseBundle({ root, to, build = BUILD, checks = CHECKS }) {
     const files = git(root, 'ls-tree', '-r', '--name-only', 'HEAD').split('\n');
     const missing = PAGES.filter((p) => !files.includes(p));
     if (missing.length) {
-      throw new Error(`релизный коммит ${sha} без ${missing.join(', ')}`);
+      throw new Error(`release commit ${sha} is missing ${missing.join(', ')}`);
     }
     for (const check of checks) {
       run(root, check);
@@ -135,20 +135,20 @@ export function releaseBundle({ root, to, build = BUILD, checks = CHECKS }) {
     return { sha, tag };
   } finally {
     git(root, 'switch', branch);
-    // Страницы отслеживались в релизном коммите, а в ветке их нет: switch удалил их с диска — вернуть сборку для dev.
+    // The pages were tracked in the release commit but not on the branch: switch removed them from disk — restore the build for dev.
     run(root, build);
   }
 }
 
-/** Применить релиз и закоммитить версию, затем релизный коммит с тегом. Дерево должно быть чистым, тега ещё нет. */
+/** Apply the release and commit the version, then the release commit with the tag. The tree must be clean and the tag must not exist yet. */
 export function releaseGit(plan, { root, ...rest }) {
   if (git(root, 'status', '--porcelain')) {
-    throw new Error('рабочее дерево не чистое — закоммитьте или уберите правки до релиза');
+    throw new Error('working tree is not clean — commit or discard changes before the release');
   }
   git(root, 'symbolic-ref', '-q', 'HEAD');
   const tag = `v${plan.to}`;
   if (git(root, 'tag', '--list', tag)) {
-    throw new Error(`тег ${tag} уже есть`);
+    throw new Error(`tag ${tag} already exists`);
   }
   applyRelease(plan, { root });
   git(root, 'add', '-A', '--', 'orca-plugin.json', 'CHANGELOG.md', '.changeset');

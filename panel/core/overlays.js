@@ -27,7 +27,7 @@ export function toast(msg, kind = 'ok', ms, action) {
   setTimeout(() => el.remove(), ms ?? (kind === 'error' ? 9000 : 2600));
 }
 
-// У каждого оверлея и меню есть dispose (снимает слушатели, резолвит промис) — закрытие не оставляет висящих ожиданий.
+// Every overlay and menu has a dispose (removes listeners, resolves the promise): closing leaves no dangling waits.
 function closeOverlays(sel = '.menu, .overlay') {
   document.querySelectorAll(sel).forEach((e) => {
     const d = e.dispose;
@@ -39,7 +39,7 @@ function closeOverlays(sel = '.menu, .overlay') {
   });
 }
 
-/** Клавиши обрабатывает только верхний оверлей и только если над ним нет меню. */
+/** Keys are handled only by the top overlay and only if no menu is above it. */
 const isTopOverlay = (o) => {
   if (document.querySelector('.menu')) {
     return false;
@@ -50,8 +50,8 @@ const isTopOverlay = (o) => {
 
 /**
  * fields: [{ key, label, value, placeholder, hint, type: 'text'|'password'|'textarea'|'select'|'check', options: [[value, label]],
- * onInput(value, status) }] → значения или null. actions: [{ label, run(values, status) }] — доп. кнопки слева;
- * submit(values, status) — async: бросил → ошибка в статус-блоке, диалог остаётся открытым; иначе его результат.
+ * onInput(value, status) }] -> values or null. actions: [{ label, run(values, status) }] are extra buttons on the left;
+ * submit(values, status) is async: if it throws, the error goes to the status block and the dialog stays open; otherwise its result.
  */
 export function dialog({
   title,
@@ -88,7 +88,7 @@ export function dialog({
       resolve(result === undefined ? values() : result);
     };
     const statusEl = h('div', { class: 'dialog-status', hidden: true });
-    /** kind: ok|warn|error|busy; lines — строки под заголовком (текст из Sentry — только текстом). */
+    /** kind: ok|warn|error|busy; lines are the rows under the title (Sentry text only as text). */
     const status = {
       show(kind, text, lines = []) {
         statusEl.hidden = false;
@@ -206,16 +206,16 @@ export function dialog({
   });
 }
 
-/** Подтверждение поверх открытого диалога ставится стопкой: «Отмена» возвращает в диалог нетронутым. */
+/** A confirmation over an open dialog is stacked: "Cancel" returns to the dialog untouched. */
 export const confirmBox = (title, message, ok = t('common.confirm'), danger = false) =>
   dialog({ title, message, ok, danger, stack: !!document.querySelector('.overlay') }).then((r) => r !== null);
 
 /**
- * items: { label, icon, onClick, danger, disabled, hint, badge, title, search } | '-' | { header }; anchor — элемент
- * или { x, y }. opts.search — поле фильтра сверху: пункты сравниваются по `search ?? label`.
+ * items: { label, icon, onClick, danger, disabled, hint, badge, title, search } | '-' | { header }; anchor is an element
+ * or { x, y }. opts.search is a filter field on top: items are matched by `search ?? label`.
  */
 export function menu(anchor, items, opts = {}) {
-  closeOverlays('.menu'); // меню может открыться из диалога — диалоги не трогаем
+  closeOverlays('.menu'); // a menu may open from a dialog: leave dialogs alone
   const el = h('div', { class: `menu${opts.search ? ' searchable' : ''}`, role: 'menu' });
   const filter = opts.search && h('input', { type: 'search', class: 'menu-search', placeholder: opts.search });
   if (filter) {
@@ -297,7 +297,7 @@ export function menu(anchor, items, opts = {}) {
       btns[e.key === 'ArrowDown' ? (i + 1) % btns.length : i <= 0 ? btns.length - 1 : i - 1].focus();
     }
   };
-  // Слушатель клика вне меню — со следующего тика, иначе его поймает открывший клик.
+  // The outside-click listener starts on the next tick, otherwise the opening click would trigger it.
   const timer = setTimeout(() => document.addEventListener('mousedown', off, true));
   document.addEventListener('keydown', onKey, true);
   function close() {

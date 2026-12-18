@@ -1,14 +1,14 @@
-// Переводы панели: подмножество i18next без npm (ADR 0007). Каталоги — locales/{en,ru}.json; tools/build.mjs
-// подставляет их в плейсхолдер ниже и вставляет этот файл перед app.js (отсюда `export` срезается).
-// В Node (tests/i18n.test.mjs) модуль импортируется как есть: createI18n(locale, catalogs) — без window.
+// Panel translations: an i18next subset without npm (ADR 0007). Catalogs are locales/{en,ru}.json; tools/build.mjs
+// substitutes them into the placeholder below and inserts this file before app.js (`export` is stripped there).
+// In Node (tests/i18n.test.mjs) the module is imported as is: createI18n(locale, catalogs), no window.
 
 const FALLBACK = 'en';
 const SUPPORTED = ['en', 'ru'];
 
-// Подставляется tools/build.mjs из locales/*.json — не редактировать руками.
+// Substituted by tools/build.mjs from locales/*.json: do not edit by hand.
 const I18N_CATALOGS = /*@catalogs*/ {} /*@end*/;
 
-/** BCP-47 из настройки Orca → поддерживаемый язык ('ru' | 'en'); неизвестный/пустой → 'en'. */
+/** BCP-47 from the Orca setting -> supported language ('ru' | 'en'); unknown/empty -> 'en'. */
 export function pickLocale(tag) {
   const lang = String(tag ?? '')
     .toLowerCase()
@@ -16,7 +16,7 @@ export function pickLocale(tag) {
   return SUPPORTED.includes(lang) ? lang : FALLBACK;
 }
 
-/** { a: { b: 'x' } } → Map('a.b' → 'x'): ключ в коде — путь через точку, плюральные формы — `key_one` и т.д. */
+/** { a: { b: 'x' } } -> Map('a.b' -> 'x'): a key in code is a dotted path, plural forms are `key_one` etc. */
 function flatten(tree, prefix = '', out = new Map()) {
   for (const [k, v] of Object.entries(tree || {})) {
     if (v && typeof v === 'object') {
@@ -46,7 +46,7 @@ export function createI18n(locale, catalogs) {
     return numberFormats.get(key).format(Number(n) || 0);
   }
 
-  /** i18next v4: при числовом count — `key_<категория>`, затем `key_other`, затем `key`. */
+  /** i18next v4: with a numeric count, `key_<category>`, then `key_other`, then `key`. */
   function lookup(key, params) {
     for (const { map, rules } of dicts) {
       const candidates =
@@ -60,16 +60,16 @@ export function createI18n(locale, catalogs) {
     return undefined;
   }
 
-  /** Есть ли ключ (в любой плюральной форме) в языке или в en. */
+  /** Whether the key exists (in any plural form) in the language or in en. */
   const exists = (key) => lookup(key, { count: 1 }) !== undefined || lookup(key) !== undefined;
 
-  /** `{{name}}` — подстановка как текста; `{{count, number}}` — через Intl.NumberFormat. */
+  /** `{{name}}` is substituted as text; `{{count, number}}` goes through Intl.NumberFormat. */
   function t(key, params) {
     const raw = lookup(key, params);
     if (raw === undefined) {
       if (!warned.has(key)) {
         warned.add(key);
-        console.warn(`i18n: нет ключа «${key}»`);
+        console.warn(`i18n: missing key "${key}"`);
       }
       return key;
     }
@@ -85,7 +85,7 @@ export function createI18n(locale, catalogs) {
   const dateFormat = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
   const relativeFormat = new Intl.RelativeTimeFormat(lang, { numeric: 'always', style: 'short' });
 
-  /** ISO-строка | мс → «17 дек. 2026 г., 10:30»; невалидное → ''. */
+  /** ISO string | ms -> "Dec 17, 2026, 10:30"; invalid -> ''. */
   function fmtDate(ts) {
     const d = new Date(ts);
     return Number.isNaN(d.getTime()) ? '' : dateFormat.format(d);
@@ -98,7 +98,7 @@ export function createI18n(locale, catalogs) {
     [30 * 86400, 'month'],
     [365 * 86400, 'year'],
   ];
-  /** Прошедшее время: «5 мин. назад» / «5 min. ago»; меньше минуты — `time.justNow`; невалидное → ''. */
+  /** Elapsed time: "5 min. ago"; under a minute -> `time.justNow`; invalid -> ''. */
   function fmtRelative(ts, now = Date.now()) {
     const ms = new Date(ts).getTime();
     if (!Number.isFinite(ms)) {
@@ -118,6 +118,6 @@ export function createI18n(locale, catalogs) {
   return { locale: lang, t, exists, fmtDate, fmtRelative, fmtNumber };
 }
 
-// Язык — из настройки Orca при загрузке фрейма: события смены нет, нужна перезагрузка панели.
+// The language comes from the Orca setting at frame load: there is no change event, the panel must be reloaded.
 export const LOCALE = pickLocale(globalThis.window?.orca?.locale);
 export const { t, exists: tExists, fmtDate, fmtRelative, fmtNumber } = createI18n(LOCALE, I18N_CATALOGS);

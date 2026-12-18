@@ -1,25 +1,25 @@
-// Действия над issue (issues.update — единственная точка мутации) и справочники для Assign: участники, команды, «я».
+// Issue actions (issues.update is the only mutation point) and lookups for Assign: members, teams, "me".
 import { SentryError } from './errors.mjs';
 import { toIssueDetails } from './issues.mjs';
 import { EVENTS, REQUESTS } from './protocol.mjs';
 import { orgPath, request } from './sentry-api.mjs';
 
 export const ACTIONS_LOOKUP_TTL_MS = 5 * 60_000;
-// UI шлёт одну issue; Sentry принимает до 1000 id, но после PUT каждую перечитываем — держим скромный потолок.
+// The UI sends one issue; Sentry accepts up to 1000 ids, but we re-read each after the PUT, so keep a modest cap.
 export const MAX_UPDATE_IDS = 25;
 const MAX_LOOKUP_PAGES = 10;
 const READBACK_CONCURRENCY = 4;
-// В PUT `id` уходит query-параметром: только числовой id группы — shortId или мусор Sentry отверг бы 400.
+// In the PUT, `id` goes as a query parameter: only a numeric group id; Sentry would reject a shortId or junk with 400.
 const GROUP_ID = /^\d{1,20}$/;
 const STATUSES = ['resolved', 'unresolved', 'ignored'];
 const SUBSTATUSES = ['archived_until_escalating', 'archived_forever'];
 const ASSIGNEE = /^(user|team):\d{1,20}$/;
-// Длительность архива — минуты; верхняя граница — год, как у пресетов Sentry с запасом.
+// Archive duration is in minutes; the upper bound is a year, covering Sentry's presets with headroom.
 const MAX_IGNORE_MINUTES = 525_600;
 
 const str = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v));
 
-// invalid_params — и host-код Orca (доходит до панели как есть), и стабильный код для перевода (ADR 0007).
+// invalid_params is both an Orca host code (reaches the panel as is) and a stable code for translation (ADR 0007).
 function invalid(message) {
   const e = new SentryError(message, { errorCode: 'invalid_params' });
   e.code = 'invalid_params';
@@ -44,7 +44,7 @@ function checkIds(ids) {
 
 const isBool = (v) => typeof v === 'boolean';
 
-/** patch → тело PUT только из полей контракта; всё остальное (merge, discard, priority…) — ошибка, не тихий пропуск. */
+/** patch → PUT body from contract fields only; anything else (merge, discard, priority…) is an error, not a silent skip. */
 export function checkPatch(patch) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
     throw invalid('patch must be an object');
@@ -71,8 +71,8 @@ export function checkPatch(patch) {
   if (Object.keys(body).length === 0) {
     throw invalid('patch is empty');
   }
-  // Несогласованные сочетания Sentry молча трактовал бы по-своему — отклоняем: substatus и ignoreDuration — только
-  // у архива (и не вместе), inNextRelease — только у resolved.
+  // Sentry would silently interpret inconsistent combinations its own way, so reject them: substatus and
+  // ignoreDuration only for archive (and not together), inNextRelease only for resolved.
   const details = body.statusDetails || {};
   if ((body.substatus || body.statusDetails) && !body.status) {
     throw invalid('substatus and statusDetails need status');
@@ -116,7 +116,7 @@ async function mapLimit(items, limit, fn) {
   return out;
 }
 
-// «requires a user»: integration/org-токен на users/me — не ошибка, а «я» недоступно (pitfalls, Sentry API).
+// "requires a user": an integration/org token on users/me is not an error, just "me" being unavailable (pitfalls, Sentry API).
 const needsUser = (e) =>
   e?.status === 403 &&
   (e.detail?.code === 'user-required' || /requires a user/i.test(str(e.detail?.message ?? e.detail)));
@@ -124,7 +124,7 @@ const needsUser = (e) =>
 export function createActions(orca, connections, { now = Date.now } = {}) {
   const cache = new Map(); // `${kind}|${conn.id}|${url}|${org}` -> { at, data }
 
-  // Ключ включает url/org: правка подключения с тем же id не отдаёт справочник старой org.
+  // The key includes url/org: editing a connection with the same id must not serve the old org's lookup.
   async function cached(kind, conn, load) {
     const key = `${kind}|${conn.id}|${conn.url}|${conn.org}`;
     const hit = cache.get(key);
@@ -155,7 +155,7 @@ export function createActions(orca, connections, { now = Date.now } = {}) {
     return out;
   }
 
-  // connectionId — панель другого подключения не перечитывает чужие id (сайдбар и таб могут смотреть разные).
+  // connectionId: a panel on another connection must not re-read foreign ids (sidebar and tab may look at different ones).
   function post(ids, connectionId) {
     try {
       orca.panels.post(EVENTS.issuesChanged, { ids, connectionId });
@@ -165,15 +165,15 @@ export function createActions(orca, connections, { now = Date.now } = {}) {
   }
 
   async function update(input = {}) {
-    // Проверка входа — до resolveConnection и сети: пустой ids не должен дойти до PUT по всему фильтру.
+    // Validate input before resolveConnection and the network: empty ids must never reach a filter-wide PUT.
     const ids = checkIds(input.ids);
     const body = checkPatch(input.patch);
     const conn = await connections.resolveConnection(input);
-    // Без `id` в query Sentry применил бы апдейт ко всем issues по фильтру (pitfalls) — ids проверены выше.
+    // Without `id` in the query Sentry would apply the update to all issues matching the filter (pitfalls); ids are checked above.
     await request(conn, orgPath(conn.org, 'issues/'), { method: 'PUT', query: { id: ids }, body });
     post(ids, conn.id);
-    // PUT отвечает только изменёнными полями — карточку контракта issues.get перечитываем. Сбой перечитывания
-    // не отменяет успешный апдейт: такой issue просто нет в updated, панель оставляет оптимистичное состояние.
+    // PUT answers with changed fields only, so we re-read the issues.get contract card. A re-read failure
+    // does not undo a successful update: that issue is just absent from updated and the panel keeps its optimistic state.
     const updated = await mapLimit(ids, READBACK_CONCURRENCY, async (id) => {
       try {
         const res = await request(conn, orgPath(conn.org, `issues/${id}/`));
@@ -188,7 +188,7 @@ export function createActions(orca, connections, { now = Date.now } = {}) {
 
   async function members(input = {}) {
     const conn = await connections.resolveConnection(input);
-    // Приглашённые без аккаунта (user: null) назначить нельзя — их нет в списке.
+    // Invitees without an account (user: null) cannot be assigned, so they are left out of the list.
     return cached('members', conn, () =>
       pages(conn, 'members/', (m) =>
         m?.user?.id == null
@@ -211,7 +211,7 @@ export function createActions(orca, connections, { now = Date.now } = {}) {
     );
   }
 
-  // users/me — не org-путь: «я» у Sentry вне организации; путь фиксирован тикетом ORC-7 (research/sentry-api-mvp §5).
+  // users/me is not an org path: Sentry's "me" lives outside the organization; the path is fixed by ticket ORC-7 (research/sentry-api-mvp §5).
   async function me(input = {}) {
     const conn = await connections.resolveConnection(input);
     return cached('me', conn, async () => {
@@ -231,7 +231,7 @@ export function createActions(orca, connections, { now = Date.now } = {}) {
   return { update, members, teams, me };
 }
 
-/** Регистрирует issues.update, members.list, teams.list, users.me поверх API подключений (registerConnections). */
+/** Registers issues.update, members.list, teams.list, users.me on top of the connections API (registerConnections). */
 export function registerActions(orca, handle, connections, options) {
   const a = createActions(orca, connections, options);
   handle(REQUESTS.issuesUpdate, (input) => a.update(input ?? {}));

@@ -1,4 +1,4 @@
-// Имена хендлеров панель ↔ воркер — одно место правды: tools/build.mjs инлайнит REQUESTS в panel/app.js.
+// Panel ↔ worker handler names, a single source of truth: tools/build.mjs inlines REQUESTS into panel/app.js.
 export const REQUESTS = Object.freeze({
   ping: 'ping',
   answerPart: 'answer.part',
@@ -24,15 +24,15 @@ export const REQUESTS = Object.freeze({
   frameOpen: 'frame.open',
 });
 
-// События воркер → панель (panels.post). Build их не инлайнит — панель держит имена у подписки.
+// Worker → panel events (panels.post). The build does not inline them: the panel keeps the names at the subscription.
 export const EVENTS = Object.freeze({
   connectionsChanged: 'connections.changed',
   issuesChanged: 'issues.changed',
-  // tab.open → открытому табу: показать { workspaceId, connectionId, issueId } (маркер мог не измениться — ADR 0012).
+  // tab.open → to an already open tab: show { workspaceId, connectionId, issueId } (the marker may be unchanged — ADR 0012).
   tabShow: 'tab.show',
 });
 
-// Стабильные коды ошибок воркера (SentryError.errorCode): панель переводит их как `error.<code>` (ADR 0007).
+// Stable worker error codes (SentryError.errorCode): the panel translates them as `error.<code>` (ADR 0007).
 export const ERROR_CODES = Object.freeze([
   'connection_not_found',
   'no_active_connection',

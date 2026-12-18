@@ -4,12 +4,12 @@ import { absTime } from '../core/format.js';
 import { openInSentry } from '../core/external.js';
 import { when } from './issue-sections.js';
 
-// «.» и «..» encodeURIComponent не меняет, а в пути URL они — dot-segment: ссылка ушла бы на другой ресурс.
+// encodeURIComponent leaves "." and ".." unchanged, and in a URL path they are dot-segments: the link would go to another resource.
 const seg = (v) => (v === '.' || v === '..' ? null : encodeURIComponent(v));
 
 /**
- * Ссылки события для браузера (сессия пользователя; плагин по ним не ходит): json — сырой JSON события, web —
- * страница события. Сегменты кодируются; нет данных для ссылки (issue ещё не загружен) или сегмент — dot-segment — null.
+ * Event links for the browser (the user's session; the plugin does not fetch them): json — the raw event JSON, web —
+ * the event page. Segments are encoded; no data for the link (issue not loaded yet) or a segment is a dot-segment — null.
  */
 export function eventLinks(conn, { issueId, projectSlug, eventId }) {
   const base = typeof conn?.url === 'string' ? conn.url.replace(/\/+$/, '') : '';
@@ -26,7 +26,7 @@ export function eventLinks(conn, { issueId, projectSlug, eventId }) {
   };
 }
 
-// Sandboxed-фрейм может не дать navigator.clipboard — запасной путь через скрытый textarea и execCommand.
+// A sandboxed frame may deny navigator.clipboard — fallback through a hidden textarea and execCommand.
 async function writeClipboard(text) {
   try {
     await navigator.clipboard.writeText(text);
@@ -36,7 +36,7 @@ async function writeClipboard(text) {
     const ta = h('textarea', { readOnly: true, style: { position: 'fixed', top: '-100px', opacity: '0' } });
     ta.value = text;
     document.body.append(ta);
-    // execCommand копирует выделение сфокусированного элемента; фокус после — обратно, чтобы не сбить клавиатуру.
+    // execCommand copies the selection of the focused element; focus goes back afterwards so keyboard navigation is not disturbed.
     ta.focus({ preventScroll: true });
     ta.select();
     ta.setSelectionRange(0, text.length);
@@ -59,7 +59,7 @@ function selectNode(node) {
   sel.addRange(range);
 }
 
-/** Полный ID — в отдельном выделяемом элементе вне кнопки (в кнопке текст не выделить, а в ней только 8 символов). */
+/** The full ID is in a separate selectable element outside the button (text in a button cannot be selected, and it shows only 8 characters). */
 export function revealEventId(head, eventId, { select = selectNode, create = h } = {}) {
   let el = head.querySelector('.event-head-full');
   if (!el) {
@@ -79,8 +79,8 @@ async function copyEventId(toast, head, eventId) {
 }
 
 /**
- * Шапка события: ID (клик копирует полный), время, «JSON» и «Событие в Sentry».
- * o: { ctx, conn, issueId, projectSlug, event } — projectSlug приходит с issue, она может прийти позже события.
+ * Event header: ID (a click copies the full one), time, "JSON" and "Event in Sentry".
+ * o: { ctx, conn, issueId, projectSlug, event } — projectSlug comes with the issue, which may arrive later than the event.
  */
 export function eventHead({ ctx, conn, issueId, projectSlug, event: ev }) {
   const eventId = ev?.eventID || '';

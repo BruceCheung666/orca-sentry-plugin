@@ -1,12 +1,12 @@
-// Базовый компонент и Outlet (ADR 0014 п. 2). Наследование — ровно один уровень (тест kit-boundary), переиспользование —
-// композицией через child(). Рендер синхронный; данные приходят в слушатели query/watch, а не через await в render().
+// Base component and Outlet (ADR 0014 item 2). Inheritance is exactly one level (kit-boundary test); reuse is by
+// composition via child(). Render is synchronous; data arrives in query/watch listeners, not via await in render().
 import { report } from './report.js';
 
 export class Component {
   #children = [];
   #disposers = [];
 
-  /** @param {object} ctx общий объект зависимостей  @param {object} [props] входные данные, только чтение */
+  /** @param {object} ctx shared dependencies object  @param {object} [props] input data, read-only */
   constructor(ctx, props = {}) {
     this.ctx = ctx;
     this.props = Object.freeze({ ...props });
@@ -16,12 +16,12 @@ export class Component {
     this.destroyed = false;
   }
 
-  /** Разметка корня (через h). Вызывается один раз в mount; запросов и подписок здесь нет. */
+  /** Root markup (via h). Called once in mount; no queries or subscriptions here. */
   render() {
     throw new Error(`${this.constructor.name}: render() is not implemented`);
   }
 
-  /** Хук после вставки root в slot: подписки, запросы, начальное заполнение подслотов. */
+  /** Hook after root is inserted into slot: subscriptions, queries, initial filling of subslots. */
   mounted() {}
 
   mount(slot, { append = false } = {}) {
@@ -39,7 +39,7 @@ export class Component {
     return this;
   }
 
-  /** Поиск только внутри root — никогда не document. После destroy — null/[]: ответ мутации приходит и после ухода с экрана. */
+  /** Search only inside root, never document. After destroy it returns null/[]: a mutation response arrives even after leaving the screen. */
   $(selector) {
     return this.destroyed ? null : this.root.querySelector(selector);
   }
@@ -48,7 +48,7 @@ export class Component {
     return this.destroyed ? [] : [...this.root.querySelectorAll(selector)];
   }
 
-  /** Перезаполнить подслот: дочерние компоненты внутри него сначала уничтожаются; строки — текстовые узлы. */
+  /** Refill a subslot: child components inside it are destroyed first; strings become text nodes. */
   fill(selector, ...nodes) {
     if (this.destroyed) {
       return null;
@@ -66,7 +66,7 @@ export class Component {
     return el;
   }
 
-  /** Любая функция очистки; возвращает функцию «снять раньше» (идемпотентна). После destroy — очистка сразу. */
+  /** Any cleanup function; returns an "undo early" function (idempotent). After destroy the cleanup runs immediately. */
   track(dispose) {
     if (this.destroyed) {
       dispose();
@@ -85,7 +85,7 @@ export class Component {
     return off;
   }
 
-  /** addEventListener на внешнем target (window, document, slot); обработчики на узлах root уходят вместе с ним. */
+  /** addEventListener on an external target (window, document, slot); handlers on root nodes go away with it. */
   on(target, type, listener, options) {
     target.addEventListener(type, listener, options);
     return this.track(() => target.removeEventListener(type, listener, options));
@@ -112,7 +112,7 @@ export class Component {
     return handle;
   }
 
-  /** Композиция: new Cls(opts.ctx ?? this.ctx, props).mount(slot, opts); уничтожается вместе с родителем. */
+  /** Composition: new Cls(opts.ctx ?? this.ctx, props).mount(slot, opts); destroyed together with the parent. */
   child(Cls, props, slot, opts = {}) {
     if (this.destroyed) {
       throw new Error(`${this.constructor.name}: child() on a destroyed component`);
@@ -124,7 +124,7 @@ export class Component {
     return c.mount(slot, opts);
   }
 
-  /** Идемпотентно: дети → отписки в обратном порядке → root.remove(). */
+  /** Idempotent: children, then unsubscribes in reverse order, then root.remove(). */
   destroy() {
     if (this.destroyed) {
       return;
@@ -134,7 +134,7 @@ export class Component {
     const disposers = this.#disposers.reverse();
     this.#children = [];
     this.#disposers = [];
-    // Сбой одной очистки не должен оставить остальные подписки живыми.
+    // A failure in one cleanup must not leave the other subscriptions alive.
     for (const run of [...children.map((c) => () => c.destroy()), ...disposers]) {
       try {
         run();
@@ -147,7 +147,7 @@ export class Component {
   }
 }
 
-/** Место в раскладке, где живёт ровно один компонент; смена экрана синхронная, без гонок async-рендера. */
+/** A place in the layout that holds exactly one component; screen switching is synchronous, with no async-render races. */
 export class Outlet {
   constructor(el, name) {
     this.el = el;

@@ -11,7 +11,7 @@ const crumbTimeFormat = new Intl.DateTimeFormat(LOCALE, {
   hour12: false,
 });
 
-// timestamp — ISO-строка, у старых SDK — секунды числом.
+// timestamp is an ISO string; for old SDKs it is seconds as a number.
 const crumbDate = (ts) => new Date(typeof ts === 'number' ? ts * 1000 : ts);
 
 const pretty = (label, value) =>
@@ -22,7 +22,7 @@ const pretty = (label, value) =>
     h('pre', { class: 'crumb-json' }, JSON.stringify(value, null, 2)),
   );
 
-// Раскрытие переключает одну строку (hidden у блока деталей), карточку не перерисовывает; детали строятся при первом клике.
+// Expanding toggles a single row (hidden on the details block) and does not re-render the card; details are built on first click.
 function crumbMessage(b) {
   const p = crumbParts(b);
   const summary = h('span', { class: 'c-sum' }, p.summary);
@@ -38,7 +38,7 @@ function crumbMessage(b) {
     summary,
   );
   const td = h('td', { class: 'c-msg' }, toggle, cut);
-  // Полный текст — только если summary это сам message без JSON; иначе его уже показывает pre ниже.
+  // Full text only if summary is the message itself without JSON; otherwise the pre below already shows it.
   const unclamp = p.source === 'message' && p.messageJson === null;
   toggle.addEventListener('click', () => {
     const open = toggle.getAttribute('aria-expanded') !== 'true';
@@ -50,7 +50,7 @@ function crumbMessage(b) {
         'div',
         { class: 'crumb-details' },
         p.messageJson !== null && pretty(null, p.messageJson),
-        // Подпись «Данные» — только когда data отдельный от summary; summary из data/arguments — без подписи.
+        // The "Data" label only when data is separate from summary; summary built from data/arguments has no label.
         p.data !== null && pretty(p.source === 'message' ? t('card.crumbData') : null, p.data),
       );
       td.append(details);

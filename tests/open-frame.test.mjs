@@ -29,7 +29,7 @@ async function touch(root, rel) {
   return file;
 }
 
-/** Фейк orca: фокусный workspace `root`; editor.open записывается, `editorFails` — бросает. */
+/** Fake orca: the focused workspace is `root`; editor.open is recorded, `editorFails` makes it throw. */
 function fakeOrca(root, { editorFails = false, has = () => true, ctx, hostId = 'local' } = {}) {
   const calls = [];
   const logs = [];
@@ -55,7 +55,7 @@ function fakeOrca(root, { editorFails = false, has = () => true, ctx, hostId = '
   return { orca, calls, logs };
 }
 
-test('pathSegments: схемы, хосты, префиксы и query срезаются', () => {
+test('pathSegments: schemes, hosts, prefixes and query are stripped', () => {
   const cases = [
     ['webpack:///./src/a.ts', 'src/a.ts'],
     ['webpack://my-app/./src/a.ts', 'src/a.ts'],
@@ -74,13 +74,13 @@ test('pathSegments: схемы, хосты, префиксы и query среза
   }
 });
 
-test('pathSegments: пустое, не строка, NUL, только .. — null', () => {
+test('pathSegments: empty, non-string, NUL, only .. give null', () => {
   for (const raw of [undefined, null, 42, '', '   ', 'a\0b', 'app:///a%00b', '../..', 'x'.repeat(5000)]) {
     assert.equal(pathSegments(raw), null, String(raw).slice(0, 20));
   }
 });
 
-test('framePaths: absPath → filename → module с расширением filename', () => {
+test('framePaths: absPath → filename → module with the filename extension', () => {
   const got = framePaths({ absPath: '/ci/src/Foo.java', filename: 'Foo.java', module: 'com.example.Foo$Inner' });
   assert.deepEqual(
     got.map((s) => s.join('/')),
@@ -90,7 +90,7 @@ test('framePaths: absPath → filename → module с расширением file
   assert.deepEqual(framePaths({}), []);
 });
 
-test('findFrameFile: самый длинный существующий суффикс', async (t) => {
+test('findFrameFile: the longest existing suffix', async (t) => {
   const root = await tempDir(t);
   await touch(root, 'src/a.ts');
   await touch(root, 'lib/src/a.ts');
@@ -101,12 +101,12 @@ test('findFrameFile: самый длинный существующий суфф
   assert.equal((await findFrameFile(root, { absPath: '/home/ci/build/src/a.ts' }))?.rel, 'src/a.ts');
   assert.equal((await findFrameFile(root, { filename: './src/a.ts' }))?.rel, 'src/a.ts');
   assert.equal(await findFrameFile(root, { absPath: 'app:///nope/b.ts' }), null);
-  // Каталог с именем файла — не файл.
+  // A directory named like a file is not a file.
   await mkdir(path.join(root, 'dir.ts'));
   assert.equal(await findFrameFile(root, { filename: 'dir.ts' }), null);
 });
 
-test('findFrameFile: module → пакетный путь (JVM)', async (t) => {
+test('findFrameFile: module → package path (JVM)', async (t) => {
   const root = await tempDir(t);
   await touch(root, 'com/example/Foo.java');
   const hit = await findFrameFile(root, { filename: 'Foo.java', module: 'com.example.Foo' });
@@ -114,7 +114,7 @@ test('findFrameFile: module → пакетный путь (JVM)', async (t) => {
   assert.equal(await findFrameFile(root, { filename: 'Foo.kt', module: 'com.example.Foo' }), null);
 });
 
-test('findFrameFile: симлинк наружу и .. не выводят за корень', async (t) => {
+test('findFrameFile: an outward symlink and .. do not escape the root', async (t) => {
   const root = await tempDir(t);
   const outside = await tempDir(t, 'orca-sentry-outside-');
   await touch(outside, 'secret.ts');
@@ -122,25 +122,25 @@ test('findFrameFile: симлинк наружу и .. не выводят за 
   await symlink(outside, path.join(root, 'linked'));
   assert.equal(await findFrameFile(root, { absPath: '/x/secret.ts' }), null);
   assert.equal(await findFrameFile(root, { absPath: '/x/linked/secret.ts' }), null);
-  // `..` срезает префикс: файл вне корня с тем же суффиксом не находится, внутри — находится.
+  // `..` drops the prefix: a file outside the root with the same suffix is not found, one inside is.
   assert.equal(await findFrameFile(root, { filename: `../${path.basename(outside)}/secret.ts` }), null);
   await touch(root, 'ok.ts');
   await symlink(path.join(root, 'ok.ts'), path.join(root, 'alias.ts'));
   assert.equal((await findFrameFile(root, { filename: '../../alias.ts' }))?.rel, 'alias.ts');
 });
 
-test('findFrameFile: суффиксы всех кандидатов по длине — одноимённый файл в корне не обгоняет точный путь', async (t) => {
+test('findFrameFile: suffixes of all candidates by length; a same-named file in the root does not outrun the exact path', async (t) => {
   const root = await tempDir(t);
   await touch(root, 'Foo.java');
   await touch(root, 'com/example/Foo.java');
   await touch(root, 'a.ts');
   await touch(root, 'src/a.ts');
-  // Раньше filename `Foo.java` (1 сегмент) проверялся до module `com/example/Foo.java` (3).
+  // Previously filename `Foo.java` (1 segment) was checked before module `com/example/Foo.java` (3).
   assert.equal(
     (await findFrameFile(root, { filename: 'Foo.java', module: 'com.example.Foo' }))?.rel,
     'com/example/Foo.java',
   );
-  // absPath с чужим префиксом: его хвост `a.ts` короче `src/a.ts` из filename.
+  // absPath with a foreign prefix: its tail `a.ts` is shorter than `src/a.ts` from filename.
   assert.equal((await findFrameFile(root, { absPath: '/ci/x/a.ts', filename: './src/a.ts' }))?.rel, 'src/a.ts');
   assert.deepEqual(
     frameSuffixes({ absPath: '/ci/a.ts', filename: 'src/a.ts' }).map((s) => s.join('/')),
@@ -148,7 +148,7 @@ test('findFrameFile: суффиксы всех кандидатов по дли�
   );
 });
 
-test('findFrameFile: закодированный и обратный слэш .. не выводит за корень', async (t) => {
+test('findFrameFile: an encoded and a backslash .. do not escape the root', async (t) => {
   const root = await tempDir(t);
   const outside = await tempDir(t, 'orca-sentry-outside-');
   await touch(outside, 'secret.ts');
@@ -161,16 +161,16 @@ test('findFrameFile: закодированный и обратный слэш .
     assert.deepEqual(pathSegments(raw), [out, 'secret.ts'], raw);
     assert.equal(await findFrameFile(root, { absPath: raw }), null, raw);
   }
-  // Без схемы %2F не декодируется: это буквальное имя одного сегмента, а не обход.
+  // Without a scheme %2F is not decoded: it is the literal name of one segment, not a traversal.
   assert.deepEqual(pathSegments('..%2Fsecret.ts'), ['..%2Fsecret.ts']);
 });
 
-test('findFrameFile: недоступный корень — null, не сырой ENOENT', async (t) => {
+test('findFrameFile: an unavailable root gives null, not a raw ENOENT', async (t) => {
   const root = await tempDir(t);
   assert.equal(await findFrameFile(path.join(root, 'gone'), { filename: 'a.ts' }), null);
 });
 
-test('orcaCliCandidates: env, resourcesPath, от execPath — resources/bin и ../bin; без cwd', () => {
+test('orcaCliCandidates: env, resourcesPath, relative to execPath: resources/bin and ../bin; no cwd', () => {
   const where = {
     platform: 'darwin',
     env: { ORCA_CLI_COMMAND: '/env/orca', ORCA_CLI_BIN_DIR: '/bindir' },
@@ -188,7 +188,7 @@ test('orcaCliCandidates: env, resourcesPath, от execPath — resources/bin и 
   assert.ok(!orcaCliCandidates({ env: {} }).some((p) => p.startsWith(path.join(process.cwd(), 'bin'))));
 });
 
-test('orcaCliBin: первый существующий абсолютный кандидат; .cmd пропускается', () => {
+test('orcaCliBin: the first existing absolute candidate; .cmd is skipped', () => {
   const have = new Set(['/env/orca', '/bindir/orca', '/res/bin/orca']);
   const exists = (p) => have.has(p);
   const base = { platform: 'darwin', exists, resourcesPath: '/res', execPath: null };
@@ -201,7 +201,7 @@ test('orcaCliBin: первый существующий абсолютный к�
     '/bindir/orca',
   );
   assert.equal(orcaCliBin({ ...base, env: {} }), '/res/bin/orca');
-  assert.equal(orcaCliBin({ ...base, env: { ORCA_CLI_COMMAND: 'orca' }, resourcesPath: null }), null, 'не абсолютный');
+  assert.equal(orcaCliBin({ ...base, env: { ORCA_CLI_COMMAND: 'orca' }, resourcesPath: null }), null, 'not absolute');
   assert.equal(
     orcaCliBin({
       platform: 'win32',
@@ -214,7 +214,7 @@ test('orcaCliBin: первый существующий абсолютный к�
   );
 });
 
-test('cliArgs: массив без shell, колонка только со строкой', () => {
+test('cliArgs: an array without a shell, a column only together with a line', () => {
   assert.deepEqual(cliArgs('/w/a b.ts', '/w', 12, 5), [
     'file',
     'open',
@@ -239,7 +239,7 @@ test('cliArgs: массив без shell, колонка только со ст�
   ]);
 });
 
-test('openFrame: CLI открывает на строке, аргументы — массивом', async (t) => {
+test('openFrame: the CLI opens at a line, arguments as an array', async (t) => {
   const root = await tempDir(t);
   await touch(root, 'worker/open-frame.mjs');
   const { orca, calls } = fakeOrca(root);
@@ -264,7 +264,7 @@ test('openFrame: CLI открывает на строке, аргументы �
   assert.deepEqual(JSON.parse(JSON.stringify(res)), res);
 });
 
-test('openFrame: невалидные lineNo/colNo не уходят в CLI', async (t) => {
+test('openFrame: invalid lineNo/colNo do not reach the CLI', async (t) => {
   const root = await tempDir(t);
   await touch(root, 'a.ts');
   const { orca } = fakeOrca(root);
@@ -284,7 +284,7 @@ test('openFrame: невалидные lineNo/colNo не уходят в CLI', as
   assert.ok(!args.includes('--line') && !args.includes('--column'));
 });
 
-test('openFrame: CLI нет или упал → editor.open без строки', async (t) => {
+test('openFrame: no CLI or it failed → editor.open without a line', async (t) => {
   const root = await tempDir(t);
   await touch(root, 'src/a.ts');
   for (const deps of [
@@ -306,7 +306,7 @@ test('openFrame: CLI нет или упал → editor.open без строки'
   }
 });
 
-test('openFrame: editor.open упал или его нет → [file_open_failed]', async (t) => {
+test('openFrame: editor.open failed or is missing → [file_open_failed]', async (t) => {
   const root = await tempDir(t);
   await touch(root, 'a.ts');
   await assert.rejects(openFrame(fakeOrca(root, { editorFails: true }).orca, { filename: 'a.ts' }, { bin: null }), {
@@ -318,9 +318,9 @@ test('openFrame: editor.open упал или его нет → [file_open_failed
   });
 });
 
-test('openFrame: not_found и no_workspace — ответом, не ошибкой', async (t) => {
+test('openFrame: not_found and no_workspace are returned as a response, not an error', async (t) => {
   const root = await tempDir(t);
-  const exec = async () => assert.fail('CLI не должен вызываться');
+  const exec = async () => assert.fail('the CLI must not be called');
   assert.deepEqual(await openFrame(fakeOrca(root).orca, { filename: 'nope.ts' }, { bin: '/orca', exec }), {
     opened: false,
     reason: 'not_found',
@@ -331,9 +331,9 @@ test('openFrame: not_found и no_workspace — ответом, не ошибко
   });
 });
 
-test('openFrame: относительный или несуществующий корень workspace → no_workspace', async (t) => {
+test('openFrame: a relative or nonexistent workspace root → no_workspace', async (t) => {
   const root = await tempDir(t);
-  const exec = async () => assert.fail('CLI не должен вызываться');
+  const exec = async () => assert.fail('the CLI must not be called');
   for (const wsPath of ['tests', path.join(root, 'gone')]) {
     assert.deepEqual(
       await openFrame(fakeOrca(wsPath).orca, { filename: 'open-frame.test.mjs' }, { bin: '/orca', exec }),
@@ -345,7 +345,7 @@ test('openFrame: относительный или несуществующий 
   }
 });
 
-test('openFrame: workspace на другом хосте — [workspace_remote], текст не только про таб', async (t) => {
+test('openFrame: workspace on another host gives [workspace_remote], the text is not only about the tab', async (t) => {
   const root = await tempDir(t);
   await touch(root, 'a.ts');
   await assert.rejects(openFrame(fakeOrca(root, { hostId: 'ssh:box' }).orca, { filename: 'a.ts' }, { bin: null }), {
@@ -357,7 +357,7 @@ test('openFrame: workspace на другом хосте — [workspace_remote], 
   assert.match(ru.error.workspace_remote, /файлы/);
 });
 
-test('registerFrame: хендлер frame.open', async () => {
+test('registerFrame: the frame.open handler', async () => {
   const names = [];
   registerFrame({}, (name) => names.push(name));
   assert.deepEqual(names, [REQUESTS.frameOpen]);

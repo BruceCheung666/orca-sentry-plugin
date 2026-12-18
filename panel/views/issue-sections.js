@@ -5,16 +5,16 @@ import { crumbRow } from './crumbs.js';
 import { errCode, errText } from '../core/errors.js';
 import { frameFile } from './frame-open.js';
 
-// null-дату Intl отформатировал бы как 1970 год.
+// Intl would format a null date as the year 1970.
 export const when = (iso, fmt = relTime) => (iso ? fmt(iso) : '—');
 
-// 404 в карточке — не «проверьте URL/org» (подключение рабочее): issue удалена, событие вне срока хранения.
+// A 404 in the card does not mean "check the URL/org" (the connection works): the issue was deleted, the event is past retention.
 export const cardErrText = (e, notFoundKey) => (errCode(e) === 'sentry_not_found' ? t(notFoundKey) : errText(e));
 
-// Известное значение — перевод, неизвестное (новый статус Sentry) — как есть.
+// A known value gets a translation, an unknown one (a new Sentry status) is shown as is.
 export const enumLabel = (group, v) => (v && tExists(`card.${group}.${v}`) ? t(`card.${group}.${v}`) : v || '');
 
-// Свёрнутые секции — store card (ctx.stores.card.closed): переживают переход между событиями и issues.
+// Collapsed sections live in the card store (ctx.stores.card.closed): they survive moving between events and issues.
 const withKey = (closed, key, open) => {
   const has = closed.includes(key);
   return open ? (has ? closed.filter((k) => k !== key) : closed) : has ? closed : [...closed, key];
@@ -85,7 +85,7 @@ function frameRow(env, f, open) {
   );
 }
 
-// Цепочка системных кадров — одна свёрнутая строка «N system frames»; кадры строятся при первом раскрытии.
+// A chain of system frames is one collapsed "N system frames" row; the frames are built on first expand.
 function systemGroup(env, frames) {
   const list = h('div', { class: 'frame-group-list', hidden: true });
   const btn = h(
@@ -111,7 +111,7 @@ function systemGroup(env, frames) {
 }
 
 function framesList(env, frames) {
-  // Нет ни одного in-app кадра — группировать нечего, показываем все (как Sentry).
+  // No in-app frame at all — nothing to group, show them all (like Sentry).
   const grouped = frames.some((f) => f.inApp);
   const out = [];
   let run = [];
@@ -148,13 +148,13 @@ function stackBlock(env, title, value, unhandled, frames) {
   );
 }
 
-/** env: { ctx, connectionId } — store card для секций, подключение для «открыть в редакторе». */
+/** env: { ctx, connectionId } — the card store for sections, the connection for "open in editor". */
 export function stackSection(env, ev) {
   const values = ev.exception?.values ?? [];
   const blocks = values.map((v) =>
     stackBlock(env, v.type || t('card.stacktrace'), v.value, v.mechanism?.handled === false, v.frames),
   );
-  // Без стека в исключении — стек упавшего/текущего потока (native, JVM).
+  // No stack in the exception — the stack of the crashed/current thread (native, JVM).
   if (!values.some((v) => v.frames.length > 0)) {
     const th = (ev.threads?.values ?? []).find((x) => (x.crashed || x.current) && x.frames.length > 0);
     if (th) {

@@ -8,7 +8,7 @@ import { FakeNode } from './helpers/fake-dom.mjs';
 import { FakeEl, installFakePage } from './helpers/fake-page.mjs';
 
 const { doc, slots } = installFakePage();
-// Часовой gcTime списка: таймеры сборки мусора query-core не должны держать процесс теста.
+// One-hour list gcTime: query-core garbage-collection timers must not keep the test process alive.
 const realSetTimeout = globalThis.setTimeout;
 globalThis.setTimeout = (fn, ms, ...rest) => {
   const timer = realSetTimeout(fn, ms, ...rest);
@@ -17,7 +17,7 @@ globalThis.setTimeout = (fn, ms, ...rest) => {
   }
   return timer;
 };
-// Каталоги переводов в исходниках пустые — t() предупреждает о ключах (и возвращает ключ).
+// The translation catalogs in the sources are empty — t() warns about keys (and returns the key).
 console.warn = () => {};
 const toastsEl = new FakeEl('div');
 doc.querySelector = (sel) => (sel === '#toasts' ? toastsEl : null);
@@ -66,7 +66,7 @@ const issueOf = (id, extra = {}) => ({
 });
 const page = (ids, next = null, extra = {}) => ({ items: ids.map((id) => issueOf(id, extra)), next });
 
-// Списки и kit'ы гасятся в конце файла (сначала списки).
+// Lists and kits are shut down at the end of the file (lists first).
 const kits = [];
 const views = [];
 after(() => {
@@ -79,15 +79,15 @@ after(() => {
 });
 
 /**
- * ctx на настоящем kit с подменой транспорта. handlers[имя](вход, номер вызова этого имени) → ответ или throw/Promise.
- * Справочники по умолчанию — проекты и окружения; события воркера — через bus.emit(имя, payload).
+ * ctx on a real kit with a stubbed transport. handlers[name](input, call number of this name) → a response or throw/Promise.
+ * Lookups by default are projects and environments; worker events go through bus.emit(name, payload).
  */
 function setup(handlers = {}, kitOptions = {}) {
   const calls = [];
   const toasts = [];
   const listeners = new Map();
   const bus = {
-    // У window.orca.plugin.on отписки может не быть (ADR 0014 п. 5) — как у Orca, возвращаем undefined.
+    // window.orca.plugin.on may have no unsubscribe (ADR 0014 item 5) — as in Orca, we return undefined.
     on: (name, fn) => {
       listeners.set(name, [...(listeners.get(name) ?? []), fn]);
     },
@@ -125,7 +125,7 @@ function setup(handlers = {}, kitOptions = {}) {
   return { ctx, calls, toasts, query, bus };
 }
 
-// Подключение панели — из кеша connections.list (currentConn): события и действия сверяют с ним connectionId.
+// The panel's connection comes from the connections.list cache (currentConn): events and actions check connectionId against it.
 const seedConns = (ctx) => ctx.query.client.setQueryData(keys.connections(), { connections: [CONN], activeId: 'c1' });
 
 const reset = () => {
@@ -143,7 +143,7 @@ const rowIds = (view) => view.$$('.issue').map((r) => r.attrs['data-id']);
 const setFilters = (ctx, patch) =>
   ctx.stores.list.set((s) => ({ filters: { ...s.filters, ...patch } }), 'test/filters');
 
-test('queries: ключ списка — имя хендлера и вход как у запроса; курсор в ключе нет; префикс подключения находит все списки', () => {
+test('queries: the list key is the handler name plus the request input; the cursor is not in the key; the connection prefix finds all lists', () => {
   assert.deepEqual(keys.issues('c1', { ...DEFAULT_FILTERS, project: '7', environment: 'prod' }), [
     REQ.issuesList,
     {
@@ -156,7 +156,7 @@ test('queries: ключ списка — имя хендлера и вход к�
     },
   ]);
   const empty = keys.issues('c1', { ...DEFAULT_FILTERS, query: '' }).at(1);
-  assert.equal(empty.query, '', 'пустой поиск — не «без поля»: воркер подставил бы is:unresolved');
+  assert.equal(empty.query, '', 'an empty search is not "no field": the worker would substitute is:unresolved');
   assert.deepEqual([empty.project, empty.environment], [[], []]);
   assert.deepEqual(keys.issuesOf('c1'), [REQ.issuesList, { connectionId: 'c1' }]);
   assert.deepEqual(keys.projects('c1'), [REQ.projectsList, { connectionId: 'c1' }]);
@@ -164,7 +164,7 @@ test('queries: ключ списка — имя хендлера и вход к�
   assert.equal(timeoutOf(REQ.issuesList), 20000);
 });
 
-test('queries: listItems — id на стыке страниц один раз; mapListRows не трогает строки, которые fn вернула без изменений', () => {
+test('queries: listItems — an id at the page seam appears once; mapListRows does not touch rows that fn returned unchanged', () => {
   const a = issueOf('1');
   const b = issueOf('2');
   const data = {
@@ -179,7 +179,7 @@ test('queries: listItems — id на стыке страниц один раз; 
     ['1', '2', '3'],
   );
   const mapped = mapListRows(data, (row) => (row.id === '3' ? { ...row, status: 'resolved' } : row));
-  assert.equal(mapped.pages[0].items[0], a, 'неизменённая строка — тот же объект');
+  assert.equal(mapped.pages[0].items[0], a, 'an unchanged row is the same object');
   assert.equal(mapped.pages[1].items[1].status, 'resolved');
   assert.equal(mapped.pageParams, data.pageParams);
   assert.equal(
@@ -188,25 +188,25 @@ test('queries: listItems — id на стыке страниц один раз; 
   );
 });
 
-test('IssueList: скелет до ответа, затем строки; запрос идёт с фильтрами по умолчанию и таймаутом списка; ключи шапки опубликованы', async () => {
+test('IssueList: a skeleton before the response, then rows; the request goes with the default filters and the list timeout; the header keys are published', async () => {
   reset();
   const gate = deferred();
   const { ctx, calls } = setup({ [REQ.issuesList]: () => gate.promise });
   const view = show(ctx);
   assert.equal(view.slotName, 'main');
-  assert.equal(view.$$('.issue-skel').length, 6, 'скелет до ответа');
+  assert.equal(view.$$('.issue-skel').length, 6, 'a skeleton before the response');
   assert.deepEqual(ctx.stores.ui.get().refreshKeys.main, [keys.issuesOf('c1')]);
   gate.resolve(page(['1', '2', '3']));
   await tick();
   assert.deepEqual(rowIds(view), ['1', '2', '3']);
   assert.equal(view.$$('.issue-skel').length, 0);
-  assert.equal(view.$('.more-row'), null, 'следующей страницы нет — «Ещё» не показано');
+  assert.equal(view.$('.more-row'), null, 'no next page — "More" is not shown');
   assert.deepEqual(listCalls(calls), [[REQ.issuesList, keys.issues('c1', DEFAULT_FILTERS).at(1), 20000]]);
   view.destroy();
-  assert.deepEqual(ctx.stores.ui.get().refreshKeys.main, [], 'ключи сняты при уходе');
+  assert.deepEqual(ctx.stores.ui.get().refreshKeys.main, [], 'the keys are removed on leaving');
 });
 
-test('IssueList: справочники — опции селектов из projects.list/environments.list; сбой справочника — подсказка в title, фильтр не сбрасывается', async () => {
+test('IssueList: lookups — select options from projects.list/environments.list; a lookup failure — a hint in title, the filter is not reset', async () => {
   reset();
   const { ctx } = setup({ [REQ.environmentsList]: () => Promise.reject(fail('network_error', 'down')) });
   ctx.stores.list.set({ connectionId: 'c1', filters: { ...DEFAULT_FILTERS, environment: 'staging' } });
@@ -223,12 +223,12 @@ test('IssueList: справочники — опции селектов из pro
       ['', 'issues.allEnvironments'],
       ['staging', 'staging'],
     ],
-    'выбранное значение, которого нет в справочнике, остаётся опцией',
+    'a selected value that is not in the lookup stays an option',
   );
-  assert.equal(view.selects.project.title, 'issues.lookupFailed', 'сбой одного справочника — подсказка на обоих');
+  assert.equal(view.selects.project.title, 'issues.lookupFailed', 'one lookup failure — a hint on both');
 });
 
-test('IssueList: смена фильтра — прежний список на месте до ответа; запоздавший ответ прежнего ключа ложится в его кеш и не показывается', async () => {
+test('IssueList: a filter change — the previous list stays until the response; a late response of the previous key goes into its cache and is not shown', async () => {
   reset();
   const gates = { x: deferred(), y: deferred() };
   const { ctx, query } = setup({
@@ -240,21 +240,25 @@ test('IssueList: смена фильтра — прежний список на 
   setFilters(ctx, { query: 'x' });
   setFilters(ctx, { query: 'y' });
   await tick();
-  assert.deepEqual(rowIds(view), ['1', '2'], 'до ответа — прежний список (без скелета и без пустого экрана)');
+  assert.deepEqual(
+    rowIds(view),
+    ['1', '2'],
+    'before the response — the previous list (no skeleton and no empty screen)',
+  );
   gates.y.resolve(page(['30', '31']));
   await tick();
   assert.deepEqual(rowIds(view), ['30', '31']);
   gates.x.resolve(page(['20']));
   await tick();
-  assert.deepEqual(rowIds(view), ['30', '31'], 'поздний ответ x не перекрыл y');
+  assert.deepEqual(rowIds(view), ['30', '31'], 'the late x response did not override y');
   assert.deepEqual(
     listItems(query.get(keys.issues('c1', { ...DEFAULT_FILTERS, query: 'x' }))).map((i) => i.id),
     ['20'],
-    'ответ x — в кеше своего ключа',
+    'the x response is in the cache under its own key',
   );
 });
 
-test('IssueList: поиск — Enter применяет сразу и один раз, тот же текст запроса не шлёт; select проекта меняет ключ', async () => {
+test('IssueList: search — Enter applies at once and only once, the same query text is not sent; the project select changes the key', async () => {
   reset();
   const { ctx, calls } = setup();
   const view = show(ctx);
@@ -263,11 +267,11 @@ test('IssueList: поиск — Enter применяет сразу и один 
   search.value = '  level:error ';
   search.emit('keydown', { key: 'Enter', preventDefault() {} });
   await tick();
-  assert.equal(ctx.stores.list.get().filters.query, 'level:error', 'обрезан и записан в store');
+  assert.equal(ctx.stores.list.get().filters.query, 'level:error', 'trimmed and written to the store');
   assert.equal(listCalls(calls).length, 2);
   search.emit('keydown', { key: 'Enter', preventDefault() {} });
   await tick();
-  assert.equal(listCalls(calls).length, 2, 'тот же поиск — запроса нет');
+  assert.equal(listCalls(calls).length, 2, 'the same search — no request');
   view.selects.project.value = '7';
   view.selects.project.emit('change');
   await tick();
@@ -275,7 +279,7 @@ test('IssueList: поиск — Enter применяет сразу и один 
   view.destroy();
 });
 
-test('IssueList: «Ещё» — следующая страница по курсору склеивается, id на стыке не дублируется, кнопка блокируется на время запроса', async () => {
+test('IssueList: "More" — the next page by cursor is appended, an id at the seam is not duplicated, the button is blocked while the request is in flight', async () => {
   reset();
   const gate = deferred();
   const { ctx, calls } = setup({
@@ -284,21 +288,21 @@ test('IssueList: «Ещё» — следующая страница по кур�
   const view = show(ctx);
   await tick();
   const more = view.$('.more-row');
-  assert.ok(more, 'есть следующая страница — «Ещё»');
+  assert.ok(more, 'there is a next page — "More"');
   more.children[0].emit('click');
   await tick();
-  assert.equal(more.children[0].disabled, true, 'на время запроса кнопка недоступна');
+  assert.equal(more.children[0].disabled, true, 'the button is unavailable while the request is in flight');
   more.children[0].emit('click');
   await tick();
-  assert.equal(listCalls(calls).filter((c) => c[1].cursor).length, 1, 'повторный клик запроса не плодит');
+  assert.equal(listCalls(calls).filter((c) => c[1].cursor).length, 1, 'a repeated click does not spawn requests');
   assert.deepEqual(listCalls(calls).at(-1)[1].cursor, 'p2');
   gate.resolve(page(['3', '4']));
   await tick();
-  assert.deepEqual(rowIds(view), ['1', '2', '3', '4'], 'страница доклеена, дубль 3 один раз');
-  assert.equal(view.$('.more-row'), null, 'страниц больше нет');
+  assert.deepEqual(rowIds(view), ['1', '2', '3', '4'], 'the page is appended, duplicate 3 appears once');
+  assert.equal(view.$('.more-row'), null, 'no more pages');
 });
 
-test('IssueList: ошибка «Ещё» — список остаётся, один тост, кнопка снова доступна', async () => {
+test('IssueList: a "More" error — the list stays, one toast, the button is available again', async () => {
   reset();
   const { ctx, toasts } = setup({
     [REQ.issuesList]: ({ cursor }) => {
@@ -312,12 +316,12 @@ test('IssueList: ошибка «Ещё» — список остаётся, од
   await tick();
   view.$('.more-row').children[0].emit('click');
   await tick();
-  assert.deepEqual(rowIds(view), ['1', '2'], 'прежние строки на месте');
+  assert.deepEqual(rowIds(view), ['1', '2'], 'the previous rows are in place');
   assert.deepEqual(toasts, [['[sentry_unavailable] down', 'error']]);
   assert.equal(view.$('.more-row').children[0].disabled, false);
 });
 
-test('IssueList: смена фильтра во время «Ещё» — страница старого ключа в новый список не доклеивается', async () => {
+test('IssueList: a filter change during "More" — a page of the old key is not appended to the new list', async () => {
   reset();
   const more = deferred();
   const { ctx, query } = setup({
@@ -337,15 +341,15 @@ test('IssueList: смена фильтра во время «Ещё» — стр
   assert.deepEqual(rowIds(view), ['50']);
   more.resolve(page(['9']));
   await tick();
-  assert.deepEqual(rowIds(view), ['50'], 'ответ «Ещё» прежнего ключа не доклеился');
+  assert.deepEqual(rowIds(view), ['50'], 'the "More" response of the previous key was not appended');
   assert.deepEqual(
     listItems(query.get(keys.issues('c1', DEFAULT_FILTERS))).map((i) => i.id),
     ['1', '2', '9'],
-    'он лёг в кеш прежнего ключа',
+    'it went into the cache of the previous key',
   );
 });
 
-test('IssueList: ошибка первого запроса — экран ошибки с «Повторить» (и подсказкой scopes на 403); повтор перечитывает', async () => {
+test('IssueList: first request error — an error screen with "Retry" (and a scopes hint on 403); the retry re-reads', async () => {
   reset();
   const { ctx, calls } = setup({
     [REQ.issuesList]: (_input, n) => {
@@ -359,14 +363,14 @@ test('IssueList: ошибка первого запроса — экран ош�
   await tick();
   assert.equal(view.$$('.issue').length, 0);
   assert.ok(view.$('.empty').text.includes('[sentry_forbidden] denied'));
-  assert.ok(view.$('.hint'), 'подсказка про scopes');
+  assert.ok(view.$('.hint'), 'the scopes hint');
   view.$('.empty').querySelector('.btn').emit('click');
   await tick();
   assert.equal(listCalls(calls).length, 2);
   assert.deepEqual(rowIds(view), ['1']);
 });
 
-test('IssueList: ошибка повторного запроса при данных — старый список остаётся, один тост (не на каждую перерисовку)', async () => {
+test('IssueList: a repeated request error with data — the old list stays, one toast (not on every redraw)', async () => {
   reset();
   const { ctx, toasts, query } = setup({
     [REQ.issuesList]: (_input, n) => {
@@ -380,15 +384,15 @@ test('IssueList: ошибка повторного запроса при дан�
   await tick();
   await ctx.query.refetch(keys.issuesOf('c1'));
   await tick();
-  assert.deepEqual(rowIds(view), ['1', '2'], 'старый список остался');
-  assert.equal(view.$$('.empty').length, 0, 'экрана ошибки нет');
+  assert.deepEqual(rowIds(view), ['1', '2'], 'the old list remained');
+  assert.equal(view.$$('.empty').length, 0, 'no error screen');
   assert.deepEqual(toasts, [['[network_error] down', 'error']]);
   query.set(keys.issuesOf('c1'), (old) => mapListRows(old, (r) => (r.id === '2' ? { ...r, hasSeen: true } : r)));
   await tick();
-  assert.equal(toasts.length, 1, 'правка кеша не повторяет тост');
+  assert.equal(toasts.length, 1, 'a cache edit does not repeat the toast');
 });
 
-test('IssueList: пустой список — сообщение; пустой ответ после непустого заменяет строки', async () => {
+test('IssueList: an empty list — a message; an empty response after a non-empty one replaces the rows', async () => {
   reset();
   const { ctx } = setup({ [REQ.issuesList]: ({ query: q }) => (q === 'none' ? page([]) : page(['1'])) });
   const view = show(ctx);
@@ -397,10 +401,10 @@ test('IssueList: пустой список — сообщение; пустой 
   setFilters(ctx, { query: 'none' });
   await tick();
   assert.deepEqual(rowIds(view), []);
-  assert.ok(view.$('.empty'), 'сообщение «пусто»');
+  assert.ok(view.$('.empty'), 'the "empty" message');
 });
 
-test('IssueList: действие над issue меняет только свою строку — остальные узлы остаются теми же (фокус и выделение целы)', async () => {
+test('IssueList: an action on an issue changes only its own row — the other nodes stay the same (focus and selection are intact)', async () => {
   reset();
   const { ctx, query } = setup();
   const view = show(ctx);
@@ -411,12 +415,12 @@ test('IssueList: действие над issue меняет только сво�
   const after = view.$$('.issue');
   assert.equal(after[0], before[0]);
   assert.equal(after[2], before[2]);
-  assert.notEqual(after[1], before[1], 'изменённая строка — новый узел на том же месте');
-  assert.equal(after[1].cls.includes('closed'), true, 'решённая — зачёркнута');
+  assert.notEqual(after[1], before[1], 'the changed row is a new node in the same place');
+  assert.equal(after[1].cls.includes('closed'), true, 'the resolved one is struck through');
   assert.deepEqual(rowIds(view), ['1', '2', '3']);
 });
 
-test('IssueList: клик по строке — selectedId и прокрутка в store list, маршрут issue, подключение карточки; «Назад» — кеш без запроса, прокрутка и выбор вернулись', async () => {
+test('IssueList: a row click — selectedId and scroll go to the list store, the issue route, the card connection; "Back" — the cache without a request, scroll and selection are restored', async () => {
   reset();
   const { ctx, calls } = setup();
   const view = show(ctx);
@@ -427,7 +431,7 @@ test('IssueList: клик по строке — selectedId и прокрутка
   assert.equal(ctx.router.current.params.id, '1');
   assert.equal(ctx.stores.card.get().connectionId, 'c1');
   assert.deepEqual([ctx.stores.list.get().selectedId, ctx.stores.list.get().scroll], ['1', 240]);
-  assert.equal(view.$('.issue').classList.contains('selected'), true, 'строка отмечена');
+  assert.equal(view.$('.issue').classList.contains('selected'), true, 'the row is marked');
   assert.equal(view.$$('.selected').length, 1);
 
   view.destroy();
@@ -435,14 +439,14 @@ test('IssueList: клик по строке — selectedId и прокрутка
   slots.main.scrollTop = 0;
   ctx.router.back();
   const back = show(ctx);
-  assert.deepEqual(rowIds(back), ['1', '2', '3'], 'список из кеша сразу, без скелета');
-  assert.equal(slots.main.scrollTop, 240, 'прокрутка восстановлена');
+  assert.deepEqual(rowIds(back), ['1', '2', '3'], 'the list comes from the cache at once, without a skeleton');
+  assert.equal(slots.main.scrollTop, 240, 'the scroll is restored');
   assert.equal(back.$('.selected').attrs['data-id'], '1');
   await tick();
-  assert.equal(listCalls(calls).length, 1, 'свежий кеш (staleTime) — перезагрузки нет');
+  assert.equal(listCalls(calls).length, 1, 'a fresh cache (staleTime) — no reload');
 });
 
-test('IssueList: уход со списка сохраняет прокрутку слота в store (track при destroy)', async () => {
+test('IssueList: leaving the list saves the slot scroll to the store (track on destroy)', async () => {
   reset();
   const { ctx } = setup();
   const view = show(ctx);
@@ -452,7 +456,7 @@ test('IssueList: уход со списка сохраняет прокрутк�
   assert.equal(ctx.stores.list.get().scroll, 77);
 });
 
-test('IssueList: другое подключение — фильтры, выбор, прокрутка и счётчик «N new» сброшены; то же подключение — сохранены', async () => {
+test('IssueList: another connection — filters, selection, scroll and the "N new" counter are reset; the same connection — preserved', async () => {
   reset();
   const { ctx } = setup();
   ctx.stores.list.set({ connectionId: 'c1', selectedId: '2', scroll: 50, filters: { ...DEFAULT_FILTERS, query: 'q' } });
@@ -461,7 +465,7 @@ test('IssueList: другое подключение — фильтры, выб�
   assert.deepEqual(
     [ctx.stores.list.get().selectedId, ctx.stores.list.get().filters.query, ctx.stores.notify.get().unseen],
     ['2', 'q', 3],
-    'то же подключение — как было',
+    'the same connection — as it was',
   );
   show(ctx, 'c2').destroy();
   const s = ctx.stores.list.get();
@@ -471,7 +475,7 @@ test('IssueList: другое подключение — фильтры, выб�
   );
 });
 
-test('IssueList: гонка подключений — ответы c1 и c2 в разном порядке, показан список текущего; ключи разные', async () => {
+test('IssueList: connection race — the c1 and c2 responses in a different order, the current one is shown; the keys differ', async () => {
   reset();
   const gates = { c1: deferred(), c2: deferred() };
   const { ctx } = setup({ [REQ.issuesList]: ({ connectionId }) => gates[connectionId].promise });
@@ -486,60 +490,60 @@ test('IssueList: гонка подключений — ответы c1 и c2 в 
   assert.deepEqual(ctx.stores.ui.get().refreshKeys.main, [keys.issuesOf('c2')]);
 });
 
-test('IssueList: кнопка шапки — крутится по запросам списка, клик перечитывает активный список (refreshKeys)', async () => {
+test('IssueList: the header button spins on list requests, a click re-reads the active list (refreshKeys)', async () => {
   reset();
   const gate = deferred();
   const { ctx, calls } = setup({ [REQ.issuesList]: (_i, n) => (n === 1 ? page(['1']) : gate.promise) });
   const header = new Header(ctx, { tools: () => null }).mount(slots.header);
   show(ctx);
   await tick();
-  assert.ok(header.$('.refresh-btn'), 'ключи списка → кнопка');
+  assert.ok(header.$('.refresh-btn'), 'the list keys → the button');
   assert.equal(header.$('.spin'), null);
   header.$('.refresh-btn').emit('click');
   await tick();
-  assert.equal(listCalls(calls).length, 2, 'клик — перезапрос');
-  assert.ok(header.$('.spin'), 'пока запрос идёт — крутится');
+  assert.equal(listCalls(calls).length, 2, 'a click — a re-request');
+  assert.ok(header.$('.spin'), 'while the request is in flight — spinning');
   gate.resolve(page(['1', '2']));
   await tick();
   assert.equal(header.$('.spin'), null);
 });
 
-test('IssueList: «N new» — клик перезапрашивает списки подключения (invalidate), счётчик сбрасывается свежей загрузкой', async () => {
+test('IssueList: "N new" — a click re-requests the connection lists (invalidate), the counter is reset by a fresh load', async () => {
   reset();
   const { ctx, calls } = setup({
     [REQ.issuesList]: (_i, n) => page(n === 1 ? ['1'] : ['9', '1']),
   });
-  ctx.stores.list.set({ connectionId: 'c1' }); // то же подключение — счётчик при монтировании не сбрасывается
+  ctx.stores.list.set({ connectionId: 'c1' }); // the same connection — the counter is not reset on mount
   ctx.stores.notify.set({ unseen: 2 });
   const view = show(ctx);
   const badge = view.$('.badge');
-  assert.ok(badge, 'бейдж «N new» нарисован баром');
+  assert.ok(badge, 'the "N new" badge is drawn by the bar');
   await tick();
-  assert.equal(ctx.stores.notify.get().unseen, 0, 'первая загрузка списка учла «N new»');
+  assert.equal(ctx.stores.notify.get().unseen, 0, 'the first list load accounted for "N new"');
   assert.equal(listCalls(calls).length, 1);
   badge.emit('click');
   await tick();
-  assert.equal(listCalls(calls).length, 2, 'клик по бейджу — перезапрос активного списка');
+  assert.equal(listCalls(calls).length, 2, 'a badge click — a re-request of the active list');
   assert.deepEqual(rowIds(view), ['9', '1']);
 });
 
-test('IssueList: свежая загрузка при открытом списке тоже сбрасывает «N new»; показ кеша при монтировании — нет', async () => {
+test('IssueList: a fresh load with the list open also resets "N new"; showing the cache on mount does not', async () => {
   reset();
   const { ctx } = setup();
   ctx.stores.list.set({ connectionId: 'c1' });
   show(ctx);
   await tick();
-  ctx.stores.notify.set({ unseen: 4 }); // пришло от поллера, пока список открыт
+  ctx.stores.notify.set({ unseen: 4 }); // came from the poller while the list is open
   await ctx.query.refetch(keys.issuesOf('c1'));
   await tick();
   assert.equal(ctx.stores.notify.get().unseen, 0);
   ctx.stores.notify.set({ unseen: 4 });
-  show(ctx); // кеш свежий (staleTime) — данных новее нет
+  show(ctx); // the cache is fresh (staleTime) — there is no newer data
   await tick();
-  assert.equal(ctx.stores.notify.get().unseen, 4, 'кеш при монтировании «N new» не сбрасывает');
+  assert.equal(ctx.stores.notify.get().unseen, 4, 'the cache on mount does not reset "N new"');
 });
 
-test('issues.changed через kit.onEvent: чужие правки подменяют поля действий в строках списка; свои id и занятые пропускаются', async () => {
+test('issues.changed via kit.onEvent: foreign edits replace the action fields in list rows; own ids and busy ones are skipped', async () => {
   reset();
   const { ctx, calls, bus } = setup({
     [REQ.issuesGet]: ({ id }) => issueOf(id, { status: 'resolved', substatus: null, title: 'Not a list field' }),
@@ -552,41 +556,49 @@ test('issues.changed через kit.onEvent: чужие правки подме�
   bus.emit('issues.changed', { ids: ['2'], connectionId: 'c1' });
   await tick();
   assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 1);
-  assert.equal(view.$$('.issue')[1].cls.includes('closed'), true, 'строка 2 обновлена');
+  assert.equal(view.$$('.issue')[1].cls.includes('closed'), true, 'row 2 is updated');
   assert.equal(view.$$('.issue')[0].cls.includes('closed'), false);
   const listBefore = calls.filter((c) => c[0] === REQ.issuesList).length;
   bus.emit('issues.changed', { fresh: 2, checkedAt: 5 });
   bus.emit('issues.changed', { ids: ['3'], connectionId: 'other' });
   await tick();
-  assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 1, 'поллер и чужое подключение — без чтения');
-  assert.equal(calls.filter((c) => c[0] === REQ.issuesList).length, listBefore, 'поллер список не перезапрашивает');
-  assert.deepEqual(ctx.stores.notify.get(), { checkedAt: 5, unseen: 2 }, '{ fresh } меняет только store notify');
+  assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 1, 'the poller and a foreign connection — no read');
+  assert.equal(
+    calls.filter((c) => c[0] === REQ.issuesList).length,
+    listBefore,
+    'the poller does not re-request the list',
+  );
+  assert.deepEqual(ctx.stores.notify.get(), { checkedAt: 5, unseen: 2 }, '{ fresh } changes only the notify store');
 
-  actionsFor(ctx).resolve(['3'], null, 'c1'); // зависает: id занят, и событие с ним пропускается
+  actionsFor(ctx).resolve(['3'], null, 'c1'); // hangs: the id is busy, and an event with it is skipped
   await tick();
   bus.emit('issues.changed', { ids: ['3'], connectionId: 'c1' });
   bus.emit('issues.changed', { ids: ['3'], connectionId: 'c1' });
   await tick();
-  assert.equal(calls.filter((c) => c[0] === REQ.issuesGet).length, 1, 'пока по id идёт действие — не читается');
+  assert.equal(
+    calls.filter((c) => c[0] === REQ.issuesGet).length,
+    1,
+    'while an action on the id is in flight — not read',
+  );
 });
 
-test('viewIssues: описание списка для подключения; нет подключений — экран подключений; ошибка connections.list — «Повторить»', async () => {
+test('viewIssues: the list description for a connection; no connections — the connections screen; a connections.list error — "Retry"', async () => {
   reset();
   const { ctx } = setup({ [REQ.connectionsList]: () => ({ connections: [CONN], activeId: 'c1' }) });
   const out = await viewIssues(ctx);
   assert.deepEqual([out.Cls, out.props], [IssueList, { connectionId: 'c1' }]);
   assert.deepEqual(currentConn(ctx), CONN);
   const fresh = await viewIssues(ctx, { connections: [CONN], activeId: 'c1' });
-  assert.equal(fresh.props.connectionId, 'c1', 'данные раскладки (таб) принимаются как есть');
+  assert.equal(fresh.props.connectionId, 'c1', 'the layout data (tab) is accepted as is');
 
   const broken = setup({ [REQ.connectionsList]: () => Promise.reject(fail('network_error', 'нет связи')) });
   const failed = await viewIssues(broken.ctx);
   assert.equal(failed.Cls, Notice);
   assert.ok(failed.props.text.includes('нет связи'));
-  assert.equal(typeof failed.props.retry, 'function', '«Повторить» перерисовывает экран маршрута');
+  assert.equal(typeof failed.props.retry, 'function', '"Retry" redraws the route screen');
 });
 
-test('«N new»: правки кеша (действие, откат, issues.changed со строками и без) счётчик не сбрасывают; настоящая загрузка — сбрасывает', async () => {
+test('"N new": cache edits (an action, a rollback, issues.changed with and without rows) do not reset the counter; a real load does', async () => {
   reset();
   const { ctx, query, bus } = setup({
     [REQ.issuesGet]: ({ id }) => issueOf(id, { status: 'resolved', substatus: null }),
@@ -602,23 +614,23 @@ test('«N new»: правки кеша (действие, откат, issues.cha
   await tick();
   const loadedAt = query.client.getQueryState(keys.issues('c1', DEFAULT_FILTERS)).dataUpdatedAt;
   ctx.stores.notify.set({ unseen: 3 });
-  await actionsFor(ctx).resolve(['1'], null, 'c1'); // оптимистичная правка и onSuccess
-  await actionsFor(ctx).resolve(['3'], null, 'c1'); // правка и откат
-  bus.emit('issues.changed', { ids: ['2'], connectionId: 'c1' }); // чужая правка строки
-  bus.emit('issues.changed', { ids: ['999'], connectionId: 'c1' }); // без копий — кеш не трогается
+  await actionsFor(ctx).resolve(['1'], null, 'c1'); // an optimistic edit and onSuccess
+  await actionsFor(ctx).resolve(['3'], null, 'c1'); // an edit and a rollback
+  bus.emit('issues.changed', { ids: ['2'], connectionId: 'c1' }); // a foreign row edit
+  bus.emit('issues.changed', { ids: ['999'], connectionId: 'c1' }); // no copies — the cache is not touched
   await tick(40);
-  assert.equal(ctx.stores.notify.get().unseen, 3, 'правки кеша — не загрузка списка');
+  assert.equal(ctx.stores.notify.get().unseen, 3, 'cache edits are not a list load');
   assert.equal(
     query.client.getQueryState(keys.issues('c1', DEFAULT_FILTERS)).dataUpdatedAt,
     loadedAt,
-    'время загрузки списка сохранено (focus-рефреш не считает его свежее)',
+    'the list load time is preserved (the focus refresh does not count it as fresher)',
   );
   await ctx.query.refetch(keys.issuesOf('c1'));
   await tick();
-  assert.equal(ctx.stores.notify.get().unseen, 0, 'настоящая загрузка сбрасывает');
+  assert.equal(ctx.stores.notify.get().unseen, 0, 'a real load resets it');
 });
 
-test('IssueList: focus окна и показ панели — свежий кеш (< 15 с) не перезапрашивается, устаревший перезапрашивается, скрытая панель — нет', async () => {
+test('IssueList: window focus and panel show — a fresh cache (< 15 s) is not re-requested, a stale one is, a hidden panel does not', async () => {
   reset();
   const win = new FakeNode('window');
   const page = Object.assign(new FakeNode('document'), { visibilityState: 'visible' });
@@ -629,21 +641,21 @@ test('IssueList: focus окна и показ панели — свежий ке
   win.emit('focus');
   page.emit('visibilitychange');
   await tick();
-  assert.equal(listCalls(calls).length, 1, 'кеш свежий — запроса нет');
+  assert.equal(listCalls(calls).length, 1, 'the cache is fresh — no request');
   const realNow = Date.now;
   Date.now = () => realNow() + 20000;
   try {
     page.visibilityState = 'hidden';
     page.emit('visibilitychange');
     await tick();
-    assert.equal(listCalls(calls).length, 1, 'панель скрыта — запроса нет');
+    assert.equal(listCalls(calls).length, 1, 'the panel is hidden — no request');
     page.visibilityState = 'visible';
     page.emit('visibilitychange');
     await tick();
-    assert.equal(listCalls(calls).length, 2, 'кеш устарел — панель показана, список перезапрошен');
+    assert.equal(listCalls(calls).length, 2, 'the cache is stale — the panel is shown, the list is re-requested');
     win.emit('focus');
     await tick();
-    assert.equal(listCalls(calls).length, 2, 'только что обновлён — повторного запроса нет');
+    assert.equal(listCalls(calls).length, 2, 'just refreshed — no repeated request');
   } finally {
     Date.now = realNow;
   }

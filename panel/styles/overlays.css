@@ -1,6 +1,6 @@
-/* Накладки: тосты, диалоги с формами, меню. Цвета и размеры — из theme.css/tokens.css. */
+/* Overlays: toasts, form dialogs, menus. Colors and sizes come from theme.css/tokens.css. */
 
-/* тосты */
+/* toasts */
 #toasts {
   position: fixed;
   right: 12px;
@@ -47,7 +47,7 @@
   padding: 0;
 }
 
-/* диалоги */
+/* dialogs */
 .overlay {
   position: fixed;
   inset: 0;
@@ -152,7 +152,7 @@ label.check {
   align-items: center;
   gap: 8px;
 }
-/* результат «Проверить» / ошибка сохранения внутри диалога */
+/* "Test" result / save error inside a dialog */
 .dialog-status {
   display: flex;
   align-items: flex-start;
@@ -198,7 +198,7 @@ label.check {
   }
 }
 
-/* меню */
+/* menus */
 .menu {
   position: fixed;
   z-index: var(--z-menu);

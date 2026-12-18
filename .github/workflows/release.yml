@@ -21,7 +21,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.3.12
-      # Релизный коммит под тегом обязан нести собранные страницы панели (ADR 0011, ORC-32).
+      # The release commit under the tag must carry the built panel pages (ADR 0011, ORC-32).
       - name: Built panel pages are committed under the tag
         run: |
           for f in panel/sidebar.html panel/tab-built.html; do

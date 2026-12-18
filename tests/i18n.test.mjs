@@ -24,7 +24,7 @@ const PLURAL = /^(.+)_(zero|one|two|few|many|other)$/;
 const base = (key) => PLURAL.exec(key)?.[1] ?? key;
 const placeholders = (text) => [...text.matchAll(/\{\{\s*(\w+)/g)].map((m) => m[1]);
 
-test('pickLocale: ru/en из BCP-47, остальное и пустое → en', () => {
+test('pickLocale: ru/en from BCP-47, anything else and empty -> en', () => {
   assert.equal(pickLocale('ru-RU'), 'ru');
   assert.equal(pickLocale('ru'), 'ru');
   assert.equal(pickLocale('RU_ru'), 'ru');
@@ -35,14 +35,14 @@ test('pickLocale: ru/en из BCP-47, остальное и пустое → en',
   assert.equal(pickLocale(''), 'en');
 });
 
-test('t: плейсхолдеры {{name}}, {{count, number}}, неизвестный параметр остаётся как есть', () => {
+test('t: placeholders {{name}}, {{count, number}}, an unknown parameter stays as is', () => {
   const { t } = createI18n('en', { en: { a: { hi: 'Hi {{name}}!', n: '{{count, number}} items', x: '{{who}}' } } });
-  assert.equal(t('a.hi', { name: '<b>Bob</b>' }), 'Hi <b>Bob</b>!', 'без экранирования: в DOM только textContent');
+  assert.equal(t('a.hi', { name: '<b>Bob</b>' }), 'Hi <b>Bob</b>!', 'no escaping: only textContent goes into the DOM');
   assert.equal(t('a.n', { count: 1234567 }), '1,234,567 items');
   assert.equal(t('a.x'), '{{who}}');
 });
 
-test('t: нет ключа в ru → берётся en; нет нигде → key и один console.warn на ключ', (ctx) => {
+test('t: key missing in ru -> en is used; missing everywhere -> key and one console.warn per key', (ctx) => {
   const warn = ctx.mock.method(console, 'warn', () => {});
   const { t } = createI18n('ru', { en: { only: { en: 'English' } }, ru: { other: 'Русский' } });
   assert.equal(t('only.en'), 'English');
@@ -54,7 +54,7 @@ test('t: нет ключа в ru → берётся en; нет нигде → ke
   assert.equal(warn.mock.callCount(), 2);
 });
 
-test('плюрализация по Intl.PluralRules: ru 1/2/5/21, en 1/2', () => {
+test('pluralization by Intl.PluralRules: ru 1/2/5/21, en 1/2', () => {
   const ruI = createI18n('ru', catalogs);
   const enI = createI18n('en', catalogs);
   const ruText = (n) => ruI.t('issues.eventsIn24h', { count: n });
@@ -64,10 +64,14 @@ test('плюрализация по Intl.PluralRules: ru 1/2/5/21, en 1/2', () =
   assert.equal(ruText(21), '21 событие за 24 ч');
   assert.equal(enI.t('issues.eventsIn24h', { count: 1 }), '1 event in 24 h');
   assert.equal(enI.t('issues.eventsIn24h', { count: 2 }), '2 events in 24 h');
-  assert.equal(enI.t('issues.eventsTitle', { count: 5 }), 'Events: 5', 'ключ без плюральных форм — по самому ключу');
+  assert.equal(
+    enI.t('issues.eventsTitle', { count: 5 }),
+    'Events: 5',
+    'a key without plural forms is looked up by the key itself',
+  );
 });
 
-test('Intl-форматирование с выбранным языком: числа, даты, относительное время', () => {
+test('Intl formatting with the chosen language: numbers, dates, relative time', () => {
   const now = Date.parse('2026-12-17T10:00:00Z');
   const ago = (s) => new Date(now - s * 1000).toISOString();
   const ruI = createI18n('ru-RU', catalogs);
@@ -85,7 +89,7 @@ test('Intl-форматирование с выбранным языком: чи
   assert.equal(ruI.fmtDate('мусор'), '');
 });
 
-test('каталоги: одинаковые наборы ключей в en и ru с учётом плюральных форм', () => {
+test('catalogs: identical key sets in en and ru, accounting for plural forms', () => {
   assert.deepEqual([...new Set([...en.keys()].map(base))].sort(), [...new Set([...ru.keys()].map(base))].sort());
   const forms = (map, b) =>
     [...map.keys()]
@@ -98,61 +102,61 @@ test('каталоги: одинаковые наборы ключей в en и 
       assert.deepEqual(enForms, ['one', 'other'], `en ${b}: _one/_other`);
       assert.deepEqual(forms(ru, b), ['few', 'many', 'one', 'other'], `ru ${b}: _one/_few/_many/_other`);
     } else {
-      assert.ok(ru.has(b) && en.has(b), `${b}: есть в обоих каталогах`);
+      assert.ok(ru.has(b) && en.has(b), `${b}: present in both catalogs`);
     }
   }
 });
 
-test('каталоги: у пары en/ru одного ключа одинаковые наборы {{плейсхолдеров}}', () => {
+test('catalogs: an en/ru pair of one key has identical sets of {{placeholders}}', () => {
   const ph = (map, b) =>
     [...new Set([...map.entries()].filter(([k]) => base(k) === b).flatMap(([, v]) => placeholders(v)))].sort();
   for (const b of new Set([...en.keys()].map(base))) {
-    assert.deepEqual(ph(ru, b), ph(en, b), `плейсхолдеры ${b}`);
+    assert.deepEqual(ph(ru, b), ph(en, b), `placeholders ${b}`);
   }
   for (const [k, v] of [...en, ...ru]) {
-    assert.equal(typeof v, 'string', `${k}: значение — строка`);
+    assert.equal(typeof v, 'string', `${k}: the value is a string`);
   }
 });
 
-test('каталоги: у каждого кода ошибок воркера есть error.<code> в обоих языках', () => {
+test('catalogs: every worker error code has error.<code> in both languages', () => {
   for (const code of ERROR_CODES) {
     assert.ok(en.has(`error.${code}`), `en error.${code}`);
     assert.ok(ru.has(`error.${code}`), `ru error.${code}`);
   }
   for (const k of en.keys()) {
     if (k.startsWith('error.')) {
-      assert.ok(ERROR_CODES.includes(k.slice(6)), `${k}: код есть в ERROR_CODES`);
+      assert.ok(ERROR_CODES.includes(k.slice(6)), `${k}: the code is in ERROR_CODES`);
     }
   }
 });
 
-// Комментарии вырезаются: в проекте они на русском, а строки интерфейса — только через t().
+// Comments are stripped: only code is checked, and UI strings must go through t() only.
 const stripComments = (code) => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[\s;{}(),])\/\/.*$/gm, '$1');
 
-// Все модули панели из MODULES (tools/build.mjs); i18n.js — отдельный модуль со своими тестами.
-test('модули панели: нет кириллицы вне комментариев; все литеральные ключи t() есть в en', () => {
+// All panel modules from MODULES (tools/build.mjs); i18n.js is a separate module with its own tests.
+test('panel modules: no Cyrillic outside comments; all literal t() keys exist in en', () => {
   const keys = [];
   for (const file of MODULES) {
     const code = stripComments(read(`panel/${file}`));
-    assert.deepEqual(code.match(/^.*[А-Яа-яЁё].*$/gm) ?? [], [], `кириллица в строках panel/${file}`);
+    assert.deepEqual(code.match(/^.*[А-Яа-яЁё].*$/gm) ?? [], [], `Cyrillic in lines of panel/${file}`);
     keys.push(...[...code.matchAll(/\bt\('([A-Za-z][\w.]*)'/g)].map((m) => m[1]));
   }
-  assert.ok(keys.length > 50, 'ключи найдены');
+  assert.ok(keys.length > 50, 'keys found');
   for (const key of keys) {
-    assert.ok(en.has(key) || [...en.keys()].some((k) => base(k) === key), `t('${key}') — нет в en.json`);
+    assert.ok(en.has(key) || [...en.keys()].some((k) => base(k) === key), `t('${key}') is missing from en.json`);
   }
 });
 
-// В kit пользовательских строк нет: подписи приходят снаружи, сообщения исключений — для разработчика, на английском.
-test('kit: нет t() и кириллицы вне комментариев', () => {
+// kit has no user strings: labels come from outside, exception messages are for developers, in English.
+test('kit: no t() and no Cyrillic outside comments', () => {
   for (const file of KIT) {
     const code = stripComments(read(file));
-    assert.deepEqual(code.match(/^.*[А-Яа-яЁё].*$/gm) ?? [], [], `кириллица в строках ${file}`);
-    assert.deepEqual(code.match(/(^|[^\w$.])t\(/gm) ?? [], [], `t() в ${file}`);
+    assert.deepEqual(code.match(/^.*[А-Яа-яЁё].*$/gm) ?? [], [], `Cyrillic in lines of ${file}`);
+    assert.deepEqual(code.match(/(^|[^\w$.])t\(/gm) ?? [], [], `t() in ${file}`);
   }
 });
 
-test('worker/*.mjs: сообщения ошибок на английском (кириллица только в комментариях)', () => {
+test('worker/*.mjs: error messages are in English (Cyrillic only in comments)', () => {
   for (const f of ['errors', 'connections', 'issues', 'sentry-api', 'main', 'chunk', 'protocol']) {
     const left = stripComments(read(`worker/${f}.mjs`)).match(/^.*[А-Яа-яЁё].*$/gm) ?? [];
     assert.deepEqual(left, [], `worker/${f}.mjs`);

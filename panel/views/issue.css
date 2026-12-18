@@ -1,4 +1,4 @@
-/* Карточка issue (views/issue.js): шапка, статистика, навигация по событиям. */
+/* Issue card (views/issue.js): header, stats, navigation between events. */
 
 .mono {
   font-family: var(--mono);

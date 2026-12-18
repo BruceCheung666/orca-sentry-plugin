@@ -1,6 +1,6 @@
-// Обновляет вендор панели: node tools/vendor.mjs query-core <версия>.
-// `npm pack` в .tmp/vendor/ → panel/vendor/<имя>/ (ESM из build/modern с сохранением путей, LICENSE, VERSION).
-// Повторный запуск на той же версии не даёт диффа. Пакет не становится зависимостью: package.json не трогаем.
+// Updates a panel vendor: node tools/vendor.mjs query-core <version>.
+// `npm pack` in .tmp/vendor/ → panel/vendor/<name>/ (ESM from build/modern with paths preserved, LICENSE, VERSION).
+// Re-running on the same version produces no diff. The package does not become a dependency: package.json is untouched.
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-/** Имя вендора (каталог в panel/vendor/) → npm-пакет. Новый вендор — строка здесь и в VENDORS (tools/build.mjs). */
+/** Vendor name (directory in panel/vendor/) → npm package. A new vendor is a line here and in VENDORS (tools/build.mjs). */
 export const PACKAGES = { 'query-core': '@tanstack/query-core' };
 
 const listFiles = (dir, rel = '') =>
@@ -17,13 +17,13 @@ const listFiles = (dir, rel = '') =>
     return e.isDirectory() ? listFiles(dir, p) : [p];
   });
 
-/** Скачивает и копирует пакет; `panel/vendor/<name>/` заменяется только после успешной сборки результата в .tmp. */
+/** Downloads and copies the package; `panel/vendor/<name>/` is replaced only after the result is successfully assembled in .tmp. */
 export function vendor(name, version) {
   if (!Object.hasOwn(PACKAGES, name)) {
-    throw new Error(`неизвестный вендор '${name}' — известные: ${Object.keys(PACKAGES).join(', ')}`);
+    throw new Error(`unknown vendor '${name}' — known: ${Object.keys(PACKAGES).join(', ')}`);
   }
   if (!/^\d+\.\d+\.\d+$/.test(version ?? '')) {
-    throw new Error(`версия '${version}' — нужна точная, вида 5.108.8`);
+    throw new Error(`version '${version}' — exact version required, like 5.108.8`);
   }
   const work = path.join(root, '.tmp', 'vendor', `${name}-${version}`);
   rmSync(work, { recursive: true, force: true });
@@ -52,7 +52,7 @@ export function vendor(name, version) {
   const src = path.join(pkg, 'build', 'modern');
   for (const need of [src, path.join(pkg, 'LICENSE'), path.join(pkg, 'package.json')]) {
     if (!existsSync(need)) {
-      throw new Error(`в пакете нет ${path.relative(unpacked, need)} — раскладка изменилась, вендор не тронут`);
+      throw new Error(`the package has no ${path.relative(unpacked, need)} — layout changed, vendor left untouched`);
     }
   }
   const out = path.join(work, 'out');
@@ -76,9 +76,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const [name, version] = process.argv.slice(2);
   try {
     const { target, files, integrity } = vendor(name, version);
-    console.log(`${path.relative(root, target)}: ${files.length} файлов, версия ${version}, integrity ${integrity}`);
+    console.log(`${path.relative(root, target)}: ${files.length} files, version ${version}, integrity ${integrity}`);
   } catch (e) {
-    console.error(`${e.message}\nиспользование: node tools/vendor.mjs <${Object.keys(PACKAGES).join('|')}> <версия>`);
+    console.error(`${e.message}\nusage: node tools/vendor.mjs <${Object.keys(PACKAGES).join('|')}> <version>`);
     process.exit(1);
   }
 }

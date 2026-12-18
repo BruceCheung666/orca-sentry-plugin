@@ -13,7 +13,7 @@ const ORG_TOKEN = 'sntrys_eyJpYXQiOjE3MDAwMDAwMDB9_cccccccccccccccc';
 const SECRETS = [TOKEN, TOKEN2, TOKEN3, INT_TOKEN, ORG_TOKEN];
 const ALL_SCOPES = ['event:read', 'event:write', 'org:read', 'project:read', 'member:read', 'team:read'];
 const USER = { id: '42', name: 'Jane', username: 'jane' };
-// Токен → ответ GET /api/0/: scopes и user (у internal integration user нет).
+// Token → GET /api/0/ response: scopes and user (an internal integration has no user).
 const ROOT = {
   [TOKEN]: { scopes: ALL_SCOPES, user: USER },
   [TOKEN2]: { scopes: ['org:read'], user: USER },
@@ -40,7 +40,7 @@ before(async () => {
 after(() => sentry.close());
 afterEach(() => deactivate());
 
-// Фейк orca с журналом всего, что уходит в storage/логи/панель, — токен нигде, кроме secrets.
+// Fake orca with a journal of everything that goes to storage/logs/panel: the token appears nowhere except secrets.
 function fakeOrca({ protection = 'os-keyring' } = {}) {
   const handlers = {};
   const store = new Map();
@@ -82,10 +82,10 @@ function fakeOrca({ protection = 'os-keyring' } = {}) {
   activate(orca);
   const call = async (name, input) => {
     const out = await handlers[name](input, {});
-    // Инварианты ответа: plain JSON, без токена.
+    // Response invariants: plain JSON, no token.
     assert.deepEqual(JSON.parse(JSON.stringify(out)), out);
     for (const s of SECRETS) {
-      assert.ok(!JSON.stringify(out).includes(s), `${name}: токен в ответе`);
+      assert.ok(!JSON.stringify(out).includes(s), `${name}: token in the response`);
     }
     return out;
   };
@@ -99,17 +99,17 @@ function fakeOrca({ protection = 'os-keyring' } = {}) {
 const noLeak = async (p) =>
   assert.rejects(p, (e) => {
     for (const s of SECRETS) {
-      assert.ok(!String(e.message).includes(s) && !JSON.stringify(e.detail ?? '').includes(s), 'токен в ошибке');
+      assert.ok(!String(e.message).includes(s) && !JSON.stringify(e.detail ?? '').includes(s), 'token in the error');
     }
     return true;
   });
 
-test('connections.list на чистом storage', async () => {
+test('connections.list on a clean storage', async () => {
   const f = fakeOrca();
   assert.deepEqual(await f.call(REQUESTS.connectionsList), { connections: [], activeId: null });
 });
 
-test('connections.save/list/setActive/delete: метаданные в storage, токен только в secrets', async () => {
+test('connections.save/list/setActive/delete: metadata in storage, token only in secrets', async () => {
   const f = fakeOrca();
   const a = await f.call(REQUESTS.connectionsSave, {
     name: ' Prod ',
@@ -117,7 +117,7 @@ test('connections.save/list/setActive/delete: метаданные в storage, �
     org: 'acme',
     token: TOKEN,
   });
-  assert.equal(a.activeId, a.id, 'первое подключение становится активным');
+  assert.equal(a.activeId, a.id, 'the first connection becomes active');
   assert.deepEqual(a.connections, [{ id: a.id, name: 'Prod', url: sentry.url, org: 'acme', hasToken: true }]);
   assert.match(a.id, /^[0-9a-f-]{36}$/);
   assert.equal(f.secrets.get(`token:${a.id}`), TOKEN);
@@ -127,10 +127,10 @@ test('connections.save/list/setActive/delete: метаданные в storage, �
   });
 
   const b = await f.call(REQUESTS.connectionsSave, { url: 'https://de.sentry.io', org: 'beta', token: TOKEN2 });
-  assert.equal(b.activeId, a.id, 'новое подключение не перехватывает активное');
+  assert.equal(b.activeId, a.id, 'a new connection does not take over the active one');
   assert.equal(b.connections[1].name, 'beta · de.sentry.io');
 
-  // Правка без токена: токен прежний, метаданные новые; затем смена токена.
+  // Edit without a token: the token stays, metadata is new; then a token change.
   await f.call(REQUESTS.connectionsSave, { id: b.id, name: 'EU', url: 'https://de.sentry.io', org: 'beta' });
   assert.equal(f.secrets.get(`token:${b.id}`), TOKEN2);
   await f.call(REQUESTS.connectionsSave, {
@@ -144,7 +144,7 @@ test('connections.save/list/setActive/delete: метаданные в storage, �
 
   assert.equal((await f.call(REQUESTS.connectionsSetActive, { id: b.id })).activeId, b.id);
   const left = await f.call(REQUESTS.connectionsDelete, { id: b.id });
-  assert.equal(left.activeId, a.id, 'удаление активного переключает на оставшееся');
+  assert.equal(left.activeId, a.id, 'deleting the active one switches to the remaining one');
   assert.equal(f.secrets.has(`token:${b.id}`), false);
   assert.deepEqual(
     left.connections.map((c) => c.id),
@@ -153,12 +153,12 @@ test('connections.save/list/setActive/delete: метаданные в storage, �
   const none = await f.call(REQUESTS.connectionsDelete, { id: a.id });
   assert.deepEqual(none, { connections: [], activeId: null });
 
-  assert.equal(f.journal.posts.length, 7, 'после каждого изменения — событие');
+  assert.equal(f.journal.posts.length, 7, 'an event after each change');
   assert.ok(f.journal.posts.every((p) => p.event === EVENTS.connectionsChanged && p.payload === undefined));
   assert.deepEqual(f.leaks(), []);
 });
 
-test('connections.save: валидация URL/org/токена, неизвестный id', async () => {
+test('connections.save: URL/org/token validation, unknown id', async () => {
   const f = fakeOrca();
   await noLeak(f.call(REQUESTS.connectionsSave, { url: 'sentry.io', org: 'acme', token: TOKEN }));
   await noLeak(f.call(REQUESTS.connectionsSave, { url: 'https://u:p@sentry.io', org: 'acme', token: TOKEN }));
@@ -174,7 +174,7 @@ test('connections.save: валидация URL/org/токена, неизвес�
   assert.equal(normalizeUrl(' https://h.example/sentry/api/0/ '), 'https://h.example/sentry');
 });
 
-test('connections.save: хранилище секретов недоступно → ошибка, метаданные не сохранены', async () => {
+test('connections.save: secret store unavailable → error, metadata not saved', async () => {
   const f = fakeOrca({ protection: 'unavailable' });
   await assert.rejects(f.call(REQUESTS.connectionsSave, { url: 'https://sentry.io', org: 'acme', token: TOKEN }), {
     errorCode: 'secrets_unavailable',
@@ -184,7 +184,7 @@ test('connections.save: хранилище секретов недоступно
   assert.deepEqual(await f.call(REQUESTS.connectionsList), { connections: [], activeId: null });
 });
 
-test('connections.test: до сохранения по url/org/token и по id из secrets', async () => {
+test('connections.test: before saving by url/org/token and by id from secrets', async () => {
   const f = fakeOrca();
   const ok = await f.call(REQUESTS.connectionsTest, { url: sentry.url, org: 'acme', token: TOKEN });
   assert.deepEqual(ok, {
@@ -202,14 +202,14 @@ test('connections.test: до сохранения по url/org/token и по id 
     weak.warnings,
     ALL_SCOPES.filter((s) => s !== 'org:read').map((s) => `missing scope ${s}`),
   );
-  // Переданный токен приоритетнее сохранённого.
+  // A passed token takes priority over the saved one.
   assert.deepEqual((await f.call(REQUESTS.connectionsTest, { id, token: TOKEN })).warnings, []);
   assert.equal(sentry.requests.at(-1).headers.authorization, `Bearer ${TOKEN}`);
   assert.equal(sentry.requests.at(-1).query.get('detailed'), '0');
   assert.deepEqual(f.leaks(), []);
 });
 
-test('connections.test: 401 → SentryError status 401 без токена', async () => {
+test('connections.test: 401 → SentryError status 401 without the token', async () => {
   const f = fakeOrca();
   const bad = 'sntryu_dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
   await assert.rejects(f.call(REQUESTS.connectionsTest, { url: sentry.url, org: 'acme', token: bad }), (e) => {
@@ -219,7 +219,7 @@ test('connections.test: 401 → SentryError status 401 без токена', asy
   });
 });
 
-test('connections.test: org-токен sntrys_ — save принимает, test предупреждает', async () => {
+test('connections.test: org token sntrys_ is accepted by save, test warns', async () => {
   const f = fakeOrca();
   const { id } = await f.call(REQUESTS.connectionsSave, { url: sentry.url, org: 'acme', token: ORG_TOKEN });
   const r = await f.call(REQUESTS.connectionsTest, { id });
@@ -231,10 +231,10 @@ test('connections.test: org-токен sntrys_ — save принимает, test
 
 const stored = (f, id) => f.store.get(STORAGE_KEY).connections.find((c) => c.id === id);
 
-test('connections.test { id }: scopes/tokenKind/checkedAt в storage и list; смена токена их сбрасывает', async () => {
+test('connections.test { id }: scopes/tokenKind/checkedAt in storage and list; a token change resets them', async () => {
   const f = fakeOrca();
   const { id } = await f.call(REQUESTS.connectionsSave, { url: sentry.url, org: 'acme', token: TOKEN2 });
-  assert.deepEqual(Object.keys(stored(f, id)), ['id', 'name', 'url', 'org'], 'до проверки scopes неизвестны');
+  assert.deepEqual(Object.keys(stored(f, id)), ['id', 'name', 'url', 'org'], 'scopes are unknown before the check');
 
   const posts = f.journal.posts.length;
   await f.call(REQUESTS.connectionsTest, { id });
@@ -243,15 +243,15 @@ test('connections.test { id }: scopes/tokenKind/checkedAt в storage и list; с
   assert.equal(s.tokenKind, 'user');
   assert.ok(Number.isFinite(s.checkedAt));
   assert.deepEqual(Object.keys(s), ['id', 'name', 'url', 'org', 'scopes', 'tokenKind', 'checkedAt']);
-  assert.equal(f.journal.posts.length, posts + 1, 'scopes изменились — событие');
+  assert.equal(f.journal.posts.length, posts + 1, 'scopes changed, so an event');
   const [c] = (await f.call(REQUESTS.connectionsList)).connections;
   assert.deepEqual([c.scopes, c.tokenKind, c.checkedAt], [['org:read'], 'user', s.checkedAt]);
 
-  // Тест с другим токеном (значение из диалога) сохранённое подключение не трогает.
+  // A test with another token (a value from the dialog) leaves the saved connection alone.
   await f.call(REQUESTS.connectionsTest, { id, token: TOKEN3 });
   assert.deepEqual(stored(f, id).scopes, ['org:read']);
 
-  // Правка без токена — scopes остаются; с новым непроверенным токеном — сбрасываются.
+  // Edit without a token keeps scopes; with a new unchecked token they are reset.
   await f.call(REQUESTS.connectionsSave, { id, name: 'Renamed' });
   assert.deepEqual(stored(f, id).scopes, ['org:read']);
   await f.call(REQUESTS.connectionsSave, { id, token: TOKEN });
@@ -260,25 +260,25 @@ test('connections.test { id }: scopes/tokenKind/checkedAt в storage и list; с
   assert.deepEqual(f.leaks(), []);
 });
 
-test('connections.save после «Проверить» в диалоге сохраняет scopes проверенного токена', async () => {
+test('connections.save after "Check" in the dialog stores the scopes of the checked token', async () => {
   const f = fakeOrca();
-  // Новое подключение: test до save по url/org/token.
+  // New connection: test before save by url/org/token.
   await f.call(REQUESTS.connectionsTest, { url: sentry.url, org: 'acme', token: TOKEN3 });
   const { id } = await f.call(REQUESTS.connectionsSave, { url: `${sentry.url}/`, org: 'acme', token: TOKEN3 });
   assert.deepEqual(stored(f, id).scopes, ['event:read', 'event:write', 'org:read', 'team:read']);
 
-  // Смена токена в диалоге: test { id, token } → save с этим токеном.
+  // Token change in the dialog: test { id, token } → save with that token.
   await f.call(REQUESTS.connectionsTest, { id, token: INT_TOKEN });
   await f.call(REQUESTS.connectionsSave, { id, token: INT_TOKEN });
   assert.deepEqual([stored(f, id).scopes, stored(f, id).tokenKind], [ALL_SCOPES, 'integration']);
 
-  // Непроверенный токен — без scopes.
+  // An unchecked token has no scopes.
   await f.call(REQUESTS.connectionsSave, { id, token: TOKEN2 });
   assert.equal(stored(f, id).scopes, undefined);
   assert.deepEqual(f.leaks(), []);
 });
 
-test('connections.test: warnings по всей карте scopes, tokenKind по префиксу и user', async () => {
+test('connections.test: warnings across the whole scopes map, tokenKind by prefix and user', async () => {
   const f = fakeOrca();
   const t = (token) => f.call(REQUESTS.connectionsTest, { url: sentry.url, org: 'acme', token });
   const r = await t(TOKEN3);
@@ -292,7 +292,7 @@ test('connections.test: warnings по всей карте scopes, tokenKind по
   assert.deepEqual(f.leaks(), []);
 });
 
-test('connections.test: несуществующий хост → status 0', async () => {
+test('connections.test: nonexistent host → status 0', async () => {
   const f = fakeOrca();
   await assert.rejects(
     f.call(REQUESTS.connectionsTest, { url: 'http://127.0.0.1:1', org: 'acme', token: TOKEN }),

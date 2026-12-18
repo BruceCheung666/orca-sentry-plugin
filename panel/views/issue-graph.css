@@ -1,4 +1,4 @@
-/* График событий issue за период (views/issue-graph.js): столбики Events / Users, итог, подсказка по наведению. */
+/* Issue event graph for a period (views/issue-graph.js): Events / Users bars, total, hover tooltip. */
 
 .graph-bar-row {
   display: flex;

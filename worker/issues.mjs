@@ -1,4 +1,4 @@
-// Список issues, карточка (issues.get, issues.event, issues.tags, issues.stats) и справочники фильтров; подключение — через resolveConnection.
+// Issue list, card (issues.get, issues.event, issues.tags, issues.stats) and filter lookups; the connection comes via resolveConnection.
 import { SentryError } from './errors.mjs';
 import { REQUESTS } from './protocol.mjs';
 import { orgPath, request } from './sentry-api.mjs';
@@ -9,19 +9,19 @@ export const DEFAULT_QUERY = 'is:unresolved';
 export const DEFAULT_PERIOD = '24h';
 export const LOOKUP_TTL_MS = 60_000;
 export const SORTS = ['date', 'new', 'freq', 'user'];
-// Справочник проектов пагинирован; больше 10 страниц по 100 в селект всё равно не влезет.
+// The projects lookup is paginated; more than 10 pages of 100 would not fit into the select anyway.
 const MAX_PROJECT_PAGES = 10;
 export const EVENT_ALIASES = ['latest', 'oldest', 'recommended'];
 const MAX_ISSUE_TAGS = 100;
-// Урезание issues.tags: сотни ключей и значений карточке не нужны, а строки значений (url, user) бывают длинными.
+// Trimming issues.tags: the card does not need hundreds of keys and values, and value strings (url, user) can be long.
 export const MAX_TAG_DIST_TAGS = 20;
 export const MAX_TAG_DIST_VALUES = 10;
 export const MAX_TAG_DIST_STRING = 200;
-// Урезание issues.stats: ряд ≤ 200 точек; период — в пределах хранения Sentry (90 дней).
+// Trimming issues.stats: series ≤ 200 points; the period stays within Sentry retention (90 days).
 export const MAX_STATS_POINTS = 200;
 const MAX_STATS_SECONDS = 90 * 86400;
 const PERIOD_UNIT = { m: 60, h: 3600, d: 86400, w: 604800 };
-// Ступени интервала по длине периода: [до, интервал Sentry]; 1h → 5m, 24h → 1h, 7d → 6h, 14d → 12h, 30d/90d → 1d.
+// Interval steps by period length: [up to, Sentry interval]; 1h → 5m, 24h → 1h, 7d → 6h, 14d → 12h, 30d/90d → 1d.
 const STATS_INTERVALS = [
   [2 * 3600, '5m'],
   [48 * 3600, '1h'],
@@ -29,8 +29,8 @@ const STATS_INTERVALS = [
   [14 * 86400, '12h'],
   [Infinity, '1d'],
 ];
-// id и eventId идут в путь запроса — только безопасный алфавит (числовой id/shortId, hex-id события).
-// Сплошные точки ('.', '..') new URL схлопнул бы как сегмент пути — запрещены.
+// id and eventId go into the request path, so only a safe alphabet (numeric id/shortId, hex event id).
+// Pure dots ('.', '..') would be collapsed by new URL as a path segment, so they are forbidden.
 const ISSUE_ID = /^(?!\.+$)[\w.-]{1,64}$/;
 const EVENT_ID = /^[0-9a-f-]{8,64}$/i;
 
@@ -45,7 +45,7 @@ function actor(a) {
   return { type: str(a.type), id: str(a.id), name: str(a.name || a.email) };
 }
 
-// Ключ stats равен groupStatsPeriod (не передаём → '24h'); иной ключ — на случай другого сервера.
+// The stats key equals groupStatsPeriod (not passed → '24h'); any other key is for a different server.
 function sparkline(stats) {
   const series = stats && typeof stats === 'object' ? (stats['24h'] ?? Object.values(stats)[0]) : null;
   if (!Array.isArray(series)) {
@@ -54,7 +54,7 @@ function sparkline(stats) {
   return series.filter((p) => Array.isArray(p) && p.length >= 2).map(([ts, n]) => [Number(ts) || 0, Number(n) || 0]);
 }
 
-/** Элемент ответа Sentry → только поля контракта issues.list (сырой объект наружу не уходит). */
+/** Sentry response item → issues.list contract fields only (the raw object never goes out). */
 export function toIssue(it, conn) {
   const id = str(it?.id);
   return {
@@ -82,7 +82,7 @@ export function toIssue(it, conn) {
   };
 }
 
-/** Детали issue → поля контракта issues.get: как в списке, без level/stats, плюс релизы и ключи тегов. */
+/** Issue details → issues.get contract fields: as in the list, without level/stats, plus releases and tag keys. */
 export function toIssueDetails(it, conn) {
   const { level: _level, stats: _stats, ...base } = toIssue(it, conn);
   return {
@@ -98,14 +98,14 @@ export function toIssueDetails(it, conn) {
   };
 }
 
-// Обрезка не рвёт суррогатную пару: оборванный старший суррогат невалиден в JSON/UTF-8.
+// Truncation does not split a surrogate pair: a dangling high surrogate is invalid in JSON/UTF-8.
 function cut(v) {
   const s = str(v).slice(0, MAX_TAG_DIST_STRING);
   return /[\uD800-\uDBFF]$/.test(s) ? s.slice(0, -1) : s;
 }
 
-// Порядок показа как в веб-Sentry; browser.name/os.name — те же теги в новых SDK. Остальные — по охвату.
-// Порядок задаёт воркер до среза по MAX_TAG_DIST_TAGS: у issue с 30+ тегами важные не выпадают; панель рисует как пришло.
+// Display order as in web Sentry; browser.name/os.name are the same tags in newer SDKs. The rest go by reach.
+// The worker sets the order before the MAX_TAG_DIST_TAGS cut: for an issue with 30+ tags the important ones do not drop out; the panel renders as received.
 const TAG_RANK = new Map(
   [['environment'], ['release'], ['browser', 'browser.name'], ['os', 'os.name'], ['url'], ['user']].flatMap((keys, i) =>
     keys.map((k) => [k, i]),
@@ -113,7 +113,7 @@ const TAG_RANK = new Map(
 );
 const tagRank = (key) => TAG_RANK.get(key) ?? TAG_RANK.size;
 
-/** Ответ `…/issues/{id}/tags/` → { tags: [{ key, name, totalValues, top: [{ value, count }] }] }: без пустых, в порядке показа. */
+/** `…/issues/{id}/tags/` response → { tags: [{ key, name, totalValues, top: [{ value, count }] }] }: no empty ones, in display order. */
 export function toTagDistribution(data) {
   const tags = [];
   for (const tg of Array.isArray(data) ? data : []) {
@@ -129,7 +129,7 @@ export function toTagDistribution(data) {
     tags.push({
       key: cut(tg.key),
       name: cut(tg.name || tg.key),
-      // totalValues — события с тегом; без него (или меньше суммы топа) доли считаем от суммы топа.
+      // totalValues is events with the tag; without it (or below the top sum) shares are computed from the top sum.
       totalValues: Math.max(Number(tg.totalValues) || 0, sum),
       top,
     });
@@ -138,10 +138,10 @@ export function toTagDistribution(data) {
   return { tags: tags.slice(0, MAX_TAG_DIST_TAGS) };
 }
 
-// Платформенные issue (performance, cron, feedback…) живут в issue-platform; всё остальное (и без категории) — errors.
+// Platform issues (performance, cron, feedback…) live in issue-platform; everything else (and uncategorized) is errors.
 const ERROR_CATEGORIES = new Set(['error', '']);
 
-/** Период `<n><m|h|d|w>` → { period, interval } для events-stats; пустое значение — 24h. */
+/** Period `<n><m|h|d|w>` → { period, interval } for events-stats; an empty value means 24h. */
 export function statsInterval(value) {
   const period = value == null || value === '' ? DEFAULT_PERIOD : str(value);
   const m = /^(\d{1,4})([mhdw])$/.exec(period);
@@ -152,7 +152,7 @@ export function statsInterval(value) {
   return { period, interval: STATS_INTERVALS.find(([upTo]) => seconds <= upTo)[1] };
 }
 
-// Точка events-stats: [секунды, [{ count }]]; нечисловое и неполное отбрасываем, ряд режем с конца (свежее важнее).
+// events-stats point: [seconds, [{ count }]]; non-numeric and incomplete ones are dropped, the series is cut from the end (fresh matters more).
 function toSeries(series) {
   const points = (Array.isArray(series?.data) ? series.data : [])
     .filter((p) => Array.isArray(p) && Number.isFinite(Number(p[0])))
@@ -173,7 +173,7 @@ function issueId(id) {
 export function createIssues(connections, { now = Date.now } = {}) {
   const cache = new Map(); // `${kind}|${conn.id}|${url}|${org}` -> { at, data }
 
-  // Ключ включает url/org: правка подключения с тем же id не отдаёт справочник старой org.
+  // The key includes url/org: editing a connection with the same id must not serve the old org's lookup.
   async function cached(kind, conn, load) {
     const key = `${kind}|${conn.id}|${conn.url}|${conn.org}`;
     const hit = cache.get(key);
@@ -196,7 +196,7 @@ export function createIssues(connections, { now = Date.now } = {}) {
       throw new SentryError(`Invalid period: ${str(statsPeriod).slice(0, 40)}`);
     }
     const query = {
-      // Пустая строка — «все issues», её передаём как есть; только отсутствие query → is:unresolved.
+      // An empty string means "all issues" and is passed as is; only a missing query → is:unresolved.
       query: input.query === undefined || input.query === null ? DEFAULT_QUERY : str(input.query),
       project: list(input.project),
       environment: list(input.environment),
@@ -249,7 +249,7 @@ export function createIssues(connections, { now = Date.now } = {}) {
     return toIssueDetails(res.data, conn);
   }
 
-  // prev/next в ответе нужны навигации — collapse=adjacentEvents не передаём.
+  // prev/next in the response are needed for navigation, so collapse=adjacentEvents is not passed.
   async function event(input = {}) {
     const id = issueId(input.id);
     const eventId = input.eventId == null || input.eventId === '' ? 'latest' : str(input.eventId);
@@ -269,19 +269,19 @@ export function createIssues(connections, { now = Date.now } = {}) {
     return toTagDistribution(res.data);
   }
 
-  // Два yAxis в одном events-stats → ответ `{ 'count()': {data}, 'count_unique(user)': {data} }`. Уникальные
-  // пользователи по корзинам не складываются, поэтому итоги — вторым запросом events/ (его сбой не роняет график).
+  // Two yAxis in one events-stats → response `{ 'count()': {data}, 'count_unique(user)': {data} }`. Unique
+  // users do not add up across buckets, so the totals come from a second events/ request (its failure does not break the chart).
   async function stats(input = {}) {
     const id = issueId(input.issueId);
     const { period, interval } = statsInterval(input.statsPeriod);
     const dataset = ERROR_CATEGORIES.has(str(input.issueCategory)) ? 'errors' : 'issuePlatform';
     const conn = await connections.resolveConnection(input);
-    // Числовой id — issue.id, иначе короткий id (PROJ-1A); алфавит id проверен issueId().
+    // A numeric id is issue.id, otherwise a short id (PROJ-1A); the id alphabet is checked by issueId().
     const query = /^\d+$/.test(id) ? `issue.id:${id}` : `issue:${id}`;
     const common = { query, statsPeriod: period, project: -1, dataset };
     const [res, totals] = await Promise.all([
       request(conn, orgPath(conn.org, 'events-stats/'), {
-        // partial: без него Sentry отрезает текущую незаполненную корзину — у свежей issue столбиков нет.
+        // partial: without it Sentry cuts off the current unfilled bucket, so a fresh issue has no bars.
         query: { ...common, interval, partial: 1, yAxis: ['count()', 'count_unique(user)'] },
       }),
       request(conn, orgPath(conn.org, 'events/'), {
@@ -306,7 +306,7 @@ export function createIssues(connections, { now = Date.now } = {}) {
   return { issues, projects, environments, issue, event, tags, stats };
 }
 
-/** Регистрирует issues.list/get/event/tags/stats, projects.list, environments.list поверх API подключений (registerConnections). */
+/** Registers issues.list/get/event/tags/stats, projects.list, environments.list on top of the connections API (registerConnections). */
 export function registerIssues(_orca, handle, connections, options) {
   const s = createIssues(connections, options);
   handle(REQUESTS.issuesList, (input) => s.issues(input ?? {}));

@@ -1,5 +1,5 @@
-// Обёртка над @tanstack/query-core поверх транспорта плагина (ADR 0014 п. 5). Единственный модуль kit, импортирующий
-// вендор: ключ запроса = [имя хендлера, вход] — ровно то, что уйдёт в request; вьюхи не знают внутренностей query-core.
+// A wrapper over @tanstack/query-core on top of the plugin transport (ADR 0014 item 5). The only kit module that imports
+// the vendor: query key = [handler name, input] — exactly what goes into request; views do not know query-core internals.
 import {
   InfiniteQueryObserver,
   MutationObserver,
@@ -12,16 +12,16 @@ import {
 } from '../../panel/vendor/query-core/index.js';
 import { report } from './report.js';
 
-// Владелец focusManager-слушателя (он общий на страницу): destroy сбрасывает его, только если слушатель ещё наш.
+// Owner of the focusManager listener (shared per page): destroy resets it only if the listener is still ours.
 let focusOwner = null;
 
-/** Повтор только для перечисленных кодов и не больше max раз: (failureCount, error) => boolean. */
+/** Retry only for the listed codes and at most max times: (failureCount, error) => boolean. */
 export function retryByCode({ codeOf, codes, max }) {
-  // failureCount — число уже случившихся сбоев: первый сбой приходит с 0.
+  // failureCount is the number of failures already happened: the first failure arrives with 0.
   return (failureCount, error) => failureCount < max && codes.includes(codeOf(error));
 }
 
-// undefined в опциях перекрыл бы умолчания клиента, поэтому пустые поля выбрасываются.
+// undefined in options would override the client defaults, so empty fields are dropped.
 const compact = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 
 const queryOptions = (o) =>
@@ -34,7 +34,7 @@ const queryOptions = (o) =>
     placeholderData: o.keepPrevious ? keepPreviousData : undefined,
   });
 
-/** Узкий срез результата: вьюхи не зависят от формы QueryObserverResult. Объект кешируется по результату query-core. */
+/** A narrow result slice: views do not depend on the shape of QueryObserverResult. The object is cached per query-core result. */
 function resultReader() {
   let src;
   let out;
@@ -49,12 +49,12 @@ function resultReader() {
 
 /**
  * @param {object} o
- * @param {(name: string, input: object, timeoutMs?: number) => Promise<unknown>} o.request транспорт плагина
- * @param {(name: string, fn: (payload: unknown) => void) => (() => void) | void} [o.on] события воркера
- * @param {(failureCount: number, error: unknown) => boolean} [o.retry] политика повторов; по умолчанию — без
- * @param {(name: string) => number | undefined} [o.timeoutOf] таймаут запроса по имени хендлера
+ * @param {(name: string, input: object, timeoutMs?: number) => Promise<unknown>} o.request plugin transport
+ * @param {(name: string, fn: (payload: unknown) => void) => (() => void) | void} [o.on] worker events
+ * @param {(failureCount: number, error: unknown) => boolean} [o.retry] retry policy; none by default
+ * @param {(name: string) => number | undefined} [o.timeoutOf] request timeout by handler name
  * @param {{ staleTime?: number, gcTime?: number }} [o.defaults]
- * @param {{ window: Window, document: Document } | false} [o.focus] источник событий показа; false — без них
+ * @param {{ window: Window, document: Document } | false} [o.focus] source of show events; false — none
  * @param {{ debug: Function }} [o.log]
  */
 export function createQueryKit({ request, on, retry, timeoutOf, defaults = {}, focus, log } = {}) {
@@ -63,7 +63,7 @@ export function createQueryKit({ request, on, retry, timeoutOf, defaults = {}, f
     ({ queryKey: [name, input], pageParam }) =>
       request(name, pageParam === undefined ? input : { ...input, [cursorField]: pageParam }, timeoutOf?.(name));
 
-  // networkMode 'always': запрос идёт к воркеру по IPC, navigator.onLine фрейма к нему отношения не имеет.
+  // networkMode 'always': the request goes to the worker over IPC; the frame's navigator.onLine is irrelevant to it.
   const client = new QueryClient({
     defaultOptions: {
       queries: compact({
@@ -84,8 +84,8 @@ export function createQueryKit({ request, on, retry, timeoutOf, defaults = {}, f
   const cleanups = new Set();
   let destroyed = false;
 
-  // focus окна и показ документа будят запросы; blur фокус НЕ снимает: клик в терминал Orca при видимой панели не
-  // должен ставить повторы на паузу. Свой слушатель ставится до mount(): иначе focusManager возьмёт умолчание.
+  // Window focus and document show wake queries; blur does NOT clear focus: a click into the Orca terminal while the
+  // panel is visible must not pause retries. Our listener is set before mount(): otherwise focusManager takes the default.
   const env = focus === undefined ? { window: globalThis.window, document: globalThis.document } : focus;
   if (env?.window && env.document) {
     focusManager.setEventListener((handleFocus) => {
@@ -109,8 +109,8 @@ export function createQueryKit({ request, on, retry, timeoutOf, defaults = {}, f
   }
   client.mount();
 
-  // Секрет во входе мутации (токен): запись с variables выбрасывается из MutationCache на success/error. В памяти
-  // наблюдателя (handle) variables живут до reset, следующего mutate или destroy компонента; в storage/логи не уходят.
+  // A secret in the mutation input (token): the entry with variables is dropped from MutationCache on success/error. In the
+  // observer's memory (handle) variables live until reset, the next mutate or component destroy; they never reach storage/logs.
   cleanups.add(
     mutationCache.subscribe((e) => {
       if (e.type === 'updated' && e.mutation.meta?.secret && ['success', 'error'].includes(e.action.type)) {
@@ -124,7 +124,7 @@ export function createQueryKit({ request, on, retry, timeoutOf, defaults = {}, f
     let last;
     const read = resultReader();
     const off = observer.subscribe(
-      // Уведомления query-core приходят синхронно (в том числе из subscribe) — слушателю нужен асинхронный вызов.
+      // query-core notifications arrive synchronously (including from subscribe) — the listener needs an async call.
       notifyManager.batchCalls(() => {
         const current = observer.getCurrentResult();
         if (alive && current !== last) {
@@ -132,7 +132,7 @@ export function createQueryKit({ request, on, retry, timeoutOf, defaults = {}, f
           try {
             listener(read(current));
           } catch (e) {
-            // Иначе исключение оборвало бы flush notifyManager и остальные уведомления пачки пропали бы.
+            // Otherwise the exception would abort the notifyManager flush and the rest of the batch would be lost.
             report(log, 'query listener failed', e);
           }
         }
@@ -234,7 +234,7 @@ export function createQueryKit({ request, on, retry, timeoutOf, defaults = {}, f
       });
     },
 
-    // secret: true — токен во входе: meta.secret (по ней запись выбрасывается из MutationCache на success/error).
+    // secret: true — a token in the input: meta.secret (by it the entry is dropped from MutationCache on success/error).
     mutation(opts) {
       const call = (fn) => fn && ((...args) => fn(...args.slice(0, -1), kit));
       const observer = new MutationObserver(
@@ -244,7 +244,7 @@ export function createQueryKit({ request, on, retry, timeoutOf, defaults = {}, f
           mutationFn: (vars) => request(opts.name, vars, timeoutOf?.(opts.name)),
           retry: 0,
           meta: { ...opts.meta, ...(opts.secret ? { secret: true } : {}) },
-          // Колбэки query-core получают последним аргументом контекст клиента — kit подставляет себя.
+          // query-core callbacks get the client context as the last argument — kit substitutes itself.
           onMutate: opts.onMutate && ((vars) => opts.onMutate(vars, kit)),
           onSuccess: call(opts.onSuccess),
           onError: call(opts.onError),
@@ -258,7 +258,7 @@ export function createQueryKit({ request, on, retry, timeoutOf, defaults = {}, f
         },
         mutate: (vars) => observer.mutate(vars),
         reset: () => observer.reset(),
-        // Отвязка наблюдателя; уже идущая мутация не отменяется, её колбэки (кеш) сработают.
+        // Detaches the observer; a mutation already in flight is not cancelled, its callbacks (cache) will fire.
         destroy: () => observer.reset(),
       };
     },
@@ -266,12 +266,12 @@ export function createQueryKit({ request, on, retry, timeoutOf, defaults = {}, f
     fetch: (key, opts) =>
       client.fetchQuery(compact({ queryKey: key, staleTime: opts?.staleTime, gcTime: opts?.gcTime })),
     get: (key) => client.getQueryData(key),
-    // Запросы без данных пропускаются: updater всегда получает данные, а не undefined.
+    // Queries without data are skipped: the updater always receives data, never undefined.
     set: (prefix, updater) =>
       client.setQueriesData({ queryKey: prefix }, (old) => (old === undefined ? undefined : updater(old))),
     invalidate: (...prefixes) =>
       Promise.all(prefixes.map((queryKey) => client.invalidateQueries({ queryKey }))).then(() => {}),
-    // Только активные: обновляется то, что на экране, а не всё закешированное по префиксу.
+    // Active only: what is on screen gets refreshed, not everything cached under the prefix.
     refetch: (...prefixes) =>
       Promise.all(
         prefixes.map((queryKey) => client.refetchQueries({ queryKey, type: 'active' }, { cancelRefetch: false })),
@@ -285,7 +285,7 @@ export function createQueryKit({ request, on, retry, timeoutOf, defaults = {}, f
         listener,
       ),
     mutating: ({ name, match }, listener) => {
-      // match получает meta чужих мутаций того же имени — его сбой не должен ронять подсчёт и flush уведомлений.
+      // match receives the meta of other mutations with the same name — its failure must not break the count and the notification flush.
       const matches = (m) => {
         try {
           return !match || !!match(m.meta ?? {});
@@ -313,7 +313,7 @@ export function createQueryKit({ request, on, retry, timeoutOf, defaults = {}, f
       }),
     onEvent: (event, handler) =>
       listen(event, (payload) => {
-        // Синхронный сбой ловит listen(); асинхронный — здесь.
+        // A synchronous failure is caught by listen(); an asynchronous one — here.
         Promise.resolve(handler(payload, kit)).catch((e) => report(log, `event ${event} handler failed`, e));
       }),
 

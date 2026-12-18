@@ -1,7 +1,7 @@
-// Хранилище одной области интерфейса в стиле zustand vanilla (ADR 0014 п. 4): get / set(patch, name) / subscribe / select.
+// A store for one UI area in the style of zustand vanilla (ADR 0014 item 4): get / set(patch, name) / subscribe / select.
 import { report } from './report.js';
 
-/** true — значение переживает JSON.parse(JSON.stringify(v)) без потерь (глубокое сравнение). */
+/** true — the value survives JSON.parse(JSON.stringify(v)) losslessly (deep comparison). */
 export function isSerializable(value) {
   try {
     const text = JSON.stringify(value);
@@ -34,9 +34,9 @@ function lossless(a, b) {
 }
 
 /**
- * @param {object} init начальное состояние: только JSON-значения; действия — функции плагина, принимающие store
- * @param {{ name: string, strict?: boolean }} opts name — для логгера/DevTools; strict — на каждом set проверять
- *        isSerializable и бросать (тесты и dev, не прод)
+ * @param {object} init initial state: JSON values only; actions are plugin functions that take the store
+ * @param {{ name: string, strict?: boolean }} opts name — for the logger/DevTools; strict — check isSerializable
+ *        on every set and throw (tests and dev, not prod)
  */
 export function createStore(init, { name, strict = false }) {
   let state = init;
@@ -67,7 +67,7 @@ export function createStore(init, { name, strict = false }) {
       check(next);
       const prev = state;
       state = next;
-      // Копия: слушатель может отписать соседа; уже отписанных не зовём. Сбой слушателя соседей не лишает.
+      // A copy: a listener may unsubscribe a neighbor; already unsubscribed ones are not called. A listener failure does not starve its neighbors.
       for (const listener of [...listeners]) {
         if (listeners.has(listener)) {
           try {

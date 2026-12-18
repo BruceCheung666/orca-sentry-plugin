@@ -1,4 +1,4 @@
-// Фейковый Sentry на node:http (research/orca-plugin-testing §6 п.3): маршруты 'METHOD /path', лог запросов.
+// Fake Sentry on node:http (research/orca-plugin-testing §6 item 3): 'METHOD /path' routes, a request log.
 import { createServer } from 'node:http';
 
 /**
@@ -45,7 +45,7 @@ export async function startFakeSentry(routes = {}) {
   };
 }
 
-/** Элемент списка issues как его отдаёт Sentry (research/sentry-api-mvp §2): `count` строкой, лишние поля. */
+/** An issues list item as Sentry returns it (research/sentry-api-mvp §2): `count` as a string, extra fields. */
 export function issueFixture(n, overrides = {}) {
   const id = String(1000 + n);
   return {
@@ -85,10 +85,10 @@ export function issueFixture(n, overrides = {}) {
 }
 
 /**
- * Событие issue как его отдаёт Sentry (research/sentry-api-mvp §4): entries, frames oldest-first, мусорные для
- * панели поля (_meta, packages, sdkUpdates, debugmeta, registers). Тяжесть — опциями: vars (байт на кадр),
- * crumbData (байт data на breadcrumb), richCrumbs (в конец — crumb с JSON в message и console-crumb
- * `[object Object]` + data.arguments), line (длина строк контекста).
+ * An issue event as Sentry returns it (research/sentry-api-mvp §4): entries, frames oldest-first, fields that are junk for
+ * the panel (_meta, packages, sdkUpdates, debugmeta, registers). Weight via options: vars (bytes per frame),
+ * crumbData (data bytes per breadcrumb), richCrumbs (appended: a crumb with JSON in message and a console crumb
+ * `[object Object]` + data.arguments), line (context line length).
  */
 export function eventFixture({
   id = 'a1b2c3d4e5f60718293a4b5c6d7e8f90',
@@ -244,8 +244,8 @@ export function eventFixture({
 }
 
 /**
- * Ответ `GET organizations/{org}/issues/{id}/tags/` как его отдаёт Sentry: topValues с name/key/даты, totalValues —
- * события с тегом (больше суммы топа). values: [[value, count]…]; name значения (user) — третьим элементом.
+ * `GET organizations/{org}/issues/{id}/tags/` response as Sentry returns it: topValues with name/key/dates, totalValues is
+ * events with the tag (more than the top sum). values: [[value, count]…]; the value name (user) is the third element.
  */
 export function tagFixture(key, values, { name = key, totalValues } = {}) {
   const sum = values.reduce((n, [, c]) => n + c, 0);
@@ -266,8 +266,8 @@ export function tagFixture(key, values, { name = key, totalValues } = {}) {
 }
 
 /**
- * Ответ `GET organizations/{org}/events-stats/` с двумя yAxis: ключ — выражение оси, точка — [секунды, [{ count }]].
- * Пустая корзина — значение [] (как отдаёт Sentry). events/users: массивы чисел, идут подряд с шагом stepSec от start.
+ * `GET organizations/{org}/events-stats/` response with two yAxis: the key is the axis expression, a point is [seconds, [{ count }]].
+ * An empty bucket has the value [] (as Sentry returns it). events/users: number arrays, consecutive with step stepSec from start.
  */
 export function statsFixture(events, users, { start = 1_765_000_000, stepSec = 3600 } = {}) {
   const axis = (values) => ({
@@ -292,15 +292,15 @@ export function memberFixture(n, overrides = {}) {
   };
 }
 
-/** Команда как в `GET organizations/{org}/teams/`. */
+/** A team as in `GET organizations/{org}/teams/`. */
 export function teamFixture(n, overrides = {}) {
   return { id: String(70 + n), slug: `team-${n}`, name: `Team ${n}`, memberCount: n, isMember: true, ...overrides };
 }
 
 /**
- * Issues с состоянием: `GET …/issues/{id}/` отдаёт текущее, `PUT …/issues/?id=…` применяет тело к перечисленным
- * id (как Sentry: assignedTo `user:<id>`/`team:<id>`/'' → actor, status → substatus). PUT без id не меняет ничего,
- * но пишется в лог запросов — тесты это проверяют. → { issues: Map }.
+ * Stateful issues: `GET …/issues/{id}/` returns the current state, `PUT …/issues/?id=…` applies the body to the listed
+ * ids (as Sentry does: assignedTo `user:<id>`/`team:<id>`/'' → actor, status → substatus). A PUT without id changes nothing,
+ * but is written to the request log, which the tests check. → { issues: Map }.
  */
 export function issueStore(sentry, { org = 'acme', issues = [], members = [], teams = [] } = {}) {
   const map = new Map(issues.map((it) => [it.id, structuredClone(it)]));
@@ -345,7 +345,7 @@ export function issueStore(sentry, { org = 'acme', issues = [], members = [], te
         }
       }
     }
-    // Sentry отвечает только применёнными полями, не issues.
+    // Sentry answers with the applied fields only, not issues.
     return { body: { ...body, ...(body.assignedTo ? { assignedTo: actor(body.assignedTo) } : {}) } };
   });
   return { issues: map };

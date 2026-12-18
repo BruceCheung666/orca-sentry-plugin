@@ -4,19 +4,19 @@ import { eventLinks, revealEventId } from '../panel/views/event-head.js';
 
 const EVENT = { issueId: '1001', projectSlug: 'web', eventId: 'a'.repeat(32) };
 
-test('eventLinks: sentry.io — JSON и страница события', () => {
+test('eventLinks: sentry.io — JSON and the event page', () => {
   const links = eventLinks({ url: 'https://sentry.io', org: 'acme' }, EVENT);
   assert.equal(links.json, `https://sentry.io/api/0/projects/acme/web/events/${'a'.repeat(32)}/json/`);
   assert.equal(links.web, `https://sentry.io/organizations/acme/issues/1001/events/${'a'.repeat(32)}/`);
 });
 
-test('eventLinks: self-hosted с путём и портом, лишний `/` на конце url не удваивается', () => {
+test('eventLinks: self-hosted with a path and a port, a trailing `/` on the url is not doubled', () => {
   const links = eventLinks({ url: 'http://sentry.local:9000/sub/', org: 'acme' }, EVENT);
   assert.ok(links.json.startsWith('http://sentry.local:9000/sub/api/0/projects/acme/web/events/'));
   assert.ok(links.web.startsWith('http://sentry.local:9000/sub/organizations/acme/issues/1001/events/'));
 });
 
-test('eventLinks: сегменты кодируются, `/`, `?` и `#` не выходят из своего сегмента', () => {
+test('eventLinks: segments are encoded, `/`, `?` and `#` do not leave their segment', () => {
   const links = eventLinks(
     { url: 'https://sentry.io', org: 'a/b?c' },
     { issueId: '1#2', projectSlug: '../x y', eventId: 'e/1?q=1' },
@@ -25,7 +25,7 @@ test('eventLinks: сегменты кодируются, `/`, `?` и `#` не в
   assert.equal(links.web, 'https://sentry.io/organizations/a%2Fb%3Fc/issues/1%232/events/e%2F1%3Fq%3D1/');
 });
 
-test('eventLinks: нет slug проекта — только web, нет issue — только json, нет подключения/ID — ничего', () => {
+test('eventLinks: no project slug — web only, no issue — json only, no connection/ID — nothing', () => {
   const conn = { url: 'https://sentry.io', org: 'acme' };
   assert.equal(eventLinks(conn, { ...EVENT, projectSlug: undefined }).json, null);
   assert.ok(eventLinks(conn, { ...EVENT, projectSlug: undefined }).web);
@@ -35,7 +35,7 @@ test('eventLinks: нет slug проекта — только web, нет issue 
   assert.deepEqual(eventLinks(conn, { ...EVENT, eventId: '' }), { json: null, web: null });
 });
 
-test('eventLinks: «.» и «..» в сегментах — dot-segment, ссылка null', () => {
+test('eventLinks: "." and ".." in segments are dot-segments, the link is null', () => {
   const conn = { url: 'https://sentry.io', org: 'acme' };
   assert.equal(eventLinks(conn, { ...EVENT, projectSlug: '..' }).json, null);
   assert.ok(eventLinks(conn, { ...EVENT, projectSlug: '..' }).web);
@@ -45,7 +45,7 @@ test('eventLinks: «.» и «..» в сегментах — dot-segment, ссы�
   assert.deepEqual(eventLinks({ ...conn, org: '.' }, EVENT), { json: null, web: null });
 });
 
-test('revealEventId: полный ID — в отдельном элементе шапки (не в кнопке), он и выделяется; повтор не дублирует', () => {
+test('revealEventId: the full ID is in a separate header element (not in the button), and that is what gets selected; a repeat does not duplicate', () => {
   const head = {
     el: null,
     querySelector: () => head.el,

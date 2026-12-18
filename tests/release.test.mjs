@@ -41,7 +41,7 @@ function hashTree(root) {
   return h.digest('hex');
 }
 
-test('release: уровень релиза — максимум, бамп 0.1.0 по всем уровням', () => {
+test('release: the release level is the maximum, a bump of 0.1.0 for every level', () => {
   const run = (files) => {
     const root = fixture(files);
     try {
@@ -62,13 +62,13 @@ test('release: уровень релиза — максимум, бамп 0.1.0 
   );
 });
 
-test('release: applyRelease — манифест, порядок секций в CHANGELOG, удаление changesets', () => {
+test('release: applyRelease — manifest, CHANGELOG section order, removal of changesets', () => {
   const root = fixture(
     {
-      'orc-1-x.md': cs('minor', 'Первая строка\nвторая строка'),
-      'orc-2-y.md': cs('patch', 'Фикс'),
+      'orc-1-x.md': cs('minor', 'First line\nsecond line'),
+      'orc-2-y.md': cs('patch', 'Fix'),
     },
-    { changelog: '# Changelog\n\nПояснение.\n\n## 0.1.0 — 2026-12-01\n\n- старое\n' },
+    { changelog: '# Changelog\n\nNote.\n\n## 0.1.0 — 2026-12-01\n\n- old\n' },
   );
   try {
     const plan = planRelease({ root, now: NOW });
@@ -84,17 +84,17 @@ test('release: applyRelease — манифест, порядок секций в
       [
         '# Changelog',
         '',
-        'Пояснение.',
+        'Note.',
         '',
         '## 0.2.0 — 2026-12-16',
         '',
-        '- Первая строка',
-        '  вторая строка',
-        '- Фикс',
+        '- First line',
+        '  second line',
+        '- Fix',
         '',
         '## 0.1.0 — 2026-12-01',
         '',
-        '- старое',
+        '- old',
         '',
       ].join('\n'),
     );
@@ -105,8 +105,8 @@ test('release: applyRelease — манифест, порядок секций в
   }
 });
 
-test('release: CHANGELOG без секций — секция добавляется в конец; файла нет — создаётся', () => {
-  for (const changelog of ['# Changelog\n\nПояснение.\n', null]) {
+test('release: CHANGELOG without sections — the section is appended; no file — it is created', () => {
+  for (const changelog of ['# Changelog\n\nNote.\n', null]) {
     const root = fixture({ 'a.md': cs('patch', 'x') }, { changelog });
     try {
       applyRelease(planRelease({ root, now: NOW }), { root });
@@ -119,7 +119,7 @@ test('release: CHANGELOG без секций — секция добавляет
   }
 });
 
-test('release: --dry-run не меняет ни одного файла', () => {
+test('release: --dry-run changes no files', () => {
   const root = fixture({ 'a.md': cs('minor', 'x') });
   try {
     const before = hashTree(root);
@@ -133,7 +133,7 @@ test('release: --dry-run не меняет ни одного файла', () => 
   }
 });
 
-test('release: CLI без --dry-run применяет релиз', () => {
+test('release: the CLI without --dry-run applies the release', () => {
   const root = fixture({ 'a.md': cs('patch', 'x') });
   try {
     const r = spawnSync(process.execPath, [SCRIPT, '--root', root], { encoding: 'utf8' });
@@ -145,7 +145,7 @@ test('release: CLI без --dry-run применяет релиз', () => {
   }
 });
 
-test('release: без changesets — ошибка и exit 1 «no changesets»', () => {
+test('release: without changesets — an error and exit 1 "no changesets"', () => {
   const root = fixture({});
   try {
     assert.throws(() => planRelease({ root, now: NOW }), /no changesets/);
@@ -157,9 +157,9 @@ test('release: без changesets — ошибка и exit 1 «no changesets»', 
   }
 });
 
-test('release: битый frontmatter, неизвестный уровень, пустой текст — ошибка с именем файла', () => {
+test('release: broken frontmatter, unknown level, empty text — an error with the file name', () => {
   const cases = {
-    'no-front.md': 'просто текст\n',
+    'no-front.md': 'just text\n',
     'bad-level.md': cs('huge', 'x'),
     'no-level.md': '---\nfoo: bar\n---\n\nx\n',
     'empty.md': '---\nlevel: patch\n---\n\n',
@@ -181,12 +181,12 @@ test('release: битый frontmatter, неизвестный уровень, п
   }
 });
 
-test('release: неизвестный флаг — exit 2', () => {
+test('release: unknown flag — exit 2', () => {
   const r = spawnSync(process.execPath, [SCRIPT, '--nope'], { encoding: 'utf8' });
   assert.equal(r.status, 2);
 });
 
-// Git-репо во временной папке .tmp/ воркспейса (не /tmp): настоящий git, подменены только сборка и orca-проверки.
+// A git repo in the workspace's temporary .tmp/ folder (not /tmp): real git, only the build and orca checks are faked.
 const TMP = new URL('../.tmp/', import.meta.url).pathname;
 const FAKE_BUILD = `import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 const v = JSON.parse(readFileSync('orca-plugin.json', 'utf8')).version;
@@ -204,7 +204,7 @@ function gitFixture() {
   writeFileSync(join(root, '.gitignore'), 'panel/sidebar.html\npanel/tab-built.html\n');
   mkdirSync(join(root, '.changeset'));
   writeFileSync(join(root, '.changeset', 'README.md'), '# Changesets\n');
-  writeFileSync(join(root, '.changeset', 'a.md'), cs('minor', 'Фича'));
+  writeFileSync(join(root, '.changeset', 'a.md'), cs('minor', 'Feature'));
   writeFileSync(join(root, 'orca-plugin.json'), MANIFEST);
   writeFileSync(join(root, 'CHANGELOG.md'), '# Changelog\n');
   git(root, 'init', '-q', '-b', 'main');
@@ -224,7 +224,7 @@ const CHECK_PAGES = [
   "for (const f of ['panel/sidebar.html', 'panel/tab-built.html']) require('node:fs').readFileSync(f)",
 ];
 
-test('release --git: main — только коммит версии, тег на релизном коммите с обеими свежими страницами', () => {
+test('release --git: main gets only the version commit, the tag is on the release commit with both fresh pages', () => {
   const root = gitFixture();
   try {
     const base = git(root, 'rev-parse', 'HEAD');
@@ -233,35 +233,35 @@ test('release --git: main — только коммит версии, тег н�
     assert.equal(tag, 'v0.2.0');
 
     assert.equal(git(root, 'symbolic-ref', '--short', 'HEAD'), 'main');
-    assert.deepEqual(git(root, 'rev-list', `${base}..main`).split('\n').length, 1, 'на main один новый коммит');
+    assert.deepEqual(git(root, 'rev-list', `${base}..main`).split('\n').length, 1, 'one new commit on main');
     assert.equal(git(root, 'log', '-1', '--format=%s', 'main'), 'chore: release 0.2.0');
     assert.equal(git(root, 'status', '--porcelain'), '');
     const mainFiles = git(root, 'ls-tree', '-r', '--name-only', 'main').split('\n');
-    assert.ok(!mainFiles.some((f) => f.startsWith('panel/')), 'страниц в main нет');
+    assert.ok(!mainFiles.some((f) => f.startsWith('panel/')), 'no pages in main');
 
     assert.equal(git(root, 'rev-parse', `${tag}^{commit}`), sha);
-    assert.equal(git(root, 'cat-file', '-t', tag), 'tag', 'аннотированный');
-    assert.equal(git(root, 'rev-parse', `${sha}^`), git(root, 'rev-parse', 'main'), 'родитель — коммит версии');
+    assert.equal(git(root, 'cat-file', '-t', tag), 'tag', 'annotated');
+    assert.equal(git(root, 'rev-parse', `${sha}^`), git(root, 'rev-parse', 'main'), 'the parent is the version commit');
     assert.equal(git(root, 'show', `${tag}:panel/sidebar.html`), 'sidebar 0.2.0');
     assert.equal(git(root, 'show', `${tag}:panel/tab-built.html`), 'tab 0.2.0');
     assert.equal(git(root, 'show', `${tag}:orca-plugin.json`).includes('"0.2.0"'), true);
     assert.equal(
       git(root, 'branch', '--contains', sha, '--format=%(refname:short)'),
       '',
-      'ни одна ветка не содержит релизный коммит',
+      'no branch contains the release commit',
     );
 
     assert.equal(
       readFileSync(join(root, 'panel', 'sidebar.html'), 'utf8'),
       'sidebar 0.2.0',
-      'сборка для dev осталась на диске',
+      'the dev build stayed on disk',
     );
   } finally {
     rmSync(root, { recursive: true });
   }
 });
 
-test('release --git: проверка релизного коммита упала — тега нет, ветка на коммите версии, сборка на диске', () => {
+test('release --git: the release commit check failed — no tag, the branch is on the version commit, the build is on disk', () => {
   const root = gitFixture();
   try {
     const plan = planRelease({ root, now: NOW });
@@ -276,7 +276,7 @@ test('release --git: проверка релизного коммита упал
   }
 });
 
-test('release --git: сборка не создала страницу — релизный коммит не принимается', () => {
+test('release --git: the build did not create a page — the release commit is not accepted', () => {
   const root = gitFixture();
   try {
     const noop = [process.execPath, '-e', ''];
@@ -288,17 +288,17 @@ test('release --git: сборка не создала страницу — ре�
   }
 });
 
-test('release --git: грязное дерево, существующий тег, detached HEAD — отказ до любых правок', () => {
+test('release --git: dirty tree, existing tag, detached HEAD — refused before any edits', () => {
   const root = gitFixture();
   try {
     const plan = planRelease({ root, now: NOW });
     const opts = { root, build: NODE_BUILD, checks: [] };
     writeFileSync(join(root, 'stray.txt'), 'x');
-    assert.throws(() => releaseGit(plan, opts), /не чистое/);
+    assert.throws(() => releaseGit(plan, opts), /not clean/);
     rmSync(join(root, 'stray.txt'));
 
     git(root, 'tag', 'v0.2.0');
-    assert.throws(() => releaseGit(plan, opts), /уже есть/);
+    assert.throws(() => releaseGit(plan, opts), /already exists/);
     git(root, 'tag', '-d', 'v0.2.0');
 
     git(root, 'switch', '-q', '--detach');

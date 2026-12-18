@@ -1,4 +1,4 @@
-/* Полноэкранный таб (layouts/tab.js, ADR 0012): список слева, экран маршрута справа; узкий таб — drawer. */
+/* Fullscreen tab (layouts/tab.js, ADR 0012): list on the left, route screen on the right; a narrow tab uses a drawer. */
 
 .wide-body {
   position: relative;
@@ -13,7 +13,7 @@
   border-right: 1px solid var(--line);
   background: var(--bg);
 }
-/* Список селекторов не вкладываем: `&` в :is() взял бы наибольшую специфичность списка. */
+/* A selector list is not nested: `&` inside :is() would take the highest specificity of the list. */
 body.no-side #side,
 .drawer-backdrop,
 body:not(.compact) .drawer-toggle,
@@ -55,9 +55,9 @@ body {
   }
 }
 
-/* Широкий таб: теги issue (views/tag-dist.js) — правая колонка рядом с шапкой, графиком и событием;
-   в узком — секции по потоку.
-   Контейнер — #main, а не окно: ширину карточки отнимает ещё и список слева. */
+/* Wide tab: issue tags (views/tag-dist.js) form a right column next to the header, chart and event;
+   in a narrow one the sections follow the flow.
+   The container is #main, not the window: the list on the left also takes away card width. */
 body.wide #main {
   container-type: inline-size;
 }

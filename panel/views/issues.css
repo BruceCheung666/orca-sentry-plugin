@@ -1,6 +1,6 @@
-/* Список issues (views/issues.js): тулбар, строки, действия на строке. */
+/* Issues list (views/issues.js): toolbar, rows, row actions. */
 
-/* список issues: тулбар прилипает к верху прокрутки main */
+/* issues list: the toolbar sticks to the top of the main scroll */
 .toolbar {
   position: sticky;
   top: 0;
@@ -57,7 +57,7 @@
     border-color: var(--line-hi);
   }
 }
-/* Системная стрелка select съедает правый отступ — своя стрелка поверх (appearance: none у .filter). */
+/* The system select arrow eats the right padding — our own arrow on top (appearance: none on .filter). */
 .filter-wrap {
   position: relative;
   display: inline-flex;
@@ -76,7 +76,7 @@
   }
 }
 
-/* строки issues: полоса слева — уровень */
+/* issue rows: the stripe on the left is the level */
 .issue-list {
   display: flex;
   flex-direction: column;
@@ -125,7 +125,7 @@
   &:hover .issue-more {
     opacity: 1;
   }
-  /* решённая/архивная строка — зачёркнута до рефреша списка (ORC-7) */
+  /* a resolved/archived row is struck through until the list refreshes (ORC-7) */
   &.closed .issue-title,
   &.closed .issue-culprit {
     text-decoration: line-through;
@@ -214,7 +214,7 @@
     opacity: 1;
   }
 }
-/* действия (ORC-7): «⋯» рядом с «Открыть в Sentry» */
+/* actions (ORC-7): "⋯" next to "Open in Sentry" */
 .issue-more {
   position: absolute;
   top: 5px;

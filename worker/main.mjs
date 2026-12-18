@@ -1,4 +1,4 @@
-// Воркер Orca Sentry: хендлеры панели, команды, status bar; Sentry API — через sentry-api.mjs.
+// Orca Sentry worker: panel handlers, commands, status bar; Sentry API goes through sentry-api.mjs.
 import { readFileSync } from 'node:fs';
 import { registerActions } from './actions.mjs';
 import { createAnswers, wrapHandle } from './chunk.mjs';
@@ -19,7 +19,7 @@ export default function activate(orca) {
 
   handle(REQUESTS.answerPart, (input) => answers.part(input));
   handle(REQUESTS.ping, () => ({ ok: true, version: VERSION }));
-  // Возвращает { resolveConnection, … } — issues.*-хендлеры берут подключение оттуда.
+  // Returns { resolveConnection, … }: the issues.* handlers take the connection from there.
   const connections = registerConnections(orca, handle);
   notifier?.stop();
   notifier = createNotifier(orca, connections);

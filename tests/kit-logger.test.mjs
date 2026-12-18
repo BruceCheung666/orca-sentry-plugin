@@ -8,7 +8,7 @@ import { createStore } from '../kit/panel/store.js';
 const tick = (ms = 15) => new Promise((r) => setTimeout(r, ms));
 const TOKEN = 'sntrys_SUPER-SECRET-TOKEN';
 
-/** Фейковое расширение DevTools: всё, что «ушло наружу», лежит в массивах. */
+/** A fake DevTools extension: everything that "went outside" lies in arrays. */
 const fakeExt = () => {
   const ext = { inits: [], sends: [], subs: [], connected: [], unsubscribed: 0 };
   ext.connect = (opts) => {
@@ -34,7 +34,7 @@ function kitWith(t) {
   return kit;
 }
 
-test('logger: пока не включён — молчит; включается флагом на каждую запись', () => {
+test('logger: silent until enabled; the flag is checked on every write', () => {
   const out = [];
   let on = false;
   const log = createLogger({ enabled: () => on, sink: { log: (...a) => out.push(a) } });
@@ -50,20 +50,20 @@ test('logger: пока не включён — молчит; включаетс�
   globalThis.__kitDebug = prev;
 });
 
-test('logger.attachStore: имя store, действие и только имена изменённых полей; отписка', () => {
+test('logger.attachStore: store name, action and only the names of changed fields; unsubscribe', () => {
   const out = [];
   const log = createLogger({ enabled: () => true, sink: { log: (...a) => out.push(a) } });
   const store = createStore({ filters: { q: 'secretish' }, n: 1 }, { name: 'list' });
   const off = log.attachStore(store);
   store.set({ filters: { q: 'x' } }, 'list/filters');
   assert.deepEqual(out, [['[kit]', 'list ← list/filters', { changed: ['filters'] }]]);
-  assert.doesNotMatch(JSON.stringify(out), /secretish|"x"/, 'значения полей не пишутся');
+  assert.doesNotMatch(JSON.stringify(out), /secretish|"x"/, 'field values are not written');
   off();
   store.set({ n: 2 });
   assert.equal(out.length, 1);
 });
 
-test('logger.attachQuery: запросы — имя, вход, статус и время, без data; мутации — только имя и статус', async (t) => {
+test('logger.attachQuery: queries — name, input, status and time, no data; mutations — name and status only', async (t) => {
   const out = [];
   const log = createLogger({ enabled: () => true, sink: { log: (...a) => out.push(a.join(' ')) } });
   const kit = kitWith(t);
@@ -78,7 +78,7 @@ test('logger.attachQuery: запросы — имя, вход, статус и �
     out.some((l) => /issues\.get \{"id":"1"\} → success \d+ms/.test(l)),
     out.join('\n'),
   );
-  assert.doesNotMatch(out.join('\n'), /echo/, 'data не логируется');
+  assert.doesNotMatch(out.join('\n'), /echo/, 'data is not logged');
   out.length = 0;
   await kit.mutation({ name: 'connections.save', secret: true }).mutate({ token: TOKEN, name: 'x' });
   assert.deepEqual(out, ['[kit] mutation connections.save → pending', '[kit] mutation connections.save → success']);
@@ -89,7 +89,7 @@ test('logger.attachQuery: запросы — имя, вход, статус и �
   assert.equal(out.length, 0);
 });
 
-test('секреты: токен connections.save не попадает ни в логгер, ни в DevTools (store и query), ни в MutationCache', async (t) => {
+test('secrets: the connections.save token reaches neither the logger, nor DevTools (store and query), nor MutationCache', async (t) => {
   const out = [];
   const log = createLogger({ enabled: () => true, sink: { log: (...a) => out.push(a) } });
   const ext = fakeExt();
@@ -107,31 +107,31 @@ test('секреты: токен connections.save не попадает ни в 
       .getMutationCache()
       .getAll()
       .some((m) => m.state.variables?.token === TOKEN),
-    'пока идёт — переменные в кеше (иначе мутация не выполнится)',
+    'while in flight — variables are in the cache (otherwise the mutation would not run)',
   );
   await pending;
   store.set({ phase: 'saved' }, 'conn/saved');
   await tick();
 
   const cache = kit.client.getMutationCache().getAll();
-  assert.equal(cache.length, 0, 'secret: true — запись убрана из MutationCache после завершения');
+  assert.equal(cache.length, 0, 'secret: true — the entry is removed from MutationCache after completion');
   assert.doesNotMatch(JSON.stringify(cache), new RegExp(TOKEN));
-  assert.doesNotMatch(JSON.stringify(out), new RegExp(TOKEN), 'логгер');
+  assert.doesNotMatch(JSON.stringify(out), new RegExp(TOKEN), 'logger');
   assert.doesNotMatch(JSON.stringify([ext.inits, ext.sends]), new RegExp(TOKEN), 'DevTools');
-  assert.doesNotMatch(JSON.stringify([out, ext.sends]), /sentry\.example/, 'и прочие variables тоже');
+  assert.doesNotMatch(JSON.stringify([out, ext.sends]), /sentry\.example/, 'and the other variables too');
   assert.ok(
     ext.sends.some(([a]) => a.type === 'mutation connections.save → success'),
-    'мутация видна по имени и статусу',
+    'the mutation is visible by name and status',
   );
 });
 
-test('секреты: мутация без secret остаётся в кеше как обычно (контроль теста выше)', async (t) => {
+test('secrets: a mutation without secret stays in the cache as usual (control for the test above)', async (t) => {
   const kit = kitWith(t);
   await kit.mutation({ name: 'issues.update' }).mutate({ ids: ['1'] });
   assert.equal(kit.client.getMutationCache().getAll().length, 1);
 });
 
-test('secret: ошибка мутации тоже убирает запись из MutationCache; gcTime 0 и meta.secret выставлены', async (t) => {
+test('secret: a mutation error also removes the entry from MutationCache; gcTime 0 and meta.secret are set', async (t) => {
   const kit = createQueryKit({
     request: async () => {
       throw new Error('[sentry_unauthorized] no');
@@ -142,14 +142,14 @@ test('secret: ошибка мутации тоже убирает запись �
   const m = kit.mutation({ name: 'connections.test', secret: true, meta: { a: 1 } });
   const p = m.mutate({ token: TOKEN });
   const [mutation] = kit.client.getMutationCache().getAll();
-  assert.notEqual(mutation.options.gcTime, 0, 'gcTime 0 + reset зациклили бы scheduleGc у идущей мутации');
+  assert.notEqual(mutation.options.gcTime, 0, 'gcTime 0 + reset would loop scheduleGc of a mutation in flight');
   assert.deepEqual(mutation.meta, { a: 1, secret: true });
   await assert.rejects(p, /sentry_unauthorized/);
   assert.equal(kit.client.getMutationCache().getAll().length, 0);
-  assert.equal(m.result.status, 'error', 'статус наблюдателя при этом доступен');
+  assert.equal(m.result.status, 'error', 'the observer status is still available');
 });
 
-test('connectDevtools: без расширения — no-op и пустая отписка, ошибок нет', () => {
+test('connectDevtools: without the extension — a no-op and an empty unsubscribe, no errors', () => {
   const store = createStore({ a: 1 }, { name: 's' });
   const off = connectDevtools(store, { ext: undefined });
   assert.equal(typeof off, 'function');
@@ -157,10 +157,14 @@ test('connectDevtools: без расширения — no-op и пустая о�
   off();
   assert.equal(typeof connectQueryDevtools({}, { ext: undefined }), 'function');
   assert.equal(typeof connectDevtools(store, { ext: {} }), 'function');
-  assert.equal(typeof connectDevtools(store), 'function', 'и с глобальным расширением по умолчанию — его в Node нет');
+  assert.equal(
+    typeof connectDevtools(store),
+    'function',
+    'and with the default global extension — there is none in Node',
+  );
 });
 
-test('connectDevtools: init, send на каждый set, jump = полная замена без повторного send, отписка', () => {
+test('connectDevtools: init, send on every set, jump = full replacement without another send, unsubscribe', () => {
   const ext = fakeExt();
   const store = createStore({ a: 1, b: 1 }, { name: 'list' });
   const off = connectDevtools(store, { ext });
@@ -173,21 +177,21 @@ test('connectDevtools: init, send на каждый set, jump = полная з�
     [{ type: 'set' }, { a: 2, b: 5 }],
   ]);
   ext.subs[0]({ type: 'DISPATCH', payload: { type: 'JUMP_TO_STATE' }, state: JSON.stringify({ a: 1 }) });
-  assert.deepEqual(store.get(), { a: 1 }, 'замена, а не слияние');
-  assert.equal(ext.sends.length, 2, 'прыжок не засоряет историю');
+  assert.deepEqual(store.get(), { a: 1 }, 'replacement, not a merge');
+  assert.equal(ext.sends.length, 2, 'the jump does not clutter the history');
   ext.subs[0]({ type: 'DISPATCH', payload: { type: 'JUMP_TO_ACTION' }, state: JSON.stringify({ a: 7 }) });
   assert.deepEqual(store.get(), { a: 7 });
   ext.subs[0]({ type: 'DISPATCH', payload: { type: 'JUMP_TO_STATE' }, state: '{broken' });
   ext.subs[0]({ type: 'ACTION' });
   ext.subs[0](undefined);
-  assert.deepEqual(store.get(), { a: 7 }, 'мусор от расширения игнорируется');
+  assert.deepEqual(store.get(), { a: 7 }, 'garbage from the extension is ignored');
   off();
   store.set({ a: 8 });
   assert.equal(ext.sends.length, 2);
   assert.equal(ext.unsubscribed, 1);
 });
 
-test('connectQueryDevtools: в DevTools — только метаданные запросов, данные и ошибки-объекты не уходят', async (t) => {
+test('connectQueryDevtools: DevTools gets only query metadata, data and error objects do not go out', async (t) => {
   const ext = fakeExt();
   const kit = createQueryKit({
     request: async (name) => {

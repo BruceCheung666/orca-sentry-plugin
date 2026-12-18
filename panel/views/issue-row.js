@@ -9,8 +9,8 @@ import { enumLabel } from './issue-sections.js';
 const LEVELS = ['fatal', 'error', 'warning', 'info', 'debug'];
 
 /**
- * Строка списка. props: { item, onPick } — item не мутируется: изменённая issue приходит новым объектом, и список
- * заменяет строку целиком (новая личность — новый компонент, ADR 0014 п. 2). Выбор (`.selected`) строка берёт из store `list`.
+ * List row. props: { item, onPick } — item is not mutated: a changed issue arrives as a new object, and the list
+ * replaces the whole row (new identity — new component, ADR 0014 item 2). The row takes the selection (`.selected`) from the `list` store.
  */
 export class IssueRow extends Component {
   render() {
@@ -21,7 +21,7 @@ export class IssueRow extends Component {
       openInSentry(it.permalink);
     };
     const assignee = it.assignedTo?.name;
-    // Решённая/архивная строка остаётся до следующего рефреша списка — зачёркнутой, со статусом (ORC-7).
+    // A resolved/archived row stays until the next list refresh — struck through, with its status (ORC-7).
     const closed = it.status && it.status !== 'unresolved';
     const selected = this.ctx.stores.list.get().selectedId === it.id;
     return h(

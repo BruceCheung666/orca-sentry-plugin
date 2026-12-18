@@ -1,13 +1,13 @@
-// Чистая логика опроса новых issues (ORC-8): без таймеров, сети и orca — тестируется напрямую.
+// Pure polling logic for new issues (ORC-8): no timers, network or orca, so it is tested directly.
 export const POLL_MS = 180_000;
 export const FIRST_DELAY_MS = 15_000;
 export const FORGET_AFTER_MS = 86_400_000;
 export const MAX_NOTIFY = 5;
 
 /**
- * known: `{ [issueId]: lastSeenAtMs }` или null (первый цикл); items: [{ id, … }] — ответ списка.
- * → { fresh, known }. Первый цикл только заполняет known: иначе при установке прилетит весь список.
- * Невидимые в ответе записи живут FORGET_AFTER_MS: пустой/усечённый ответ не «воскрешает» issues как новые.
+ * known: `{ [issueId]: lastSeenAtMs }` or null (first cycle); items: [{ id, … }] is the list response.
+ * → { fresh, known }. The first cycle only fills known: otherwise the whole list would arrive on install.
+ * Entries missing from the response live for FORGET_AFTER_MS: an empty/truncated response must not "resurrect" issues as new.
  */
 export function diffNew(known, items, now = Date.now()) {
   const seen = (Array.isArray(items) ? items : []).filter((it) => it && typeof it.id === 'string' && it.id);

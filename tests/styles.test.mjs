@@ -6,7 +6,7 @@ import { MODULES, STYLES } from '../tools/build.mjs';
 const panelDir = new URL('../panel/', import.meta.url);
 const read = (file) => readFileSync(new URL(file, panelDir), 'utf8');
 
-// Классы, которые JS собирает строкой (`lvl-${level}`, `st-${status}`): целого имени в строковых литералах нет.
+// Classes that JS builds from a string (`lvl-${level}`, `st-${status}`): the full name is not in string literals.
 const BUILT_BY_STRING = new Set([
   'lvl-fatal',
   'lvl-error',
@@ -21,7 +21,7 @@ const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\
 const LITERAL = /(['"`])((?:\\.|(?!\1)[^\\])*)\1/g;
 const SELECTOR_CALL = /(?:\$\$?|querySelector(?:All)?|closest|matches)\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/g;
 
-/** Токены строковых и шаблонных литералов (по пробелам) + `.имя` из селекторов в $()/querySelector()/closest(). */
+/** Tokens of string and template literals (split on spaces) + `.name` from selectors in $()/querySelector()/closest(). */
 function usedNames(js, out = new Set()) {
   for (const [, , sel] of js.matchAll(SELECTOR_CALL)) {
     for (const [, name] of sel.matchAll(/\.([A-Za-z_][\w-]*)/g)) {
@@ -57,7 +57,7 @@ function cssClasses() {
   return classes;
 }
 
-test('стили: каждый класс из CSS есть в строковых литералах модулей или class="…" HTML (нет мёртвых классов)', () => {
+test('styles: every CSS class is in module string literals or HTML class="…" (no dead classes)', () => {
   const used = new Set();
   for (const file of MODULES) {
     usedNames(stripComments(read(file)), used);
@@ -70,16 +70,16 @@ test('стили: каждый класс из CSS есть в строковы�
     }
   }
   const dead = [...cssClasses()].filter((name) => !BUILT_BY_STRING.has(name) && !used.has(name));
-  assert.deepEqual(dead, [], `мёртвые классы в CSS (нет в литералах panel/**/*.js и HTML): ${dead.join(', ')}`);
+  assert.deepEqual(dead, [], `dead classes in CSS (not in panel/**/*.js literals or HTML):${dead.join(', ')}`);
 });
 
-test('стили: исключения «класс собирается строкой» — ещё есть в CSS и правда собираются шаблоном', () => {
+test('styles: the "class built from a string" exceptions are still in CSS and really are built by a template', () => {
   const classes = cssClasses();
   const js = MODULES.map((f) => read(f)).join('\n');
   for (const name of BUILT_BY_STRING) {
-    assert.ok(classes.has(name), `.${name} из BUILT_BY_STRING больше нет в CSS — убрать исключение`);
+    assert.ok(classes.has(name), `.${name} from BUILT_BY_STRING is no longer in CSS — remove the exception`);
   }
   for (const prefix of ['lvl-', 'st-']) {
-    assert.ok(js.includes(`${prefix}\${`), `шаблон ${prefix}\${…} в модулях панели`);
+    assert.ok(js.includes(`${prefix}\${`), `template ${prefix}\${…} in panel modules`);
   }
 });

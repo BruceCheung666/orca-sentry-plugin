@@ -1,10 +1,10 @@
-// Клиент Sentry Web API: все вызовы воркера к Sentry идут через request().
+// Sentry Web API client: all worker calls to Sentry go through request().
 import { SentryError } from './errors.mjs';
 
 export const DEFAULT_TIMEOUT_MS = 15_000;
 const MAX_DETAIL = 300;
 
-/** Хост подключения → база API: без хвостовых `/` и без уже введённого `/api/0`. */
+/** Connection host → API base: without trailing `/` and without an already entered `/api/0`. */
 export function apiBase(url) {
   return String(url || '')
     .trim()
@@ -12,7 +12,7 @@ export function apiBase(url) {
     .replace(/\/api\/0$/, '');
 }
 
-/** Путь относительно `/api/0/`; массив в query → повтор параметра (`id=A&id=B`), null/undefined пропускаются. */
+/** Path relative to `/api/0/`; an array in query → repeated parameter (`id=A&id=B`), null/undefined are skipped. */
 export function apiUrl(url, path = '', query) {
   const u = new URL(`${apiBase(url)}/api/0/${String(path).replace(/^\/+/, '')}`);
   for (const [k, v] of Object.entries(query || {})) {
@@ -25,7 +25,7 @@ export function apiUrl(url, path = '', query) {
   return u.toString();
 }
 
-/** Org-scoped путь (guardrail 3): `organizations/{org}/<rest>`. */
+/** Org-scoped path (guardrail 3): `organizations/{org}/<rest>`. */
 export const orgPath = (org, rest = '') =>
   `organizations/${encodeURIComponent(org)}/${String(rest).replace(/^\/+/, '')}`;
 
@@ -44,7 +44,7 @@ export function parseLink(header) {
   return out;
 }
 
-/** `detail` Sentry — строка или объект `{ code, message, extra }`; → читаемый текст. */
+/** Sentry `detail` is a string or an object `{ code, message, extra }`; → readable text. */
 export function detailText(detail) {
   const text = typeof detail === 'string' ? detail : detail?.message || detail?.code || '';
   return text.length > MAX_DETAIL ? `${text.slice(0, MAX_DETAIL)}…` : text;
@@ -57,18 +57,18 @@ const STATUS_TEXT = {
   404: 'Not found',
   429: 'Too many requests',
 };
-// Стабильные коды для перевода в панели (protocol.mjs ERROR_CODES); прочие статусы (400…) — без кода.
+// Stable codes for translation in the panel (protocol.mjs ERROR_CODES); other statuses (400…) have no code.
 const statusCode = (status) =>
   ({ 401: 'sentry_unauthorized', 403: 'sentry_forbidden', 404: 'sentry_not_found', 429: 'sentry_rate_limited' })[
     status
   ] || (status >= 500 ? 'sentry_unavailable' : undefined);
 
-// Токен не должен попасть в текст ошибки даже если сервер (или прокси) эхом вернул заголовок.
+// The token must not end up in the error text even if the server (or a proxy) echoed the header back.
 const scrub = (text, token) => (token && token.length >= 8 ? text.split(token).join('***') : text);
 
 /**
- * conn: { url, token }. → { status, data, next, previous }; ошибка → SentryError { status, detail, resetAt? };
- * сеть/таймаут → status 0.
+ * conn: { url, token }. → { status, data, next, previous }; error → SentryError { status, detail, resetAt? };
+ * network/timeout → status 0.
  */
 export async function request(conn, path, { method = 'GET', query, body, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
   let url;
@@ -111,7 +111,7 @@ export async function request(conn, path, { method = 'GET', query, body, timeout
       json = JSON.parse(text);
       parsed = true;
     } catch {
-      // не JSON: на ошибке — только статус, на успехе — ниже отдельная ошибка
+      // not JSON: on an error only the status matters, on success a separate error follows below
     }
   }
 
@@ -120,14 +120,14 @@ export async function request(conn, path, { method = 'GET', query, body, timeout
     const d = scrub(detailText(detail), conn.token);
     const extra = {};
     if (res.status === 429) {
-      // Sentry не ставит Retry-After — сброс окна в X-Sentry-Rate-Limit-Reset (unix seconds UTC).
+      // Sentry does not set Retry-After; the window reset is in X-Sentry-Rate-Limit-Reset (unix seconds UTC).
       const reset = Number(res.headers.get('x-sentry-rate-limit-reset'));
       if (Number.isFinite(reset) && reset > 0) {
         extra.resetAt = reset * 1000;
       }
     }
     const head = `${STATUS_TEXT[res.status] || 'Sentry error'} (${res.status})`;
-    // Объектный detail ужимаем до { code, message }: `extra` бывает большим, а ошибка уходит в панель.
+    // Shrink an object detail to { code, message }: `extra` can be large and the error goes to the panel.
     const safeDetail =
       typeof detail === 'string'
         ? d
