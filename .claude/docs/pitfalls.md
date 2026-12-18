@@ -266,6 +266,18 @@ section with a date; do not rewrite other people's lines.
 - (2026-12-17, ORC-25) A known build limitation: the `bundleModules` duplicate check does not know the top-level names of `i18n.js`
   (it is outside `MODULES`) — a kit/panel name that coincides with them shows up as a `SyntaxError` in the page, not as a build error.
 
+## Sentry text for agents (ORC-46)
+
+- Anything from Sentry (title, culprit, tags, messages, breadcrumbs) that goes into an agent prompt or MCP tool output passes through
+  `worker/agent-text.mjs`: `sanitizeField` (one line, no controls/zero-width/bidi/tag characters, code-point limit with `…`),
+  `neutralizeFences` (look-alike replacement of backticks, `<`/`>`, leading `#`, role prefixes), `untrustedBlock` (header + `key: value`
+  lines inside BEGIN/END delimiters that data cannot forge: values hold no `<`, `>` or line break). Limits — `LIMITS`; any `max` is capped
+  at `MAX_LIMIT`, the whole block at `MAX_BLOCK_CHARS`.
+- Build agent text ONLY with `untrustedBlock` (gluing `neutralizeFences` results by hand is unsafe). A custom limit is `field(value, max)`
+  (a private class); never pass an object that came from Sentry JSON as a value. For tags use `field(value, LIMITS.tagValue)`.
+- Damage limitation, not a defence: the words stay readable, so prefer ids and short sanitised fields in prompts over raw text.
+  Not handled: NFKC/homoglyphs, markdown links/images, HTML entities. Variation selectors (FE00-FE0F) are stripped, which also drops emoji styling.
+
 ## Process (local pitfalls)
 
 - `node --test <dir>/` does not work in Node 24 — file glob patterns.
