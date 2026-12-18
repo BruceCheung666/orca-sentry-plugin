@@ -97,33 +97,36 @@ function configValue(raw) {
   return out.slice(0, tail);
 }
 
-/** `[remote "x"]` + `url = …` of a git config text → raw URLs (in memory only, they may hold credentials). */
-export function parseRemoteUrls(text) {
+/** `[remote "x"]` + `url = …` of a git config text → [{ name, url }] (raw URLs, in memory only: they may hold credentials). */
+export function parseRemotes(text) {
   const lines = String(text ?? '')
     .replace(/\\\r?\n/g, '')
     .split(/\r?\n/);
-  const urls = [];
-  let inRemote = false;
+  const remotes = [];
+  let name = null;
   for (const line of lines) {
     const t = line.trim();
     if (!t || t[0] === '#' || t[0] === ';') {
       continue;
     }
-    const section = /^\[\s*([^\s\]"]+)(?:\s+"(?:[^"\\]|\\.)*")?\s*\]/.exec(t);
+    const section = /^\[\s*([^\s\]"]+)(?:\s+"((?:[^"\\]|\\.)*)")?\s*\]/.exec(t);
     if (section) {
-      inRemote = section[1].toLowerCase() === 'remote' && t.includes('"');
+      name = section[1].toLowerCase() === 'remote' && t.includes('"') ? (section[2] ?? '') : null;
       continue;
     }
-    const kv = inRemote ? /^([A-Za-z][\w-]*)\s*=\s*(.*)$/.exec(t) : null;
+    const kv = name !== null ? /^([A-Za-z][\w-]*)\s*=\s*(.*)$/.exec(t) : null;
     if (kv && kv[1].toLowerCase() === 'url') {
       const v = configValue(kv[2]);
       if (v) {
-        urls.push(v);
+        remotes.push({ name, url: v });
       }
     }
   }
-  return urls;
+  return remotes;
 }
+
+/** `[remote "x"]` + `url = …` of a git config text → raw URLs (in memory only, they may hold credentials). */
+export const parseRemoteUrls = (text) => parseRemotes(text).map((r) => r.url);
 
 const defaultFs = { readFile: (p) => readFile(p, 'utf8'), stat };
 
@@ -176,6 +179,19 @@ export async function readRemoteKeys(root, fs = defaultFs) {
     }
   }
   return [...keys];
+}
+
+/** The key (`host/owner/name`) of one named remote (first usable url), or null: not a git repo, no such remote, a local path. */
+export async function readRemoteKey(root, remoteName, fs = defaultFs) {
+  const file = await gitConfigPath(root, fs);
+  const text = file ? await readSmall(fs, file) : null;
+  for (const r of parseRemotes(text)) {
+    const key = r.name === remoteName ? normalizeRemote(r.url) : null;
+    if (key) {
+      return key;
+    }
+  }
+  return null;
 }
 
 // ---------- Sentry side ----------

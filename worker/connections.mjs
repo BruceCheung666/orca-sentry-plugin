@@ -2,6 +2,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { SentryError } from './errors.mjs';
 import { LINKS_PREFIX } from './links.mjs';
+import { MERGED_PREFIX } from './merge-watch.mjs';
 import { REGRESSION_PREFIX } from './notify.mjs';
 import { EVENTS, REQUESTS } from './protocol.mjs';
 import { orgPath, request } from './sentry-api.mjs';
@@ -198,8 +199,8 @@ export function createConnections(orca) {
       } catch (e) {
         orca.log(`secrets.delete: ${e?.message || e}`);
       }
-      // Issue ↔ workspace links and the regression state of the removed connection point to nothing now (ORC-48).
-      for (const prefix of [LINKS_PREFIX, REGRESSION_PREFIX]) {
+      // Issue ↔ workspace links, the regression state and the merge proposals of the removed connection point to nothing now.
+      for (const prefix of [LINKS_PREFIX, REGRESSION_PREFIX, MERGED_PREFIX]) {
         try {
           await orca.storage.delete(`${prefix}${id}`);
         } catch (e) {

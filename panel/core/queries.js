@@ -13,6 +13,8 @@ const TAGS_TIMEOUT_MS = 20000;
 export const LIST_TIMEOUT_MS = 20000;
 // Fix in worktree: the host creates the worktree, may run its setup and starts the agent before answering.
 const FIX_START_TIMEOUT_MS = 120000;
+// Resolve after a merge: re-read, release lookup, PUT, re-read, comment — each up to 15 s, with retries on 429/5xx.
+const MERGE_RESOLVE_TIMEOUT_MS = 120000;
 // Connection test: two Sentry requests at 15 s each; new-issues check: one poller pass over the connections.
 const TEST_TIMEOUT_MS = 40000;
 const CHECK_TIMEOUT_MS = 40000;
@@ -30,6 +32,7 @@ const TIMEOUTS = [
   ['connectionsTest', TEST_TIMEOUT_MS],
   ['notifyCheck', CHECK_TIMEOUT_MS],
   ['fixStart', FIX_START_TIMEOUT_MS],
+  ['mergeResolve', MERGE_RESOLVE_TIMEOUT_MS],
 ];
 
 /**
@@ -83,6 +86,12 @@ export const keys = {
   links: (connectionId) => [REQ.linksList, { connectionId }],
   /** Whether "Fix in worktree" may run: { available, reason } — the worker's check of the host method and the two permissions (ORC-49). */
   fixCheck: () => [REQ.fixCheck, {}],
+  /** Open "branch merged" proposals of the connection: { items: [{ issueId, shortId, workspaceId, branch, target, commit, createdAt }] } (ORC-50). */
+  merge: (connectionId) => [REQ.mergePending, { connectionId }],
+  /** Asks the worker to run its merge check now (it answers at once). */
+  mergeCheck: () => [REQ.mergeCheck, {}],
+  /** The per-repository switch of the focused workspace: { available, reason, enabled, repo } (ORC-50). */
+  autoclose: () => [REQ.autocloseGet, {}],
 };
 
 export const DEFAULT_FILTERS = Object.freeze({

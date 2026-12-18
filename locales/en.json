@@ -358,6 +358,23 @@
     "started": "Worktree {{name}} created and linked to the issue",
     "startedNoLink": "Worktree {{name}} created, but the link to the issue was not saved"
   },
+  "merge": {
+    "banner": "Branch {{branch}} is merged — resolve {{issue}}?",
+    "bannerHint": "The branch of the worktree linked to this issue is merged into {{target}} (commit {{commit}}). Nothing changes in Sentry until you click Resolve.",
+    "bannerHintTree": "The changes of the worktree linked to this issue are in {{target}} (squash or rebase merge; {{target}} was at {{commit}} when noticed). Nothing changes in Sentry until you click Resolve.",
+    "resolve": "Resolve",
+    "resolving": "Resolving…",
+    "dismiss": "Dismiss",
+    "dismissHint": "Do not offer this again",
+    "done": "{{issue}} resolved after the merge",
+    "doneNoComment": "{{issue}} resolved, but the comment could not be added",
+    "notUnresolved": "{{issue}} is no longer unresolved — nothing was changed",
+    "failed": "Could not resolve {{issue}}: {{error}}",
+    "dismissFailed": "Could not dismiss the proposal: {{error}}",
+    "toggle": "Offer to resolve after merge",
+    "toggleHint": "Repository {{repo}}. Off by default. When on, the plugin periodically fetches origin and checks whether the branches of linked worktrees were merged; it only offers, and writes to Sentry only when you click Resolve.",
+    "toggleFailed": "Could not change the setting: {{error}}"
+  },
   "tab": {
     "open": "Open in tab",
     "opened": "Sentry tab opened",
@@ -398,6 +415,8 @@
     "fix_unavailable": "Orca does not allow this plugin to create workspaces and launch agents — check the plugin's permissions in Orca (or update Orca)",
     "fix_no_project": "The current workspace does not belong to a Git project — select a workspace of the repository to fix",
     "fix_failed": "Orca could not create the worktree",
-    "fix_agent_failed": "The worktree was created and linked to the issue, but the agent did not start — open the worktree in Orca and start the agent there"
+    "fix_agent_failed": "The worktree was created and linked to the issue, but the agent did not start — open the worktree in Orca and start the agent there",
+    "merge_not_found": "This proposal is no longer open — it was resolved, dismissed or the link was removed",
+    "merge_no_repo": "The current workspace is not a local Git repository with a remote"
   }
 }

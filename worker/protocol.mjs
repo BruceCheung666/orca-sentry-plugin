@@ -32,6 +32,12 @@ export const REQUESTS = Object.freeze({
   fixCheck: 'fix.check',
   fixDefaults: 'fix.defaults',
   fixStart: 'fix.start',
+  autocloseGet: 'autoclose.get',
+  autocloseSet: 'autoclose.set',
+  mergePending: 'merge.pending',
+  mergeCheck: 'merge.check',
+  mergeResolve: 'merge.resolve',
+  mergeDismiss: 'merge.dismiss',
 });
 
 // Worker → panel events (panels.post). The build does not inline them: the panel keeps the names at the subscription.
@@ -40,6 +46,8 @@ export const EVENTS = Object.freeze({
   issuesChanged: 'issues.changed',
   // tab.open → to an already open tab: show { workspaceId, connectionId, issueId } (the marker may be unchanged — ADR 0012).
   tabShow: 'tab.show',
+  // A merge proposal appeared, was resolved or dismissed: { connectionIds } (the panel re-reads merge.pending).
+  mergeChanged: 'merge.changed',
 });
 
 // Stable worker error codes (SentryError.errorCode): the panel translates them as `error.<code>` (ADR 0007).
@@ -72,4 +80,6 @@ export const ERROR_CODES = Object.freeze([
   'fix_no_project',
   'fix_failed',
   'fix_agent_failed',
+  'merge_not_found',
+  'merge_no_repo',
 ]);

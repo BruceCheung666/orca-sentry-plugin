@@ -124,6 +124,51 @@ const sameState = (applied, copy) =>
   !!copy && JSON.stringify(applied) === JSON.stringify(comparable(copy, Object.keys(applied)));
 
 /**
+ * The success toast, with "Undo" when there is an inverse. What the action left in the cache is remembered (fieldKeys): Undo is
+ * sent only while the issues are still in exactly this state.
+ */
+function offerUndo(ctx, { ids, connectionId, fieldKeys, done, undo }) {
+  const kit = ctx.query;
+  const applied = ids.map((id) => comparable(priorFields(kit, connectionId, id), fieldKeys));
+  const undoRun = () => {
+    const unchanged = ids.every((id, i) => applied[i] && sameState(applied[i], priorFields(kit, connectionId, id)));
+    if (!unchanged || ids.some(isBusy) || currentConn(ctx)?.id !== connectionId) {
+      toast(t('actions.undoUnavailable'), 'warn');
+      return;
+    }
+    return updateIssues(ctx, ids, undo.patch, {
+      connectionId,
+      assignee: undo.assignee,
+      done: t('actions.done.undone'),
+      resync: true,
+    });
+  };
+  toast(done, 'ok', undo ? UNDO_TOAST_MS : undefined, undo && { label: t('actions.undo'), run: undoRun });
+}
+
+/**
+ * The worker resolved the issue after a merge (merge.resolve): put its fresh state into the card and the list rows, then show the
+ * usual toast with the same Undo as Resolve (back to unresolved, through issues.update). `issue` is the worker's re-read.
+ */
+export function afterMergeResolve(ctx, { issue, connectionId, done }) {
+  const kit = ctx.query;
+  if (issue?.id) {
+    // Seeded even without an open card: Undo compares against the cached state and needs a copy to compare with.
+    kit.client.setQueryData(keys.issue(connectionId, issue.id), issue);
+    patchRows(kit, connectionId, freshPatches([issue]));
+    offerUndo(ctx, {
+      ids: [issue.id],
+      connectionId,
+      fieldKeys: Object.keys(optimisticFields({ status: 'resolved' })),
+      done,
+      undo: UNDO_TO_UNRESOLVED,
+    });
+  } else {
+    toast(done, 'ok');
+  }
+}
+
+/**
  * Optimistically changes the list rows and the card cache, sends issues.update (a kit mutation, meta.ids — "busy" for the buttons);
  * on error — rollback and a toast. connectionId is fixed when the button/menu is drawn: if the connection changed while a
  * confirm or menu was open, nothing is sent.
@@ -181,23 +226,7 @@ async function updateIssues(ctx, ids, patch, { connectionId, done, assignee, und
   });
   try {
     await mutation.mutate({ connectionId, ids, patch });
-    // What the action left in the cache: Undo is sent only while the issues are still in exactly this state.
-    const fieldKeys = Object.keys(fields);
-    const applied = ids.map((id) => comparable(priorFields(kit, connectionId, id), fieldKeys));
-    const undoRun = () => {
-      const unchanged = ids.every((id, i) => applied[i] && sameState(applied[i], priorFields(kit, connectionId, id)));
-      if (!unchanged || ids.some(isBusy) || currentConn(ctx)?.id !== connectionId) {
-        toast(t('actions.undoUnavailable'), 'warn');
-        return;
-      }
-      return updateIssues(ctx, ids, undo.patch, {
-        connectionId,
-        assignee: undo.assignee,
-        done: t('actions.done.undone'),
-        resync: true,
-      });
-    };
-    toast(done, 'ok', undo ? UNDO_TOAST_MS : undefined, undo && { label: t('actions.undo'), run: undoRun });
+    offerUndo(ctx, { ids, connectionId, fieldKeys: Object.keys(fields), done, undo });
   } catch (e) {
     if (isTimeout(e)) {
       toast(t('actions.timeoutRechecked'), 'error');

@@ -19,6 +19,7 @@ import { PING_OPTS, keys } from './core/queries.js';
 // Worker event names (worker/protocol.mjs EVENTS); build inlines only REQUESTS.
 const EV_CONNECTIONS_CHANGED = 'connections.changed';
 const EV_ISSUES_CHANGED = 'issues.changed';
+const EV_MERGE_CHANGED = 'merge.changed';
 
 // The header shows the worker version (an observer of the ping key); here the request shares the load with it, and a failure yields one toast.
 export function checkWorker(ctx) {
@@ -38,6 +39,12 @@ export function wireEvents(ctx) {
   query.onEvent(EV_ISSUES_CHANGED, (p) => {
     applyPoll(stores.notify, p);
     return refreshChanged(p, ctx);
+  });
+  // A merge proposal appeared or was settled (possibly by the other panel): the banner re-reads it.
+  query.onEvent(EV_MERGE_CHANGED, (p, kit) => {
+    for (const id of Array.isArray(p?.connectionIds) ? p.connectionIds : []) {
+      kit.invalidate(keys.merge(id));
+    }
   });
 }
 

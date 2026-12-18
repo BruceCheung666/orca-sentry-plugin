@@ -6,6 +6,7 @@ import { registerConnections } from './connections.mjs';
 import { registerFix } from './fix-in-worktree.mjs';
 import { registerIssues } from './issues.mjs';
 import { createLinks, registerLinks } from './links.mjs';
+import { registerMergeWatch } from './merge-watch.mjs';
 import { createNotifier, registerNotify } from './notify.mjs';
 import { registerFrame } from './open-frame.mjs';
 import { REQUESTS } from './protocol.mjs';
@@ -16,6 +17,7 @@ import { registerTab } from './workspace.mjs';
 const VERSION = JSON.parse(readFileSync(new URL('../orca-plugin.json', import.meta.url), 'utf8')).version;
 
 let notifier = null;
+let mergeWatch = null;
 
 export default function activate(orca) {
   const answers = createAnswers();
@@ -30,19 +32,24 @@ export default function activate(orca) {
   notifier = createNotifier(orca, connections, { links });
   const issues = registerIssues(orca, notifier.seenOnList(handle), connections);
   registerNotify(orca, handle, notifier);
-  registerActions(orca, handle, connections);
+  const actions = registerActions(orca, handle, connections);
   registerSkips(orca, handle);
   registerLinks(orca, handle, connections, links);
   registerRepoMap(orca, handle, connections);
   registerFix(orca, handle, connections, { issues, links });
+  mergeWatch?.stop();
+  mergeWatch = registerMergeWatch(orca, handle, connections, { links, actions });
 
   registerTab(orca, handle, notifier.text);
   registerFrame(orca, handle);
 
   notifier.start();
+  mergeWatch.start();
 }
 
 export function deactivate() {
   notifier?.stop();
   notifier = null;
+  mergeWatch?.stop();
+  mergeWatch = null;
 }

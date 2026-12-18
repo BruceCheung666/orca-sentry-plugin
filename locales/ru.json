@@ -384,6 +384,23 @@
     "started": "Worktree {{name}} создан и привязан к issue",
     "startedNoLink": "Worktree {{name}} создан, но привязку к issue сохранить не удалось"
   },
+  "merge": {
+    "banner": "Ветка {{branch}} влита — решить {{issue}}?",
+    "bannerHint": "Ветка worktree, связанного с этим issue, влита в {{target}} (коммит {{commit}}). В Sentry ничего не изменится, пока вы не нажмёте «Решить».",
+    "bannerHintTree": "Изменения worktree, связанного с этим issue, уже в {{target}} (squash- или rebase-слияние; в момент обнаружения {{target}} была на {{commit}}). В Sentry ничего не изменится, пока вы не нажмёте «Решить».",
+    "resolve": "Решить",
+    "resolving": "Решаю…",
+    "dismiss": "Скрыть",
+    "dismissHint": "Больше не предлагать",
+    "done": "{{issue}} решён после merge",
+    "doneNoComment": "{{issue}} решён, но комментарий добавить не удалось",
+    "notUnresolved": "{{issue}} уже не в статусе unresolved — ничего не изменено",
+    "failed": "Не удалось решить {{issue}}: {{error}}",
+    "dismissFailed": "Не удалось скрыть предложение: {{error}}",
+    "toggle": "Предлагать решить после merge",
+    "toggleHint": "Репозиторий {{repo}}. По умолчанию выключено. Когда включено, плагин периодически делает fetch origin и проверяет, влиты ли ветки связанных worktree; он только предлагает и пишет в Sentry лишь по вашему клику на «Решить».",
+    "toggleFailed": "Не удалось изменить настройку: {{error}}"
+  },
   "tab": {
     "open": "Открыть в табе",
     "opened": "Таб Sentry открыт",
@@ -424,6 +441,8 @@
     "fix_unavailable": "Orca не разрешает плагину создавать workspace и запускать агентов — проверьте права плагина в Orca (или обновите Orca)",
     "fix_no_project": "Текущий workspace не относится к Git-проекту — выберите workspace репозитория, который нужно починить",
     "fix_failed": "Orca не смогла создать worktree",
-    "fix_agent_failed": "Worktree создан и привязан к issue, но агент не запустился — откройте worktree в Orca и запустите агента там"
+    "fix_agent_failed": "Worktree создан и привязан к issue, но агент не запустился — откройте worktree в Orca и запустите агента там",
+    "merge_not_found": "Это предложение уже закрыто — issue решён, предложение скрыто или связь удалена",
+    "merge_no_repo": "Текущий workspace — не локальный Git-репозиторий с remote"
   }
 }

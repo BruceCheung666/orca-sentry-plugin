@@ -16,6 +16,7 @@ import { settleConn } from '../core/conn.js';
 import { route } from '../core/router.js';
 import { viewConnections } from './connections.js';
 import { IssueRow } from './issue-row.js';
+import { MergeBar } from './merge-bar.js';
 import { NotifyBar } from './notify-bar.js';
 import { Notice, issuesMessage } from './notice.js';
 
@@ -190,6 +191,7 @@ export class IssueList extends Component {
           this.linkedChip,
         ),
         h('div', { class: 'slot-root notify-slot' }),
+        h('div', { class: 'slot-root merge-slot' }),
       ),
       this.skipBar,
       h('div', { class: 'issue-list' }),
@@ -255,6 +257,7 @@ export class IssueList extends Component {
     );
     this.syncChip();
     this.child(NotifyBar, { connectionId }, this.$('.notify-slot'));
+    this.child(MergeBar, { connectionId }, this.$('.merge-slot'));
     this.draw();
     this.drawLookups();
   }

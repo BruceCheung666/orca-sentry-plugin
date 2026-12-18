@@ -14,7 +14,9 @@ import {
   MAX_PAGES,
   matchWorkspace,
   normalizeRemote,
+  parseRemotes,
   parseRemoteUrls,
+  readRemoteKey,
   readRemoteKeys,
 } from '../worker/repo-map.mjs';
 import { startFakeSentry } from './helpers/fake-sentry.mjs';
@@ -140,6 +142,32 @@ test('readRemoteKeys: .git directory, deduplicated, local-path remotes skipped',
   const keys = await readRemoteKeys(root);
   assert.deepEqual(keys, ['github.com/Acme/Web']);
   assert.ok(!JSON.stringify(keys).includes(SECRET));
+});
+
+test('readRemoteKey: only the named remote — a fork with an upstream is identified by origin', async (t) => {
+  const root = await tempDir(t);
+  await gitDirAt(path.join(root, '.git'));
+  await writeFile(
+    path.join(root, '.git', 'config'),
+    [
+      '[remote "upstream"]',
+      '\turl = git@github.com:acme/web.git',
+      '[remote "origin"]',
+      `\turl = https://${SECRET}@github.com/me/web-fork.git`,
+      '[remote "local"]',
+      '\turl = /srv/git/web.git',
+      '',
+    ].join('\n'),
+  );
+  assert.equal(await readRemoteKey(root, 'origin'), 'github.com/me/web-fork');
+  assert.equal(await readRemoteKey(root, 'upstream'), 'github.com/acme/web');
+  assert.equal(await readRemoteKey(root, 'local'), null, 'a local path is no identity');
+  assert.equal(await readRemoteKey(root, 'nope'), null);
+  assert.equal(await readRemoteKey(path.join(root, 'missing'), 'origin'), null);
+  assert.deepEqual(parseRemotes('[remote "a"]\n\turl = x\n[remote "b"]\n\turl = y\n[branch "a"]\n\turl = z\n'), [
+    { name: 'a', url: 'x' },
+    { name: 'b', url: 'y' },
+  ]);
 });
 
 test('readRemoteKeys: linked worktree — .git file → gitdir → commondir → main repository config', async (t) => {

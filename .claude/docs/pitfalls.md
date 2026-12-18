@@ -178,6 +178,20 @@ section with a date; do not rewrite other people's lines.
   parameter. No side-effect-free probe exists: `orca.grantedCapabilities` (informational, the host re-checks every call) + `host.has` is the cheapest check; a refused call
   rejects with `capability_denied` / `consent_required` / `unknown_method`. The error of an agent failing after the workspace exists only names its id in the message.
 
+- (2026-12-18, ORC-50; types of Orca 1.4.313, git 2.54 checked on temporary repos) "Branch merged" in the worker (`worker/merge-watch.mjs`).
+  Host events `workspace.created|removed|changed` exist but arrive only if listed in the manifest's `contributes.events` — we list none (the timer plus the panel's
+  `merge.check` are enough), so no event is relied on. Git facts: `git merge-base --is-ancestor A B` is exit 0/1, anything else is an error; an ancestor test alone cannot tell
+  "merged" from "never had a commit" (an untouched branch whose base fell behind, or was rebased onto the target, is an ancestor too) — we require the branch reflog
+  (`git reflog show --format=%gs refs/heads/<b>`, shared by all worktrees) to hold a `commit`/`cherry-pick`/`revert`/`am` entry; no reflog (a bare common repo, expired entries) = never
+  proposed. `git merge-tree --write-tree <target> <branch>` needs git ≥ 2.38, prints the result tree on the first line, exits 1 on conflicts (the tree line is still there) and
+  writes tree objects into the repository; equal to `<target>^{tree}` means the branch adds nothing (squash, rebase and cherry-pick merges), checked only when the tip is not an ancestor
+  and its own tree differs from the merge base's (a net-zero branch has nothing to merge). `git fetch … -- origin` accepts the `--` terminator. Refs are validated, then turned
+  into full object ids before any command that takes revisions (`rev-parse` and `merge-base` do not honour `--` for revisions). Branch `main` of the primary checkout is an
+  ancestor of `origin/main` after a pull, so the default branch itself is skipped. The runner starts `git` from the plugin's own folder (never with the repository as cwd:
+  on Windows a bare `git` is also looked up in the cwd) as `git -C <worktree> -c core.hooksPath=/dev/null -c core.fsmonitor=false -c protocol.ext.allow=never -c gc.auto=0 …`, drops
+  `GIT_DIR`/`GIT_WORK_TREE`/`GIT_INDEX_FILE`/`GIT_CONFIG*` & co. from the inherited env, sets `GIT_TERMINAL_PROMPT=0`, `GCM_INTERACTIVE=never`, and leaves `GIT_SSH_COMMAND` alone;
+  a background fetch (`--no-write-fetch-head`) never runs repository hooks or fsmonitor (a test with real hooks proves it). The identity of a repository is its `origin` remote only.
+
 ## Sentry API
 
 - Base: `<host>/api/0/`; auth `Authorization: Bearer <token>`. The sentry.io regions
@@ -247,6 +261,11 @@ section with a date; do not rewrite other people's lines.
   several rows per project/repo (one per `stackRoot`); **without `project=-1` it returns only the projects the user is a member of**. Both endpoints exist in the 24.8.0 and 24.12.0 sources
   (so on self-hosted ≥ 24) but are not a published API: `publish_status` is `UNKNOWN` for `code-mappings` GET and `PRIVATE` for `repos` GET in both tags, and docs.sentry.io shows only part of the
   response fields — the shape may change without notice. An empty list means no source-code integration, not an error. Not verified on a live self-hosted.
+
+- (2026-12-18, ORC-50; endpoints from the Sentry sources / existing pitfalls, **not verified on a live Sentry**) Resolve-after-merge uses
+  `GET organizations/{org}/releases/?project=<project id>&per_page=1` (any row = the project has a release → `statusDetails.inNextRelease`; a 400 on the PUT is retried once without it)
+  and `POST organizations/{org}/issues/{id}/notes/` with `{ "text": … }` for the comment (the same `notes/` path as the comment list; the older `…/comments/` alias was not used).
+  The client has no retry of its own: `merge-watch.mjs` retries 429 (waits for `X-Sentry-Rate-Limit-Reset`, at most 10 s) and 5xx twice (1 s, 3 s); 400/403/404 are final.
 
 ## @tanstack/query-core (panel vendor, ADR 0014)
 

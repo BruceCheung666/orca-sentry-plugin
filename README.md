@@ -26,6 +26,9 @@ Works with self-hosted Sentry (24.x and newer) and sentry.io, with several conne
   `https://de.sentry.io`); switch the active one in a click, test a connection and see which scopes its token has.
 - **Notifications** about new unresolved issues of the active connection (Orca notification plus a “N new” badge in the
   status bar); polled every 3 minutes, can be turned off in the plugin settings.
+- **Close after merge** (off by default, per repository): when the branch of a worktree linked to an issue has been merged
+  into the repository's default branch, the panel asks “Branch merged — resolve the issue?”. Resolving happens only when you
+  click, with Undo (see below).
 - **Full-screen tab** with a wide two-column layout, opened from the sidebar, the status bar or the command palette
   (**Sentry: open tab**).
 - Light and dark Orca themes; English and Russian interface (follows the Orca language).
@@ -106,8 +109,9 @@ organization-scoped equivalent, `GET /api/0/users/me/` (who the token belongs to
   never as HTML.
 - **What is stored locally**, in the plugin's own Orca storage and settings: the connection list (name, URL, organization
   slug, active connection, checked token scopes — no tokens), the ids of issues already notified about and the language
-  for notifications, the local “Skip for 24 h” list (issue ids with an expiry time, per connection), and the
-  `Notify about new issues` setting. A connection's token is only in the OS keyring (above). The tab marker file
+  for notifications, the local “Skip for 24 h” list (issue ids with an expiry time, per connection), the “Close after
+  merge” switches (repository identities like `github.com/owner/name`) and open proposals (issue id, worktree id, branch
+  name, short commit id), and the `Notify about new issues` setting. A connection's token is only in the OS keyring (above). The tab marker file
   `Sentry.sentry` is described under Capabilities.
 - Large events are trimmed in the worker (without frame variables) so they fit the panel; the card says when that happened.
 - The plugin has no dependencies at runtime: plain JavaScript, no bundled third-party code except the vendored
@@ -154,6 +158,38 @@ message, the form closes, the button turns off and nothing is retried automatica
 is drawn, the panel gets focus (at most every 15 seconds) or you open the form, so permissions approved later are picked up
 without restarting the panel; pressing Start again is always a fresh attempt. If the agent fails to start after the worktree
 was created, the worktree stays (and is linked to the issue) and you are told so.
+
+## Close after merge
+
+Link an issue to a worktree (the issue menu → **Link to current workspace**, or **Fix in worktree**), then tick **Offer to
+resolve after merge** under the issue list while that repository's workspace is focused. It is **off by default** and is
+remembered per repository (by its Git remote, not by a folder path); while it is off the plugin runs no `git` and makes no
+requests for it.
+
+- **How it works:** every ~5 minutes (and when the panel is shown) the worker runs `git fetch origin` in the repository and
+  checks, for each linked worktree of a switched-on repository, whether its branch is merged into `origin/HEAD`'s branch: the
+  branch tip is an ancestor of it (merge commit, fast-forward), or a trial merge into it changes nothing (squash and rebase
+  merges). A branch with no commits of its own, or a conflicting one, is not “merged”. Git runs without a shell, with a
+  fixed working directory, a timeout and validated branch names; remote (SSH) workspaces and non-Git folders are skipped.
+- **Nothing is written to Sentry without your click.** The banner offers **Resolve** and **Dismiss**. On Resolve the plugin
+  re-reads the issue first and does nothing if it is no longer unresolved; otherwise it resolves it (in the next release when
+  the project has a release), adds a comment with the branch name and the commit, and shows the usual toast with **Undo**.
+  A dismissed or accepted proposal never comes back; unlinking the issue or deleting the connection forgets it.
+- It needs the token to be able to write (`event:write`), like the Resolve action. Errors `400`, `403` and `404` are shown and
+  not retried; `429` and `5xx` are retried a couple of times with a pause.
+
+Limits to know about:
+
+- **The link is to an issue and a workspace, not to a branch.** The branch is whatever the linked workspace has checked out when
+  the check runs: if you switch that workspace to another branch, the proposal follows the new branch. A worktree linked to two
+  issues gets one proposal per issue. The repository is identified by its `origin` remote (a fork's `upstream` does not count),
+  and `origin/HEAD` must be set (`git remote set-head origin -a`).
+- **“Merged” is a heuristic.** A branch counts only if its reflog shows a commit of its own (`commit`, `cherry-pick`, `revert`,
+  `am`; the newest 100 reflog entries are read), so a branch with no reflog (a bare repository, expired entries) is never
+  proposed, and one whose commits were later thrown away with `git reset --hard` can be proposed by mistake. Squash and rebase
+  merges are recognised by content, so a squash merged long ago and since changed by later commits may not be noticed. For those
+  two the comment names where `origin/<branch>` was when the merge was noticed, not a merge commit.
+- **Undo puts the issue back to unresolved; it does not delete the comment** the plugin added in Sentry.
 
 ## Limitations
 
