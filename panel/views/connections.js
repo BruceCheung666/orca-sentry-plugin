@@ -3,7 +3,7 @@ import { Component } from '../../kit/panel/component.js';
 import { h, icon } from '../core/dom.js';
 import { pickConn, pinTo, settleConn } from '../core/conn.js';
 import { confirmBox, dialog, menu } from '../core/overlays.js';
-import { CONNECTIONS_OPTS, keys } from '../core/queries.js';
+import { CONNECTIONS_OPTS, MCP_OPTS, keys } from '../core/queries.js';
 import { scopeBadge, scopeHelp, warningLines, warningText } from '../core/scopes.js';
 import { REQ } from '../core/transport.js';
 import { errText } from '../core/errors.js';
@@ -85,7 +85,10 @@ export class ConnectionsScreen extends Component {
   mounted() {
     this.shown = null;
     this.toasted = null;
+    this.mcpNote = h('div', { class: 'mcp-note' });
     this.conns = this.query({ key: keys.connections(), ...CONNECTIONS_OPTS }, () => this.onConns());
+    // A failed read (an older worker without the handler) simply shows no note.
+    this.mcp = this.query({ key: keys.mcp(), ...MCP_OPTS }, () => this.drawMcp());
     // The active row highlight follows only the list data and the screen remount (router.render after the response), not
     // the conn store: the pin is set before the setActive response, and the highlight must not change meanwhile.
     this.draw();
@@ -135,6 +138,31 @@ export class ConnectionsScreen extends Component {
         'div',
         { class: 'conn-list' },
         data.connections.map((c) => this.row(c, c.id === activeId)),
+      ),
+      this.mcpNote,
+    );
+    this.drawMcp();
+  }
+
+  /** The agent MCP line (ORC-52): "ok" and "off" are informational, a problem carries the worker's concrete reason. */
+  drawMcp() {
+    const st = this.mcp?.result?.data;
+    if (!st || typeof st.state !== 'string') {
+      this.mcpNote.replaceChildren();
+      return;
+    }
+    const problem = st.state === 'problem';
+    const text = problem
+      ? t(`mcp.problem.${st.reason}`, st.params ?? {})
+      : t(st.state === 'off' ? 'mcp.off' : 'mcp.ok');
+    this.mcpNote.className = `mcp-note ${st.state}`;
+    this.mcpNote.replaceChildren(
+      icon(problem ? 'alert' : 'plug', 14),
+      h(
+        'div',
+        { class: 'grow' },
+        h('div', { class: 'mcp-title' }, t('mcp.title')),
+        h('div', { class: 'mcp-text' }, text),
       ),
     );
   }

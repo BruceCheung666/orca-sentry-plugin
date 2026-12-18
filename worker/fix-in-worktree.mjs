@@ -3,8 +3,8 @@
 // builds itself — no Sentry title/culprit/tags/messages. The agent runs in its normal mode: no permission-bypass option exists in
 // the host call we build (a fixed set of keys). Nothing is written to Sentry; the token never leaves the connections layer.
 import { SentryError } from './errors.mjs';
+import { issuePermalink } from './permalink.mjs';
 import { REQUESTS } from './protocol.mjs';
-import { apiBase } from './sentry-api.mjs';
 import { resolveWorkspace } from './workspace.mjs';
 
 export const CAPABILITIES = Object.freeze(['workspace:create', 'agent:launch']);
@@ -62,9 +62,8 @@ export function checkShortId(value) {
 /** `sentry/<shortid>` lowercased; no title slug (a title is untrusted text and would go into a git ref). */
 export const defaultWorktreeName = (shortId) => checkWorktreeName(`sentry/${checkShortId(shortId).toLowerCase()}`);
 
-/** Issue page URL from the connection (not from the Sentry response): `<url>/organizations/<org>/issues/<id>/`. */
-export const issuePermalink = (conn, issueId) =>
-  `${apiBase(conn.url)}/organizations/${encodeURIComponent(conn.org)}/issues/${encodeURIComponent(issueId)}/`;
+// The issue page URL comes from the connection (not from the Sentry response); kept exported here for existing callers.
+export { issuePermalink };
 
 /** The default prompt: fixed text, the short id and the permalink. NO other Sentry text may be added here without untrustedBlock. */
 export const buildPrompt = ({ shortId, permalink }) =>

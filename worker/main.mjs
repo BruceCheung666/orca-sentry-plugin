@@ -7,6 +7,7 @@ import { registerFix } from './fix-in-worktree.mjs';
 import { registerIssues } from './issues.mjs';
 import { createLinks, registerLinks } from './links.mjs';
 import { registerMergeWatch } from './merge-watch.mjs';
+import { registerMcp } from './mcp.mjs';
 import { createNotifier, registerNotify } from './notify.mjs';
 import { registerFrame } from './open-frame.mjs';
 import { REQUESTS } from './protocol.mjs';
@@ -18,6 +19,7 @@ const VERSION = JSON.parse(readFileSync(new URL('../orca-plugin.json', import.me
 
 let notifier = null;
 let mergeWatch = null;
+let mcp = null;
 
 export default function activate(orca) {
   const answers = createAnswers();
@@ -39,6 +41,8 @@ export default function activate(orca) {
   registerFix(orca, handle, connections, { issues, links });
   mergeWatch?.stop();
   mergeWatch = registerMergeWatch(orca, handle, connections, { links, actions });
+  mcp?.stop();
+  mcp = registerMcp(orca, handle, { connections, issues, links, notifier, version: VERSION });
 
   registerTab(orca, handle, notifier.text);
   registerFrame(orca, handle);
@@ -47,9 +51,13 @@ export default function activate(orca) {
   mergeWatch.start();
 }
 
+// Orca awaits deactivate for up to 2 s: the MCP server's port is released before the worker stops.
 export function deactivate() {
   notifier?.stop();
   notifier = null;
   mergeWatch?.stop();
   mergeWatch = null;
+  const closing = mcp?.stop();
+  mcp = null;
+  return closing;
 }

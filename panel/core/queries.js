@@ -43,6 +43,9 @@ export const CONNECTIONS_OPTS = Object.freeze({ staleTime: Infinity, gcTime: Inf
 
 export const PING_OPTS = CONNECTIONS_OPTS;
 
+/** Agent MCP setup status: a static check in the worker, so a short stale time is enough (ORC-52). */
+export const MCP_OPTS = Object.freeze({ staleTime: 30000, gcTime: 60000 });
+
 /** Request timeout by handler name (createQueryKit.timeoutOf); not in the list: the transport default. */
 export const timeoutOf = (name) => TIMEOUTS.find(([key]) => REQ[key] === name)?.[1];
 
@@ -92,6 +95,8 @@ export const keys = {
   mergeCheck: () => [REQ.mergeCheck, {}],
   /** The per-repository switch of the focused workspace: { available, reason, enabled, repo } (ORC-50). */
   autoclose: () => [REQ.autocloseGet, {}],
+  /** Whether agents can use the plugin's MCP server: { state: 'ok' | 'off' | 'problem', reason, params, dev } (ORC-52). */
+  mcp: () => [REQ.mcpStatus, {}],
 };
 
 export const DEFAULT_FILTERS = Object.freeze({

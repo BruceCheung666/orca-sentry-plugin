@@ -387,6 +387,19 @@
     "notFound": "File not found in the current workspace",
     "noWorkspace": "No workspace to open the file in — select a workspace in Orca and try again"
   },
+  "mcp": {
+    "title": "Agents (MCP)",
+    "ok": "Agents launched from Orca can read Sentry through the read-only MCP server.",
+    "off": "MCP for agents is turned off in the plugin settings: agents get no access to Sentry.",
+    "revoked_one": "Revoked {{count}} agent key: running agents must be started again to read Sentry",
+    "revoked_other": "Revoked {{count}} agent keys: running agents must be started again to read Sentry",
+    "notifyTitle": "Sentry: agents cannot use the MCP server",
+    "problem": {
+      "portBusy": "Port {{port}} is taken by another process (maybe a second copy of the plugin), so agents cannot reach Sentry. Close the other copy and restart Orca.",
+      "listen": "The MCP server could not listen on 127.0.0.1:{{port}}, so agents cannot reach Sentry.",
+      "noHook": "The plugin could not register the agent launch hook, so agents get no MCP access key. Update Orca."
+    }
+  },
   "error": {
     "connection_not_found": "Connection not found — refresh the list",
     "no_active_connection": "No active Sentry connection",

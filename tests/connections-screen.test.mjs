@@ -185,6 +185,30 @@ test('ConnectionsScreen: viewConnections reads the list once, the screen draws t
   tab.main.clear();
 });
 
+test('ConnectionsScreen: the agent MCP note shows the worker reason (ORC-52); a worker without the handler shows no note', async () => {
+  const status =
+    (state, reason = null, params = {}) =>
+    () => ({ state, reason, params });
+  const noteOf = async (handlers) => {
+    const { ctx } = setup(handlers);
+    const { screen, main } = await mountScreen(ctx);
+    const note = screen.$$('.mcp-note')[0];
+    const out = { cls: note?.cls ?? '', text: note?.text ?? '', rows: names(screen) };
+    main.clear();
+    return out;
+  };
+  const problem = await noteOf({ [REQ.mcpStatus]: status('problem', 'portBusy', { port: 47651 }) });
+  assert.match(problem.cls, /problem/);
+  // The test page has no catalogs loaded, so t() returns the key: the key is the reason chosen by the worker.
+  assert.equal(problem.text, 'mcp.titlemcp.problem.portBusy');
+  assert.deepEqual(problem.rows, ['Conn c1', 'Conn c2']);
+  assert.equal((await noteOf({ [REQ.mcpStatus]: status('off') })).text, 'mcp.titlemcp.off');
+  assert.equal((await noteOf({ [REQ.mcpStatus]: status('ok') })).text, 'mcp.titlemcp.ok');
+  const missing = await noteOf({});
+  assert.equal(missing.text, '', 'a failed read shows nothing');
+  assert.deepEqual(missing.rows, ['Conn c1', 'Conn c2']);
+});
+
 test('setActive: the active row highlight does not change before the response (sidebar and tab), after the response and router.render it is the new one', async () => {
   for (const pinMode of [false, true]) {
     const gate = deferred();

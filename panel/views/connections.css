@@ -51,6 +51,30 @@
   font-size: 11.5px;
 }
 
+/* The agent MCP setup line under the connections (ORC-52); empty until the worker answers. */
+.mcp-note {
+  display: flex;
+  gap: 8px;
+  margin: 4px 12px 12px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--card);
+  color: var(--t2);
+  font-size: 11.5px;
+  line-height: 1.4;
+
+  &:empty {
+    display: none;
+  }
+  &.problem {
+    background: color-mix(in srgb, var(--warn) 16%, var(--bg));
+    color: var(--fg);
+  }
+}
+.mcp-title {
+  font-weight: 600;
+}
+
 .badge.scopes {
   flex: 0 1 auto;
   min-width: 0;

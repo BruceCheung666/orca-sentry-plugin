@@ -87,6 +87,13 @@
           "All new issues",
           "Off"
         ]
+      },
+      {
+        "key": "mcpAgents",
+        "title": "MCP for agents",
+        "description": "Let agents launched from Orca read Sentry through a read-only MCP server on 127.0.0.1. When off, agents get no access key and the server does not answer.",
+        "type": "boolean",
+        "default": true
       }
     ],
     "commands": [
@@ -97,6 +104,10 @@
       {
         "id": "checkNow",
         "title": "Sentry: check for new issues now"
+      },
+      {
+        "id": "revokeMcpKeys",
+        "title": "Sentry: revoke agent keys"
       }
     ],
     "statusBarItems": [
@@ -106,6 +117,17 @@
         "icon": "bug",
         "tooltip": "Open Sentry",
         "command": "openTab"
+      }
+    ],
+    "mcpServers": [
+      {
+        "name": "sentry",
+        "url": "http://127.0.0.1:47651/mcp/${SENTRY_MCP_KEY}"
+      }
+    ],
+    "hooks": [
+      {
+        "event": "agent.launch.before"
       }
     ]
   },

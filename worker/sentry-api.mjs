@@ -1,7 +1,12 @@
 // Sentry Web API client: all worker calls to Sentry go through request().
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { SentryError } from './errors.mjs';
 
 export const DEFAULT_TIMEOUT_MS = 15_000;
+const abortScope = new AsyncLocalStorage();
+
+/** Runs `fn` so that every Sentry request started inside it also stops when `signal` aborts (the MCP tool-call deadline). */
+export const withAbort = (signal, fn) => abortScope.run(signal, fn);
 const MAX_DETAIL = 300;
 
 /** Connection host → API base: without trailing `/` and without an already entered `/api/0`. */
@@ -88,16 +93,17 @@ export async function request(conn, path, { method = 'GET', query, body, timeout
 
   let res;
   let text;
+  const outer = abortScope.getStore();
   try {
     res = await fetch(url, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: outer ? AbortSignal.any([AbortSignal.timeout(timeoutMs), outer]) : AbortSignal.timeout(timeoutMs),
     });
     text = await res.text();
   } catch (e) {
-    const timedOut = e?.name === 'TimeoutError' || e?.cause?.name === 'TimeoutError';
+    const timedOut = e?.name === 'TimeoutError' || e?.cause?.name === 'TimeoutError' || outer?.aborted === true;
     const msg = timedOut
       ? `${host} did not respond within ${Math.round(timeoutMs / 1000)} s`
       : `${host} is unreachable: ${e?.cause?.message || e?.message || e}`;

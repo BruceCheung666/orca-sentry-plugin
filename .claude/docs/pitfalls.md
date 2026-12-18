@@ -319,6 +319,31 @@ section with a date; do not rewrite other people's lines.
 - Damage limitation, not a defence: the words stay readable, so prefer ids and short sanitised fields in prompts over raw text.
   Not handled: NFKC/homoglyphs, markdown links/images, HTML entities. Variation selectors (FE00-FE0F) are stripped, which also drops emoji styling.
 
+## MCP server for agents (ORC-51 spike, ORC-52)
+
+- (2026-12-18, ORC-51/ORC-52 spikes, live Orca) `contributes.mcpServers[]` = `{ name, command, args, env }` (stdio) or `{ name, url }`. Orca passes `command`/`args`
+  unchanged — no placeholders, the cwd is the agent workspace, the plugin folder is not known to the manifest (an installed copy lives in an undocumented
+  `<userData>/plugins/<publisher.id>/<contentHash>/`) — so a stdio server needs code in the manifest: **rejected**, the server lives in the worker instead.
+- In `mcpServers[].url` a placeholder in the host or port is refused by the validator ("Use an HTTP or HTTPS URL"); `${VAR}` in the **path** is allowed, so the port
+  is static (`MCP_PORT = 47651` in `worker/mcp-http.mjs`, a test keeps it equal to the manifest url). Claude Code expands `${VAR}` in the url from the agent's
+  environment (verified: `/mcp/${SPIKE_KEY}` reached the server as `/mcp/k123abc`); Codex and others are not verified — promise only Claude Code. Adding
+  `mcpServers` and `hooks` adds "mcpServers" and "hooks: agent.launch.before" lines to the approval dialog and no capability kind.
+- Hook `agent.launch.before` (`contributes.hooks: [{ "event": "agent.launch.before" }]`, no capability) may add `env` to an agent launch:
+  `orca.hooks.on(name, (event, next) => next({ ...event, env: { ...event.env, NAME: value } }))`; the event has `workspaceId`, `terminalId`, `agent`, `command`.
+  The hook has 2 s; a throw means Orca goes on. Only launches through Orca (`orca agent launch`, a new agent tab, workspace create…) are hooked; a plain `claude` in a
+  terminal and restores of saved sessions are not.
+- Orca itself calls the literal url (`/mcp/$%7BSENTRY_MCP_KEY%7D`, a Chrome UA) and `/.well-known/oauth-protected-resource*`: answer fast with 401/404, never crash.
+- Our server (`worker/mcp-http.mjs`): `POST /mcp/<key>` only, one JSON answer (no SSE), 127.0.0.1 only; Host must be `127.0.0.1:<port>`/`localhost:<port>`, any Origin → 403;
+  GET/DELETE → 405 `Allow: POST`; other paths (incl. `/.well-known/*`) → 404; unknown/expired key → 401; body ≤ 1 MiB (413). Keys (`worker/mcp-keys.mjs`): 32 random
+  bytes base64url per launch, only sha256 kept in storage `mcp.keys.v1` with `{ workspaceId, agent, createdAt }`, 14 days, 1000 max (a new launch does NOT revoke older keys; the setting
+  turned off or the command "Sentry: revoke agent keys" clears them). The check order is Host → Origin → route shape → the `mcpAgents` setting (cached: change event, else 2 s TTL;
+  a request must never cost a host call) → method → key; unauthenticated answers carry `Connection: close`. Setting off → no key issued and 404 for everything. A failed
+  `storage.get` of the keys is not cached and never overwrites the stored set (keys issued meanwhile live in memory and are written after a successful read). The port is
+  shared by every Orca instance on the machine: a second copy (dev + installed) gets `EADDRINUSE` → a notification (installed) or only a panel line (dev copy), and a retry
+  every 30–60 s. Without a registered launch hook the port is not opened at all. A tool call has a 55 s deadline that aborts its Sentry requests (`withAbort` in `sentry-api.mjs`).
+- Everything from Sentry in a tool result goes through `untrustedBlock` ([Sentry text for agents](#sentry-text-for-agents-orc-46)); errors are fixed strings by
+  `errorCode` (a Sentry `detail` is untrusted and never forwarded). The tool table has no write handler: all calls are GET via `sentry-api.mjs`.
+
 ## Process (local pitfalls)
 
 - `node --test <dir>/` does not work in Node 24 — file glob patterns.

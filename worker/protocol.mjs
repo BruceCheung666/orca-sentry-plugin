@@ -38,6 +38,7 @@ export const REQUESTS = Object.freeze({
   mergeCheck: 'merge.check',
   mergeResolve: 'merge.resolve',
   mergeDismiss: 'merge.dismiss',
+  mcpStatus: 'mcp.status',
 });
 
 // Worker → panel events (panels.post). The build does not inline them: the panel keeps the names at the subscription.
