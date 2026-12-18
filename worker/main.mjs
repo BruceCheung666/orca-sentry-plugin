@@ -4,6 +4,7 @@ import { registerActions } from './actions.mjs';
 import { createAnswers, wrapHandle } from './chunk.mjs';
 import { registerConnections } from './connections.mjs';
 import { registerIssues } from './issues.mjs';
+import { createLinks, registerLinks } from './links.mjs';
 import { createNotifier, registerNotify } from './notify.mjs';
 import { registerFrame } from './open-frame.mjs';
 import { REQUESTS } from './protocol.mjs';
@@ -24,11 +25,13 @@ export default function activate(orca) {
   // Returns { resolveConnection, … }: the issues.* handlers take the connection from there.
   const connections = registerConnections(orca, handle);
   notifier?.stop();
-  notifier = createNotifier(orca, connections);
+  const links = createLinks(orca);
+  notifier = createNotifier(orca, connections, { links });
   registerIssues(orca, notifier.seenOnList(handle), connections);
   registerNotify(orca, handle, notifier);
   registerActions(orca, handle, connections);
   registerSkips(orca, handle);
+  registerLinks(orca, handle, connections, links);
   registerRepoMap(orca, handle, connections);
 
   registerTab(orca, handle, notifier.text);

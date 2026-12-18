@@ -256,6 +256,18 @@
     "statusNew_few": "Sentry · {{count}} новых",
     "statusNew_many": "Sentry · {{count}} новых",
     "statusNew_other": "Sentry · {{count}} новых",
+    "statusRegressed_one": "{{count}} регрессия",
+    "statusRegressed_few": "{{count}} регрессии",
+    "statusRegressed_many": "{{count}} регрессий",
+    "statusRegressed_other": "{{count}} регрессий",
+    "tooltipRegressed_one": "{{count}} привязанная issue вернулась (regressed)",
+    "tooltipRegressed_few": "{{count}} привязанные issues вернулись (regressed)",
+    "tooltipRegressed_many": "{{count}} привязанных issues вернулись (regressed)",
+    "tooltipRegressed_other": "{{count}} привязанных issues вернулись (regressed)",
+    "regressed": {
+      "title": "Привязанная issue Sentry вернулась · {{project}}",
+      "titleNoProject": "Привязанная issue Sentry вернулась"
+    },
     "title": "Новый issue Sentry · {{project}}",
     "titleNoProject": "Новый issue Sentry",
     "tooltipIdle": "Sentry: открыть таб",
@@ -325,8 +337,24 @@
       "seen": "Отмечено просмотренной",
       "undone": "Действие отменено",
       "skipped": "Скрыто на 24 ч",
-      "unskipped": "Возвращено в список"
+      "unskipped": "Возвращено в список",
+      "linked": "Привязано к текущему workspace",
+      "unlinked": "Привязка к текущему workspace снята",
+      "alreadyLinked": "Уже привязано к текущему workspace",
+      "nothingToUnlink": "Отвязывать нечего — issue не привязана к текущему workspace"
     }
+  },
+  "links": {
+    "link": "Привязать к текущему workspace",
+    "linkHint": "Запомнить, что эта issue разбирается в текущем workspace. В Sentry ничего не меняется.",
+    "unlink": "Отвязать от текущего workspace",
+    "badge": "привязано",
+    "badgeTitle": "Привязано к workspace Orca",
+    "filter": "Привязанные",
+    "filterHint": "Только issues, привязанные к текущему workspace (текст поиска не используется)",
+    "emptyLinked": "Нет привязанных issues",
+    "emptyLinkedHint": "Привяжите issue из её меню (⋯), и она появится здесь.",
+    "loadFailed": "Не удалось загрузить привязки"
   },
   "tab": {
     "open": "Открыть в табе",
@@ -360,6 +388,7 @@
     "invalid_params": "Неверные параметры запроса",
     "workspace_not_found": "Не найден workspace для таба — выберите workspace в Orca и повторите",
     "workspace_remote": "Workspace на другом хосте — таб Sentry и файлы открываются только в workspace на этом компьютере",
+    "links_limit": "Слишком много привязанных issues — сначала отвяжите часть",
     "tab_open_failed": "Orca не смогла открыть таб Sentry — повторите",
     "marker_not_file": "Sentry.sentry в корне workspace — ссылка или папка, а не файл. Удалите его и повторите",
     "file_open_failed": "Orca не смогла открыть файл в редакторе — повторите",

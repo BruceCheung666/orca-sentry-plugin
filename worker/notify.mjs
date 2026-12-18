@@ -2,12 +2,14 @@
 import { readFileSync } from 'node:fs';
 import { createI18n, pickLocale } from '../panel/i18n.js';
 import { SentryError } from './errors.mjs';
-import { DEFAULT_QUERY, toIssue } from './issues.mjs';
-import { diffNew, FIRST_DELAY_MS, MAX_NOTIFY, POLL_MS } from './poller.mjs';
+import { DEFAULT_QUERY, MAX_GROUP_IDS, toIssue } from './issues.mjs';
+import { diffNew, diffRegressed, FIRST_DELAY_MS, MAX_NOTIFY, POLL_MS } from './poller.mjs';
 import { EVENTS, REQUESTS } from './protocol.mjs';
 import { orgPath, request } from './sentry-api.mjs';
 
 export const STORAGE_PREFIX = 'notify.v1:';
+export const REGRESSION_PREFIX = 'regressions.v1:';
+const regressionKey = (id) => `${REGRESSION_PREFIX}${id}`;
 export const LOCALE_KEY = 'notify.locale';
 export const SETTING_KEY = 'notifyNewIssues';
 export const STATUS_ID = 'sentry';
@@ -49,7 +51,9 @@ export function createNotifier(orca, connections, options = {}) {
   let statusTimer = null;
   let retryTimer = null;
   // State for the status bar; `unseen` accumulates until the list is shown (issues.list without cursor).
-  const last = { connId: null, connName: '', checkedAt: 0, error: null, pausedUntil: 0, unseen: 0 };
+  // `regressed` — how many linked issues of the connection are regressed now (ORC-48).
+  const last = { connId: null, connName: '', checkedAt: 0, error: null, pausedUntil: 0, unseen: 0, regressed: 0 };
+  const links = options.links ?? null;
 
   function setLocale(value) {
     locale = pickLocale(value);
@@ -83,13 +87,16 @@ export function createNotifier(orca, connections, options = {}) {
     } else if (last.checkedAt) {
       tooltip = t('notify.tooltipChecked', { connection: name, time: fmtDate(last.checkedAt) });
     }
-    return {
-      id: STATUS_ID,
-      text: last.unseen > 0 ? t('notify.statusNew', { count: last.unseen }) : t('notify.status'),
-      tooltip: clean(tooltip, TOOLTIP_MAX),
-      tone: last.unseen > 0 ? 'accent' : 'neutral',
-      visible: true,
-    };
+    let text = last.unseen > 0 ? t('notify.statusNew', { count: last.unseen }) : t('notify.status');
+    if (last.regressed > 0) {
+      text = `${text} · ${t('notify.statusRegressed', { count: last.regressed })}`;
+      tooltip = `${tooltip} · ${t('notify.tooltipRegressed', { count: last.regressed })}`;
+    }
+    let tone = last.unseen > 0 ? 'accent' : 'neutral';
+    if (last.regressed > 0) {
+      tone = 'warning';
+    }
+    return { id: STATUS_ID, text, tooltip: clean(tooltip, TOOLTIP_MAX), tone, visible: true };
   }
 
   async function updateStatus() {
@@ -125,15 +132,62 @@ export function createNotifier(orca, connections, options = {}) {
     }
   }
 
-  async function show(issue) {
+  async function show(issue, kind = 'new') {
     const { t } = tr();
     const slug = clean(issue.project.slug, 40);
-    const title = slug ? t('notify.title', { project: slug }) : t('notify.titleNoProject');
+    const prefix = kind === 'regressed' ? 'notify.regressed' : 'notify';
+    const title = slug ? t(`${prefix}.title`, { project: slug }) : t(`${prefix}.titleNoProject`);
     const body = clean(`${issue.shortId} ${issue.title}`, 160);
     try {
       await orca.host.call('notifications.show', { title, body });
     } catch (e) {
       orca.log(`notifications.show: ${e?.message || e}`);
+    }
+  }
+
+  function pauseOn429(e) {
+    if (e?.status === 429) {
+      // Sentry sends the window reset; with no header we skip one regular interval.
+      const until = e.resetAt > now() ? e.resetAt : now() + pollMs;
+      last.pausedUntil = Math.min(until, now() + MAX_PAUSE_MS);
+    }
+  }
+
+  /**
+   * Linked issues that regressed (ORC-48): one more read of the same issues endpoint for the linked ids only (the new-issues
+   * list holds the newest 25 by first seen, so an old regressed issue is not in it). Failures are logged, they do not fail the cycle.
+   */
+  async function checkRegressions(conn) {
+    if (!links) {
+      return;
+    }
+    try {
+      const ids = (await links.issueIds(conn.id)).slice(0, MAX_GROUP_IDS);
+      const stored = await orca.storage.get(regressionKey(conn.id));
+      if (!ids.length) {
+        last.regressed = 0;
+        if (stored) {
+          await orca.storage.delete(regressionKey(conn.id));
+        }
+        return;
+      }
+      const res = await request(conn, orgPath(conn.org, 'issues/'), {
+        query: { query: '', group: ids, limit: MAX_GROUP_IDS, collapse: 'stats' },
+      });
+      const items = Array.isArray(res.data) ? res.data.map((it) => toIssue(it, conn)) : [];
+      const { fresh, current, known } = diffRegressed(stored?.known, ids, items);
+      // Write first: if storage failed, better to skip the notification than to send it every cycle.
+      await orca.storage.set(regressionKey(conn.id), { known });
+      last.regressed = current.length;
+      if (fresh.length && (await notifyEnabled())) {
+        for (const issue of fresh.slice(0, MAX_NOTIFY)) {
+          await show(issue, 'regressed');
+        }
+      }
+    } catch (e) {
+      // A 429 here pauses the next cycles just like in the main request; other errors are only logged.
+      pauseOn429(e);
+      orca.log(`regressions: ${e?.message || e}`);
     }
   }
 
@@ -144,7 +198,15 @@ export function createNotifier(orca, connections, options = {}) {
       conn = await connections.resolveConnection({});
     } catch (e) {
       if (e?.errorCode === 'no_active_connection') {
-        Object.assign(last, { connId: null, connName: '', checkedAt: 0, error: null, pausedUntil: 0, unseen: 0 });
+        Object.assign(last, {
+          connId: null,
+          connName: '',
+          checkedAt: 0,
+          error: null,
+          pausedUntil: 0,
+          unseen: 0,
+          regressed: 0,
+        });
         throw e;
       }
       last.error = errorText(e);
@@ -152,7 +214,7 @@ export function createNotifier(orca, connections, options = {}) {
       throw e;
     }
     if (last.connId !== conn.id) {
-      Object.assign(last, { connId: conn.id, unseen: 0, pausedUntil: 0, error: null });
+      Object.assign(last, { connId: conn.id, unseen: 0, pausedUntil: 0, error: null, regressed: 0 });
     }
     last.connName = conn.name;
     try {
@@ -180,15 +242,12 @@ export function createNotifier(orca, connections, options = {}) {
           orca.log(`panels.post ${EVENTS.issuesChanged}: ${e?.message || e}`);
         }
       }
+      await checkRegressions(conn);
       return { fresh: fresh.length, checkedAt: t };
     } catch (e) {
       last.checkedAt = now();
       last.error = errorText(e);
-      if (e?.status === 429) {
-        // Sentry sends the window reset; with no header we skip one regular interval.
-        const until = e.resetAt > now() ? e.resetAt : now() + pollMs;
-        last.pausedUntil = Math.min(until, now() + MAX_PAUSE_MS);
-      }
+      pauseOn429(e);
       throw e;
     }
   }

@@ -2,7 +2,7 @@ import { t } from '../i18n.js';
 import { Component } from '../../kit/panel/component.js';
 import { h, icon } from '../core/dom.js';
 import { confirmBox, menu, toast } from '../core/overlays.js';
-import { LIST_TIMEOUT_MS, keys, listItems, mapListRows, splitSkipped } from '../core/queries.js';
+import { LIST_TIMEOUT_MS, keys, linkSets, listItems, mapListRows, splitSkipped } from '../core/queries.js';
 import { can, scopeHint } from '../core/scopes.js';
 import { currentConn } from '../core/conn.js';
 import { REQ, request } from '../core/transport.js';
@@ -18,6 +18,8 @@ const ACTION_FIELDS = ['status', 'substatus', 'assignedTo', 'isBookmarked', 'has
 const OWN_UPDATE_TTL_MS = 60000;
 
 const MAX_CHANGED_READBACK = 10;
+
+const LINKS_STALE_MS = 15000;
 
 // How long the "Undo" button stays in the toast.
 const UNDO_TOAST_MS = 7000;
@@ -292,6 +294,24 @@ async function skipRequest(ctx, name, ids, connectionId, done, undo) {
   }
 }
 
+/**
+ * links.add / links.remove for the focused workspace; the response (all links + current workspace) goes into the cache the
+ * list observes. `changed` is the worker's added/removed flag: when nothing changed, the toast says so instead of `done`.
+ */
+async function linkRequest(ctx, name, input, connectionId, done, noChange) {
+  if (!connectionId || currentConn(ctx)?.id !== connectionId) {
+    return;
+  }
+  try {
+    const { added, removed, ...data } = await ctx.request(name, { connectionId, ...input });
+    ctx.query.client.setQueryData(keys.links(connectionId), data);
+    const changed = name === REQ.linksAdd ? added : removed;
+    toast(changed === false ? noChange : done, changed === false ? 'warn' : 'ok');
+  } catch (e) {
+    toast(errText(e), 'error');
+  }
+}
+
 function makeActions(ctx) {
   const update = (ids, patch, opts) => updateIssues(ctx, ids, patch, opts);
   const priorUndo = (ids, connectionId, inverse) =>
@@ -368,6 +388,25 @@ function makeActions(ctx) {
       }),
     unskip: (ids, _arg, connectionId) =>
       skipRequest(ctx, REQ.skipsRemove, ids, connectionId, t('actions.done.unskipped')),
+    // Local only (ORC-48): the link to the focused workspace lives in the worker's storage, nothing goes to Sentry.
+    link: (ids, shortId, connectionId) =>
+      linkRequest(
+        ctx,
+        REQ.linksAdd,
+        { issueId: ids[0], shortId },
+        connectionId,
+        t('actions.done.linked'),
+        t('actions.done.alreadyLinked'),
+      ),
+    unlink: (ids, _arg, connectionId) =>
+      linkRequest(
+        ctx,
+        REQ.linksRemove,
+        { issueId: ids[0] },
+        connectionId,
+        t('actions.done.unlinked'),
+        t('actions.done.nothingToUnlink'),
+      ),
     markSeen: (ids, _arg, connectionId) =>
       update(ids, { hasSeen: true }, { connectionId, done: t('actions.done.seen') }),
   };
@@ -399,7 +438,7 @@ function archiveItems(actions, ids, connectionId) {
  * Row context menu (right click and "⋯"); the Archive and Assign submenus open in place of the same anchor.
  * opts.skip — add "Skip for 24 h" (list rows only: the card is not a list).
  */
-export function issueMenu(ctx, anchor, it, { skip = false } = {}) {
+export async function issueMenu(ctx, anchor, it, { skip = false } = {}) {
   const actions = actionsFor(ctx);
   const ids = [it.id];
   const conn = currentConn(ctx);
@@ -411,6 +450,11 @@ export function issueMenu(ctx, anchor, it, { skip = false } = {}) {
   const perUser = perUserToken(conn);
   // A skipped row is only visible in the "Show" mode: there the menu offers to bring it back.
   const skipped = skip && splitSkipped([it], ctx.query.get(keys.skips(connectionId))).skipped.length > 0;
+  // The focused workspace may have changed since the cache was filled: Link / Unlink is decided on fresh data (a failure keeps the cache).
+  if (connectionId) {
+    await ctx.query.fetch(keys.links(connectionId), { staleTime: 0 }).catch(() => {});
+  }
+  const linkedHere = linkSets(ctx.query.get(keys.links(connectionId))).here.includes(it.id);
   menu(anchor, [
     it.status !== 'resolved' && { label: t('actions.resolve'), icon: 'check', ...w, onClick: run('resolve') },
     it.status !== 'resolved' && { label: t('actions.resolveNextRelease'), ...w, onClick: run('resolveNextRelease') },
@@ -435,6 +479,9 @@ export function issueMenu(ctx, anchor, it, { skip = false } = {}) {
       (skipped
         ? { label: t('actions.unskip'), icon: 'eye', onClick: run('unskip') }
         : { label: t('actions.skip'), icon: 'close', title: t('actions.skipHint'), onClick: run('skip') }),
+    linkedHere
+      ? { label: t('links.unlink'), icon: 'link', onClick: run('unlink') }
+      : { label: t('links.link'), icon: 'link', title: t('links.linkHint'), onClick: run('link', it.shortId) },
     '-',
     { label: t('common.openInSentry'), icon: 'external', onClick: () => openInSentry(it.permalink) },
   ]);
@@ -566,6 +613,8 @@ export class CardActions extends Component {
 
   mounted() {
     const id = this.props.issue.id;
+    // The "⋯" menu reads the links from the cache (Link / Unlink by state): the card keeps it loaded when opened without the list.
+    this.query({ key: keys.links(this.props.connectionId), staleTime: LINKS_STALE_MS, refetchOnFocus: true }, () => {});
     this.track(
       this.ctx.query.mutating({ name: REQ.issuesUpdate, match: (m) => m.ids?.includes(id) }, (n) =>
         this.setBusy(n > 0),

@@ -24,13 +24,23 @@ doc.querySelector = (sel) => (sel === '#toasts' ? toastsEl : null);
 
 const { REQ } = await import('../panel/core/transport.js');
 Object.assign(REQ, REQUESTS);
-const { DEFAULT_FILTERS, cardState, keys, listItems, listState, mapListRows, notifyState, splitSkipped, timeoutOf } =
-  await import('../panel/core/queries.js');
+const {
+  DEFAULT_FILTERS,
+  cardState,
+  keys,
+  linkSets,
+  listItems,
+  listState,
+  mapListRows,
+  notifyState,
+  splitSkipped,
+  timeoutOf,
+} = await import('../panel/core/queries.js');
 const { createRouter } = await import('../panel/core/router.js');
 const { connState, currentConn } = await import('../panel/core/conn.js');
 const { wireEvents } = await import('../panel/shell.js');
 const { Header } = await import('../panel/layouts/header.js');
-const { actionsFor } = await import('../panel/views/actions.js');
+const { actionsFor, issueMenu } = await import('../panel/views/actions.js');
 const { IssueList, viewIssues } = await import('../panel/views/issues.js');
 const { Notice } = await import('../panel/views/notice.js');
 
@@ -101,6 +111,7 @@ function setup(handlers = {}, kitOptions = {}) {
     [REQ.projectsList]: () => [{ id: '7', slug: 'web', name: 'Web' }],
     [REQ.environmentsList]: () => [{ id: '1', name: 'production' }],
     [REQ.skipsList]: () => ({ items: [] }),
+    [REQ.linksList]: () => ({ items: [], current: null }),
     ...handlers,
   };
   const request = async (name, input, timeoutMs) => {
@@ -901,4 +912,300 @@ test('IssueList: every row is skipped and there is no next page — the empty me
   assert.deepEqual(rowIds(view), []);
   assert.ok(view.$('.empty'));
   assert.equal(skipBar(view).hidden, false);
+});
+
+// ---- ORC-48: issue ↔ workspace links ----
+const WS = 'identity:wt2:local:11111111-1111-4111-8111-111111111111';
+const OTHER_WS = 'identity:wt2:local:22222222-2222-4222-8222-222222222222';
+const linkRec = (issueId, workspaceId = WS) => ({ issueId, shortId: `WEB-${issueId}`, workspaceId, createdAt: 1 });
+const linkedWraps = (view) => view.$$('.linked').map((w) => w.querySelector('.issue').attrs['data-id']);
+const chip = (view) => view.$('.filter-chip');
+
+test('queries: the list key gets `ids` only in the Linked view and drops the search text; linkSets splits "any workspace" and "current"', () => {
+  assert.deepEqual(keys.issues('c1', { ...DEFAULT_FILTERS, project: '7' }, ['2', '3']).at(1), {
+    connectionId: 'c1',
+    query: '',
+    project: ['7'],
+    environment: [],
+    statsPeriod: '24h',
+    sort: 'date',
+    ids: ['2', '3'],
+  });
+  assert.equal('ids' in keys.issues('c1', DEFAULT_FILTERS).at(1), false);
+  assert.deepEqual(keys.links('c1'), [REQ.linksList, { connectionId: 'c1' }]);
+  const data = { items: [linkRec('3'), linkRec('2'), linkRec('2', OTHER_WS), linkRec('9', OTHER_WS)], current: WS };
+  assert.deepEqual(linkSets(data), { any: ['2', '3', '9'], here: ['2', '3'] });
+  assert.deepEqual(linkSets({ ...data, current: null }).here, [], 'an unresolved workspace links nothing "here"');
+  assert.deepEqual(linkSets(undefined), { any: [], here: [] });
+  assert.equal(listState().linkedOnly, false);
+});
+
+test('IssueList: rows linked to any workspace get the "linked" marker; links.list is asked once per connection', async () => {
+  reset();
+  const { ctx, calls } = setup({
+    [REQ.linksList]: () => ({ items: [linkRec('2'), linkRec('3', OTHER_WS)], current: WS }),
+  });
+  seedConns(ctx);
+  const view = show(ctx);
+  await tick();
+  assert.deepEqual(rowIds(view), ['1', '2', '3']);
+  assert.deepEqual(linkedWraps(view), ['2', '3']);
+  assert.equal(view.$$('.linked-badge').length, 3, 'the badge is in every row, CSS shows it by the wrapper class');
+  assert.deepEqual(
+    calls.filter((c) => c[0] === REQ.linksList).map((c) => c[1]),
+    [{ connectionId: 'c1' }],
+  );
+});
+
+test('IssueList: a failed links request does not break the list — no markers, no error toast', async () => {
+  reset();
+  const { ctx, toasts } = setup({ [REQ.linksList]: () => Promise.reject(fail('workspace_not_found')) });
+  seedConns(ctx);
+  const view = show(ctx);
+  await tick();
+  assert.deepEqual(rowIds(view), ['1', '2', '3']);
+  assert.deepEqual(linkedWraps(view), []);
+  assert.deepEqual(toasts, []);
+});
+
+test('Linked chip: the list is asked for exactly the issues linked to THIS workspace, without the search text; off — back to the filters', async () => {
+  reset();
+  const { ctx, calls } = setup({
+    [REQ.linksList]: () => ({ items: [linkRec('2'), linkRec('3', OTHER_WS)], current: WS }),
+    [REQ.issuesList]: (input) => page(input.ids ?? ['1', '2', '3']),
+  });
+  seedConns(ctx);
+  const view = show(ctx);
+  await tick();
+  assert.equal(chip(view).attrs['aria-pressed'], 'false');
+  chip(view).emit('click', {});
+  await tick();
+  assert.equal(chip(view).attrs['aria-pressed'], 'true');
+  assert.equal(view.search.disabled, true, 'the search text is not used in this mode');
+  assert.deepEqual(listCalls(calls).at(-1)[1].ids, ['2']);
+  assert.equal(listCalls(calls).at(-1)[1].query, '');
+  assert.deepEqual(rowIds(view), ['2']);
+  assert.deepEqual(linkedWraps(view), ['2']);
+  chip(view).emit('click', {});
+  await tick();
+  assert.equal(chip(view).attrs['aria-pressed'], 'false');
+  assert.equal(view.search.disabled, false);
+  assert.deepEqual(rowIds(view), ['1', '2', '3']);
+  assert.equal(listCalls(calls)[0][1].ids, undefined, 'the normal key has no ids');
+  assert.equal(listCalls(calls).length, 2, 'the normal list comes back from the cache, not from a new request');
+});
+
+test('Linked chip: nothing linked to this workspace — an empty message and no list request with an empty `ids`', async () => {
+  reset();
+  const { ctx, calls } = setup({
+    [REQ.linksList]: () => ({ items: [linkRec('3', OTHER_WS)], current: WS }),
+  });
+  seedConns(ctx);
+  const view = show(ctx);
+  await tick();
+  const before = listCalls(calls).length;
+  chip(view).emit('click', {});
+  await tick();
+  assert.deepEqual(rowIds(view), []);
+  assert.ok(view.$('.empty'));
+  assert.ok(view.$('.empty-title').text.includes('links.emptyLinked'));
+  assert.equal(listCalls(calls).length, before, 'no request: an empty id list would mean "everything"');
+});
+
+test('Linked chip: a link added while the mode is on refreshes the list; the last unlink empties it', async () => {
+  reset();
+  let items = [linkRec('2')];
+  const { ctx, calls } = setup({
+    [REQ.linksList]: () => ({ items, current: WS }),
+    [REQ.linksAdd]: ({ issueId }) => {
+      items = [...items, linkRec(issueId)];
+      return { items, current: WS };
+    },
+    [REQ.linksRemove]: ({ issueId }) => {
+      items = items.filter((r) => r.issueId !== issueId);
+      return { items, current: WS };
+    },
+    [REQ.issuesList]: (input) => page(input.ids ?? ['1', '2', '3']),
+  });
+  seedConns(ctx);
+  const view = show(ctx);
+  await tick();
+  chip(view).emit('click', {});
+  await tick();
+  assert.deepEqual(rowIds(view), ['2']);
+  await actionsFor(ctx).link(['3'], 'WEB-3', 'c1');
+  await tick();
+  assert.deepEqual(listCalls(calls).at(-1)[1].ids, ['2', '3']);
+  assert.deepEqual(rowIds(view), ['2', '3']);
+  await actionsFor(ctx).unlink(['2'], null, 'c1');
+  await actionsFor(ctx).unlink(['3'], null, 'c1');
+  await tick();
+  assert.deepEqual(rowIds(view), []);
+  assert.ok(view.$('.empty'));
+});
+
+test('Linked chip: the links are not known yet — a skeleton; a links error — a message with "Retry" that re-reads the links', async () => {
+  reset();
+  const gate = deferred();
+  const first = setup({ [REQ.linksList]: () => gate.promise });
+  seedConns(first.ctx);
+  first.ctx.stores.list.set({ connectionId: 'c1', linkedOnly: true }, 'test');
+  const waiting = show(first.ctx);
+  await tick();
+  assert.equal(waiting.$$('.issue-skel').length, 6);
+  gate.resolve({ items: [], current: WS });
+  await tick();
+
+  reset();
+  let fails = true;
+  const { ctx } = setup({
+    [REQ.linksList]: () => (fails ? Promise.reject(fail('workspace_not_found', 'no ws')) : { items: [], current: WS }),
+  });
+  seedConns(ctx);
+  ctx.stores.list.set({ connectionId: 'c1', linkedOnly: true }, 'test');
+  const view = show(ctx);
+  await tick();
+  assert.ok(view.$('.empty-title').text.includes('links.loadFailed'));
+  assert.deepEqual(rowIds(view), [], 'the unfiltered rows are not shown while the Linked view cannot be built');
+  fails = false;
+  view.listEl.querySelector('.btn').emit('click', {});
+  await tick();
+  assert.ok(view.$('.empty-title').text.includes('links.emptyLinked'));
+});
+
+test('Link / Unlink actions: links.add goes with the short id, the response feeds the cache, the row gets the marker; no issues.update (nothing goes to Sentry)', async () => {
+  reset();
+  toastsEl.replaceChildren();
+  let items = [];
+  const { ctx, calls } = setup({
+    [REQ.linksList]: () => ({ items, current: WS }),
+    [REQ.linksAdd]: () => {
+      items = [linkRec('2')];
+      return { items, current: WS };
+    },
+    [REQ.linksRemove]: () => {
+      items = [];
+      return { items, current: WS };
+    },
+  });
+  seedConns(ctx);
+  const view = show(ctx);
+  await tick();
+  assert.deepEqual(linkedWraps(view), []);
+  await actionsFor(ctx).link(['2'], 'WEB-2', 'c1');
+  await tick();
+  assert.deepEqual(
+    calls.filter((c) => c[0] === REQ.linksAdd).map((c) => c[1]),
+    [{ connectionId: 'c1', issueId: '2', shortId: 'WEB-2' }],
+  );
+  assert.deepEqual(linkedWraps(view), ['2']);
+  assert.equal(toastsEl.children.at(-1).querySelector('.grow').text, 'actions.done.linked');
+  await actionsFor(ctx).unlink(['2'], null, 'c1');
+  await tick();
+  assert.deepEqual(
+    calls.filter((c) => c[0] === REQ.linksRemove).map((c) => c[1]),
+    [{ connectionId: 'c1', issueId: '2' }],
+    'the worker unlinks the focused workspace: the panel names no workspace',
+  );
+  assert.deepEqual(linkedWraps(view), []);
+  assert.equal(toastsEl.children.at(-1).querySelector('.grow').text, 'actions.done.unlinked');
+  assert.equal(calls.filter((c) => c[0] === REQ.issuesUpdate).length, 0);
+});
+
+test('Link: a worker error — an error toast and no marker; another connection — nothing is sent', async () => {
+  reset();
+  toastsEl.replaceChildren();
+  const { ctx, calls } = setup({ [REQ.linksAdd]: () => Promise.reject(fail('workspace_remote', 'remote')) });
+  seedConns(ctx);
+  const view = show(ctx);
+  await tick();
+  await actionsFor(ctx).link(['2'], 'WEB-2', 'c1');
+  assert.ok(toastsEl.children.at(-1).classList.contains('error'));
+  assert.deepEqual(linkedWraps(view), []);
+  await actionsFor(ctx).link(['2'], 'WEB-2', 'other');
+  assert.equal(calls.filter((c) => c[0] === REQ.linksAdd).length, 1);
+});
+
+test('IssueList: the Linked choice is reset together with the rest of the list state on another connection', async () => {
+  reset();
+  const { ctx } = setup({ [REQ.linksList]: () => ({ items: [], current: WS }) });
+  seedConns(ctx);
+  show(ctx);
+  ctx.stores.list.set({ linkedOnly: true }, 'test');
+  show(ctx, 'c2');
+  assert.equal(ctx.stores.list.get().linkedOnly, false);
+});
+
+test('Issue menu: "Link to current workspace" by default, "Unlink" for an issue linked to THIS workspace (a link to another one does not count)', async () => {
+  reset();
+  globalThis.Element = class {};
+  globalThis.innerWidth = 1200;
+  globalThis.innerHeight = 800;
+  doc.querySelectorAll = () => [];
+  doc.addEventListener = () => {};
+  doc.removeEventListener = () => {};
+  const labels = () => {
+    const el = doc.body.children.filter((c) => c.cls.split(' ').includes('menu')).at(-1);
+    return el.querySelectorAll('.grow').map((s) => s.text);
+  };
+  const open = (ctx, id) => issueMenu(ctx, { x: 1, y: 1 }, issueOf(id));
+  const { ctx } = setup({
+    [REQ.linksList]: () => ({ items: [linkRec('2'), linkRec('3', OTHER_WS)], current: WS }),
+  });
+  seedConns(ctx);
+  show(ctx);
+  await tick();
+  await open(ctx, '1');
+  assert.ok(labels().includes('links.link') && !labels().includes('links.unlink'));
+  await open(ctx, '2');
+  assert.ok(labels().includes('links.unlink') && !labels().includes('links.link'));
+  await open(ctx, '3');
+  assert.ok(labels().includes('links.link'), 'linked only elsewhere: it can be linked here too');
+});
+
+test('Issue menu: the links are re-read before the items are chosen — a workspace switched since the cache was filled gives the right Link / Unlink', async () => {
+  reset();
+  globalThis.Element = class {};
+  globalThis.innerWidth = 1200;
+  globalThis.innerHeight = 800;
+  doc.querySelectorAll = () => [];
+  doc.addEventListener = () => {};
+  doc.removeEventListener = () => {};
+  const labels = () => {
+    const el = doc.body.children.filter((c) => c.cls.split(' ').includes('menu')).at(-1);
+    return el.querySelectorAll('.grow').map((s) => s.text);
+  };
+  let focused = WS;
+  const { ctx, calls } = setup({
+    [REQ.linksList]: () => ({ items: [linkRec('2')], current: focused }),
+  });
+  seedConns(ctx);
+  show(ctx);
+  await tick();
+  const before = calls.filter((c) => c[0] === REQ.linksList).length;
+  focused = OTHER_WS; // the focus moved to another workspace while the panel sat idle (the cache is still fresh)
+  await issueMenu(ctx, { x: 1, y: 1 }, issueOf('2'));
+  assert.equal(calls.filter((c) => c[0] === REQ.linksList).length, before + 1, 'links.list is asked again on open');
+  assert.ok(
+    labels().includes('links.link') && !labels().includes('links.unlink'),
+    'issue 2 is not linked HERE any more',
+  );
+});
+
+test('Unlink / Link: when the worker says nothing changed, the toast says so and not "unlinked" / "linked"; the cache still gets the answer', async () => {
+  reset();
+  toastsEl.replaceChildren();
+  const { ctx } = setup({
+    [REQ.linksRemove]: () => ({ items: [], current: WS, removed: false }),
+    [REQ.linksAdd]: () => ({ items: [linkRec('2')], current: WS, added: false }),
+  });
+  seedConns(ctx);
+  show(ctx);
+  await tick();
+  const last = () => toastsEl.children.at(-1).querySelector('.grow').text;
+  await actionsFor(ctx).unlink(['2'], null, 'c1');
+  assert.equal(last(), 'actions.done.nothingToUnlink');
+  assert.deepEqual(ctx.query.get(keys.links('c1')), { items: [], current: WS }, 'flags are not cached');
+  await actionsFor(ctx).link(['2'], 'WEB-2', 'c1');
+  assert.equal(last(), 'actions.done.alreadyLinked');
 });

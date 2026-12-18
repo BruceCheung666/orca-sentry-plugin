@@ -7,6 +7,7 @@ import {
   keys,
   listCursor,
   listItems,
+  linkSets,
   listState,
   notifyState,
   splitSkipped,
@@ -35,6 +36,9 @@ const SORTS = [
 ];
 
 const SEARCH_DEBOUNCE_MS = 300;
+
+// The worker takes at most 100 ids for issues.list (MAX_GROUP_IDS).
+const MAX_LINKED_IDS = 100;
 
 // Window focus and panel show fire on every return — do not poke Sentry more often (ADR 0014 item 5: the list's staleTime).
 const FOCUS_REFRESH_MS = 15000;
@@ -156,6 +160,19 @@ export class IssueList extends Component {
       onClick: () => this.ctx.stores.list.set((s) => ({ showSkipped: !s.showSkipped }), 'list/showSkipped'),
     });
     this.skipBar = h('div', { class: 'skip-bar', hidden: true }, this.skipBtn);
+    // "Linked" (ORC-48): only issues linked to the current workspace; the search text is not used while it is on.
+    this.linkedChip = h(
+      'button',
+      {
+        class: 'filter-chip',
+        type: 'button',
+        title: t('links.filterHint'),
+        onClick: () => this.ctx.stores.list.set((s) => ({ linkedOnly: !s.linkedOnly }), 'list/linkedOnly'),
+      },
+      icon('link', 11),
+      t('links.filter'),
+    );
+    this.search = search;
     return h(
       'div',
       { class: 'view issues-view' },
@@ -170,6 +187,7 @@ export class IssueList extends Component {
           select('environment', environmentOptions([], f.environment), t('issues.environment')),
           select('statsPeriod', PERIODS, t('issues.period')),
           select('sort', SORTS, t('issues.sort')),
+          this.linkedChip,
         ),
         h('div', { class: 'slot-root notify-slot' }),
       ),
@@ -192,9 +210,14 @@ export class IssueList extends Component {
     this.track(() => list.set({ scroll: this.slot.scrollTop }, 'list/scroll'));
     publishRefresh(this, [keys.issuesOf(connectionId)]);
     // Query listeners are not called synchronously: the initial state is handle.result (draw* below).
+    // Links first: in the "Linked" mode the list key depends on them. A failure leaves the list without badges, as for skips.
+    this.links = this.query({ key: keys.links(connectionId), staleTime: FOCUS_REFRESH_MS, refetchOnFocus: true }, () =>
+      this.onLinks(),
+    );
+    this.listKey = this.currentKey();
     this.issues = this.infinite(
       {
-        key: keys.issues(connectionId, list.get().filters),
+        key: this.listKey,
         cursorField: 'cursor',
         next: listCursor,
         refetchOnFocus: true,
@@ -225,6 +248,12 @@ export class IssueList extends Component {
       (s) => s.showSkipped,
       () => this.draw(),
     );
+    this.watch(
+      list,
+      (s) => s.linkedOnly,
+      () => this.onLinkedMode(),
+    );
+    this.syncChip();
     this.child(NotifyBar, { connectionId }, this.$('.notify-slot'));
     this.draw();
     this.drawLookups();
@@ -237,12 +266,49 @@ export class IssueList extends Component {
     );
   }
 
-  onFilters(filters) {
+  onFilters() {
+    this.syncKey();
+  }
+
+  /** List key for the current filters; in the "Linked" mode (with links to this workspace) — for exactly those issues. */
+  currentKey() {
+    const { filters, linkedOnly } = this.ctx.stores.list.get();
+    const here = linkSets(this.links.result.data).here.slice(0, MAX_LINKED_IDS);
+    return linkedOnly && here.length
+      ? keys.issues(this.props.connectionId, filters, here)
+      : keys.issues(this.props.connectionId, filters);
+  }
+
+  syncKey() {
+    const key = this.currentKey();
+    if (JSON.stringify(key) === JSON.stringify(this.listKey)) {
+      return;
+    }
+    this.listKey = key;
     // "More" from the previous key is not appended: its response will land in the cache of the previous key.
     this.moreGen++;
     this.loadingMore = false;
     this.drawMore();
-    this.issues.setKey(keys.issues(this.props.connectionId, filters));
+    this.issues.setKey(key);
+  }
+
+  onLinks() {
+    if (this.links.result.data !== this.shownLinks) {
+      this.syncKey();
+      this.draw();
+    }
+  }
+
+  onLinkedMode() {
+    this.syncChip();
+    this.syncKey();
+    this.draw();
+  }
+
+  syncChip() {
+    const on = this.ctx.stores.list.get().linkedOnly;
+    this.linkedChip.setAttribute('aria-pressed', String(on));
+    this.search.disabled = on;
   }
 
   onIssues() {
@@ -267,6 +333,23 @@ export class IssueList extends Component {
     const r = this.issues.result;
     this.shown = r;
     this.shownSkips = this.skips.result.data;
+    this.shownLinks = this.links.result.data;
+    const sets = linkSets(this.shownLinks);
+    const linkedOnly = this.ctx.stores.list.get().linkedOnly;
+    // "Linked" mode: until the links are known, or with none for this workspace, the list is not asked at all (an empty `ids` would be "everything").
+    if (linkedOnly && (this.shownLinks === undefined || sets.here.length === 0)) {
+      this.drawSkipBar(0);
+      this.dropRows();
+      clear(this.listEl);
+      if (this.shownLinks !== undefined) {
+        this.listEl.append(issuesMessage('link', t('links.emptyLinked'), t('links.emptyLinkedHint')));
+      } else {
+        this.listEl.append(
+          ...(this.links.result.error ? [this.linksFailedView(this.links.result.error)] : this.skeleton()),
+        );
+      }
+      return;
+    }
     if (r.data === undefined) {
       this.drawSkipBar(0);
       this.dropRows();
@@ -274,7 +357,9 @@ export class IssueList extends Component {
       this.listEl.append(...(r.error ? [this.failedView(r.error)] : this.skeleton()));
       return;
     }
-    const items = listItems(r.data);
+    // The previous key's rows stay on screen while the "Linked" list loads (keepPrevious): only the linked ones are kept.
+    const here = new Set(sets.here);
+    const items = listItems(r.data).filter((it) => !linkedOnly || here.has(it.id));
     if (r.error) {
       // A refetch or "More" error with data present: the list stays, a toast on top (one per error).
       if (r.error !== this.toasted) {
@@ -296,7 +381,7 @@ export class IssueList extends Component {
       clear(this.listEl).append(issuesMessage('check', t('issues.empty'), t('issues.emptyHint')));
       return;
     }
-    this.syncRows(rows, new Set(skipped.map((it) => it.id)));
+    this.syncRows(rows, new Set(skipped.map((it) => it.id)), new Set(sets.any));
     this.drawMore();
     if (this.pendingScroll != null) {
       this.slot.scrollTop = this.pendingScroll;
@@ -319,6 +404,15 @@ export class IssueList extends Component {
     );
   }
 
+  linksFailedView(e) {
+    return issuesMessage(
+      'alert',
+      t('links.loadFailed'),
+      errText(e),
+      h('button', { class: 'btn', onClick: () => this.links.refetch() }, icon('refresh'), t('common.retry')),
+    );
+  }
+
   dropRows() {
     for (const { row } of this.rows.values()) {
       row.destroy();
@@ -327,11 +421,12 @@ export class IssueList extends Component {
   }
 
   /** Rows in data order; the same issue (identity from the cache) — the same node, a changed one — a new row in place of the old. */
-  syncRows(items, skippedIds) {
+  syncRows(items, skippedIds, linkedIds) {
     const next = new Map();
     for (const it of items) {
       const e = this.rows.get(it.id) ?? { wrap: h('div', { class: 'slot-root' }) };
       e.wrap.classList.toggle('skipped', skippedIds.has(it.id));
+      e.wrap.classList.toggle('linked', linkedIds.has(it.id));
       if (e.item !== it) {
         e.row?.destroy();
         e.item = it;

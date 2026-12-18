@@ -1,6 +1,8 @@
 // Sentry connections: metadata in storage `connections.v1`, the token only in orca.secrets `token:<id>` (guardrail 2).
 import { createHash, randomUUID } from 'node:crypto';
 import { SentryError } from './errors.mjs';
+import { LINKS_PREFIX } from './links.mjs';
+import { REGRESSION_PREFIX } from './notify.mjs';
 import { EVENTS, REQUESTS } from './protocol.mjs';
 import { orgPath, request } from './sentry-api.mjs';
 
@@ -195,6 +197,14 @@ export function createConnections(orca) {
         await orca.secrets.delete(tokenKey(id));
       } catch (e) {
         orca.log(`secrets.delete: ${e?.message || e}`);
+      }
+      // Issue ↔ workspace links and the regression state of the removed connection point to nothing now (ORC-48).
+      for (const prefix of [LINKS_PREFIX, REGRESSION_PREFIX]) {
+        try {
+          await orca.storage.delete(`${prefix}${id}`);
+        } catch (e) {
+          orca.log(`${prefix} cleanup: ${e?.message || e}`);
+        }
       }
       changed();
       return list();

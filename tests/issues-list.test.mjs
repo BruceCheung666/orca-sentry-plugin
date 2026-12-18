@@ -236,3 +236,21 @@ test('lookups: 60 s cache per connection', async () => {
   await s.environments({});
   assert.equal(count(), base + 3, 'after the TTL expires, a new request');
 });
+
+test('issues.list: `ids` goes as repeated `group` on the same endpoint; bad ids are refused before any request', async () => {
+  const { call } = await setup();
+  await call(REQUESTS.issuesList, { query: '', ids: ['1001', 1002] });
+  const q = lastQuery();
+  assert.deepEqual(q.getAll('group'), ['1001', '1002']);
+  assert.equal(q.get('query'), '');
+  await call(REQUESTS.issuesList, {});
+  assert.equal(lastQuery().has('group'), false, 'no ids — no group');
+  const before = sentry.requests.length;
+  for (const ids of [['abc'], ['1/../2'], Array.from({ length: 101 }, (_, i) => String(i + 1))]) {
+    await assert.rejects(
+      call(REQUESTS.issuesList, { ids }),
+      (e) => e.code === 'invalid_params' || e.errorCode === 'invalid_params',
+    );
+  }
+  assert.equal(sentry.requests.length, before);
+});

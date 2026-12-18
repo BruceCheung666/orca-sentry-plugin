@@ -54,16 +54,20 @@ export const keys = {
     withoutEmpty({ connectionId, issueId, statsPeriod, issueCategory }),
   ],
   tags: (connectionId, issueId) => [REQ.issuesTags, { connectionId, issueId }],
-  /** List under filters; no cursor in the key: pages go through pageParam. Empty query means "no search", not "default". */
-  issues: (connectionId, f) => [
+  /**
+   * List under filters; no cursor in the key: pages go through pageParam. Empty query means "no search", not "default".
+   * ids — the "Linked" view (ORC-48): only these issues, whatever their status, so the search text is not sent.
+   */
+  issues: (connectionId, f, ids) => [
     REQ.issuesList,
     {
       connectionId,
-      query: f.query,
+      query: ids ? '' : f.query,
       project: f.project ? [f.project] : [],
       environment: f.environment ? [f.environment] : [],
       statsPeriod: f.statsPeriod,
       sort: f.sort,
+      ...(ids ? { ids } : {}),
     },
   ],
   /** Prefix of all connection lists: refetch picks the open one, invalidate also marks the rest stale. */
@@ -72,6 +76,8 @@ export const keys = {
   environments: (connectionId) => [REQ.environmentsList, { connectionId }],
   /** Local "Skip for 24 h" records of the connection: { items: [{ id, until }] } (ORC-53). */
   skips: (connectionId) => [REQ.skipsList, { connectionId }],
+  /** Local issue ↔ workspace links of the connection: { items: [{ issueId, shortId, workspaceId, createdAt }], current } (ORC-48). */
+  links: (connectionId) => [REQ.linksList, { connectionId }],
 };
 
 export const DEFAULT_FILTERS = Object.freeze({
@@ -89,6 +95,7 @@ export const listState = () => ({
   selectedId: null,
   scroll: 0,
   showSkipped: false,
+  linkedOnly: false,
 });
 
 /** Initial state of store `card`: collapsed sections and the connection the card was opened with (the route has none). */
@@ -121,6 +128,19 @@ export function splitSkipped(rows, skips, now = Date.now()) {
   return {
     shown: rows.filter((r) => !active.has(r.id)),
     skipped: rows.filter((r) => active.has(r.id)),
+  };
+}
+
+/**
+ * links.list data → { any, here }: ids of issues linked to any workspace, and to the current one (`current` from the worker;
+ * null when it could not be resolved — then nothing is "here"). ids are sorted, so equal sets give equal arrays.
+ */
+export function linkSets(data) {
+  const items = Array.isArray(data?.items) ? data.items : [];
+  const ids = (list) => [...new Set(list.map((r) => String(r.issueId)))].sort();
+  return {
+    any: ids(items),
+    here: ids(data?.current ? items.filter((r) => r.workspaceId === data.current) : []),
   };
 }
 

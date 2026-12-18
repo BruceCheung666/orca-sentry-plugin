@@ -242,6 +242,14 @@
     "status": "Sentry",
     "statusNew_one": "Sentry · {{count}} new",
     "statusNew_other": "Sentry · {{count}} new",
+    "statusRegressed_one": "{{count}} regressed",
+    "statusRegressed_other": "{{count}} regressed",
+    "tooltipRegressed_one": "{{count}} linked issue regressed",
+    "tooltipRegressed_other": "{{count}} linked issues regressed",
+    "regressed": {
+      "title": "Linked Sentry issue regressed · {{project}}",
+      "titleNoProject": "Linked Sentry issue regressed"
+    },
     "title": "New Sentry issue · {{project}}",
     "titleNoProject": "New Sentry issue",
     "tooltipIdle": "Sentry: open tab",
@@ -303,8 +311,24 @@
       "seen": "Marked as seen",
       "undone": "Action undone",
       "skipped": "Hidden for 24 h",
-      "unskipped": "Back in the list"
+      "unskipped": "Back in the list",
+      "linked": "Linked to the current workspace",
+      "unlinked": "Unlinked from the current workspace",
+      "alreadyLinked": "Already linked to the current workspace",
+      "nothingToUnlink": "Nothing to unlink — the issue is not linked to the current workspace"
     }
+  },
+  "links": {
+    "link": "Link to current workspace",
+    "linkHint": "Remember that this issue is handled in the current workspace. Nothing changes in Sentry.",
+    "unlink": "Unlink from current workspace",
+    "badge": "linked",
+    "badgeTitle": "Linked to an Orca workspace",
+    "filter": "Linked",
+    "filterHint": "Only issues linked to the current workspace (the search text is not used)",
+    "emptyLinked": "No linked issues",
+    "emptyLinkedHint": "Link an issue from its menu (⋯) to see it here.",
+    "loadFailed": "Could not load the links"
   },
   "tab": {
     "open": "Open in tab",
@@ -338,6 +362,7 @@
     "invalid_params": "Invalid request parameters",
     "workspace_not_found": "No workspace to open the tab in — select a workspace in Orca and try again",
     "workspace_remote": "The workspace is on another host — the Sentry tab and files open only in workspaces on this computer",
+    "links_limit": "Too many linked issues — unlink some first",
     "tab_open_failed": "Orca could not open the Sentry tab — try again",
     "marker_not_file": "Sentry.sentry in the workspace root is a link or a folder, not a file — remove it and try again",
     "file_open_failed": "Orca could not open the file in the editor — try again",

@@ -34,6 +34,18 @@ const STATS_INTERVALS = [
 const ISSUE_ID = /^(?!\.+$)[\w.-]{1,64}$/;
 const EVENT_ID = /^[0-9a-f-]{8,64}$/i;
 
+export const MAX_GROUP_IDS = 100;
+const GROUP_ID = /^\d{1,20}$/;
+
+/** `ids` input of issues.list → numeric issue ids for the `group` parameter (none → not passed). */
+export function groupIds(v) {
+  const ids = list(v);
+  if (ids.length > MAX_GROUP_IDS || !ids.every((id) => GROUP_ID.test(id))) {
+    throw new SentryError(`ids must be at most ${MAX_GROUP_IDS} numeric issue ids`, { errorCode: 'invalid_params' });
+  }
+  return ids;
+}
+
 const str = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v));
 const strOrNull = (v) => (v == null ? null : String(v));
 const list = (v) => (Array.isArray(v) ? v : v == null || v === '' ? [] : [v]).map(String).filter(Boolean);
@@ -200,6 +212,8 @@ export function createIssues(connections, { now = Date.now } = {}) {
       query: input.query === undefined || input.query === null ? DEFAULT_QUERY : str(input.query),
       project: list(input.project),
       environment: list(input.environment),
+      // "Linked" view (ORC-48): only these issues; the same endpoint, `group` is its repeated id parameter.
+      group: groupIds(input.ids),
       statsPeriod,
       sort,
       limit: ISSUES_LIMIT,

@@ -54,6 +54,8 @@ export class IssueRow extends Component {
           h('button', { class: 'issue-short', title: t('common.openInSentry'), onClick: open }, it.shortId || it.id),
           closed && h('span', { class: `badge st-${it.status}` }, enumLabel('statuses', it.status)),
           it.isBookmarked && h('span', { class: 'issue-flag', title: t('card.bookmarked') }, icon('bookmark', 11)),
+          // Shown by the list through the `.linked` class of the row wrapper (links live in their own query, not in the row).
+          h('span', { class: 'badge linked-badge', title: t('links.badgeTitle') }, icon('link', 10), t('links.badge')),
           it.project.slug && h('span', { class: 'ellipsis' }, it.project.slug),
           it.lastSeen &&
             h('span', { title: t('issues.lastEvent', { date: absTime(it.lastSeen) }) }, relTime(it.lastSeen)),
