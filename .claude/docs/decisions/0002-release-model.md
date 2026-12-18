@@ -34,6 +34,13 @@
    публичный релиз MVP»), и `release.mjs` даёт `0.1.0 → 1.0.0`; накопленные `minor`
    changesets тикетов входят в его CHANGELOG-секцию.
 
+## Публикация
+
+Репозиторий `https://github.com/mrakofff/orca-sentry-plugin` публичный, публикуется весь `main` как есть — вместе с `.claude/`
+(процессные доки и хуки), `CLAUDE.md`, `tests/` и `.changeset/` (решение владельца, 2026-12-18; ничего не удаляется и не
+переносится). Сборка панели в `main` не входит — она только в релизном коммите под тегом `vX.Y.Z`. CI — `.github/workflows/`:
+`check.yml` (push в `main`, PR) и `release.yml` (тег `v*`) гоняют `bun run check:ci`; `orca plugin validate` в Actions нет, он локальный.
+
 ## Отвергнуто
 
 - `@changesets/cli` как dev-зависимость — нарушает guardrail 1 ради одного пакета;

@@ -2,15 +2,17 @@
   "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
   "manifestVersion": 2,
   "execution": "trusted-worker",
-  "id": "orca-sentry",
-  "name": "Sentry for Orca",
+  "id": "sentry",
+  "name": "Sentry Issues for Orca",
   "version": "0.1.0",
   "description": "Unofficial plugin, not affiliated with Sentry. Sentry issues in Orca: list, stack trace, tags, breadcrumbs and Sentry-style actions (Resolve, Archive, Assign, Bookmark); multiple connections (self-hosted and sentry.io), notifications about new issues. In the right sidebar and a full-screen tab.",
   "license": "MIT",
+  "repository": "https://github.com/mrakofff/orca-sentry-plugin.git",
+  "homepage": "https://github.com/mrakofff/orca-sentry-plugin",
   "icon": "assets/icon.png",
   "cover": {
     "path": "assets/cover.png",
-    "alt": "Sentry for Orca: an issue with its event graph, tags and stack trace in a full-screen tab, in dark and light themes"
+    "alt": "Sentry Issues for Orca: an issue with its event graph, tags and stack trace in a full-screen tab, with the plugin title"
   },
   "screenshots": [
     {

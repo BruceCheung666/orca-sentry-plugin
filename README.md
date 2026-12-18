@@ -1,4 +1,6 @@
-# Sentry for Orca
+<img src="assets/icon.png" width="96" alt="">
+
+# Sentry Issues for Orca
 
 **English** · [Русский](README.ru.md)
 
@@ -9,7 +11,7 @@ list in the right sidebar, a full-screen tab for the details, and the usual acti
 > “Sentry” is a trademark of its owner and is used here only to say which service this plugin connects to. The plugin
 > uses no Sentry logos or brand assets. It talks to the public Sentry REST API with a token that you create.
 
-![Sentry for Orca: the issue list, an issue card and the connections view in the sidebar, dark theme](assets/screenshots/sidebar-dark.png)
+![Sentry Issues for Orca: the issue list, an issue card and the connections view in the sidebar, dark theme](assets/screenshots/sidebar-dark.png)
 
 ## Features
 

@@ -1,4 +1,6 @@
-# Sentry for Orca
+<img src="assets/icon.png" width="96" alt="">
+
+# Sentry Issues for Orca
 
 [English](README.md) · **Русский**
 

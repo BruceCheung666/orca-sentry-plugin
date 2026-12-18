@@ -128,9 +128,11 @@ Git Control v0.17.1; docs.sentry.io). Новый камень — отдельн
 - (2026-12-16) `orca plugin shot … --theme light` для html-панелей **не меняет** тему
   фрейма (снимок остаётся тёмным и у эталона Git Control) — светлую тему проверять в
   живой Orca с переключённой темой приложения.
-- (2026-12-16) `orca plugin shot` принимает только ключ плагина (`local.orca-sentry`),
+- (2026-12-16) `orca plugin shot` принимает только ключ плагина (`local.sentry`),
   не путь; dev-плагин загружен из одной папки — перед удалением воркспейса, из которого
-  он грузился, `orca plugin dev unload local.orca-sentry`.
+  он грузился, `orca plugin dev unload local.sentry`.
+- (2026-12-18, ORC-34) Смена `id` (`orca-sentry` → `sentry`) меняет ключ плагина `local.orca-sentry` → `local.sentry`
+  и сбрасывает dev-хранилище и секреты: подключения и токены добавляются заново (<owner-conn> — владелец вручную).
 - Dev-цикл: `orca plugin dev load <dir> --approve <fp>`; изменение capabilities
   требует нового fingerprint; `dev watch` стримит логи и перезагрузки; `dev request`
   зовёт хендлер без панели.
@@ -139,7 +141,7 @@ Git Control v0.17.1; docs.sentry.io). Новый камень — отдельн
   Правки кода внутри той же папки нового одобрения не требуют; координатор перед
   одобрением сверяет список доступа в `orca plugin dev load <dir> --json` (без `--approve`).
 - (2026-12-17, ORC-4) Dev-загрузка из воркспейса работает на **том же storage/secrets ключа
-  `local.orca-sentry`**, что и плагин владельца: в `connections.list` видны его реальные подключения, а
+  `local.sentry`**, что и плагин владельца: в `connections.list` видны его реальные подключения, а
   `dev request … issues.list|projects.list` без `connectionId` идёт в его активный Sentry. В smoke передавать
   `connectionId` явно; если для снимка меняли активное, вернуть прежний `activeId` до `connections.delete`.
 - (2026-12-17, ORC-4) `orca plugin shot` html-панели с `whenHidden: keep` снимает уже открытую страницу: повторный
