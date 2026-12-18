@@ -117,6 +117,12 @@
       "kind": "workspace:write"
     },
     {
+      "kind": "workspace:create"
+    },
+    {
+      "kind": "agent:launch"
+    },
+    {
       "kind": "notifications:show"
     },
     {

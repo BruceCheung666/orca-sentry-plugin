@@ -11,6 +11,8 @@ const STATS_TIMEOUT_MS = 20000;
 const TAGS_TIMEOUT_MS = 20000;
 // The list and lookups (members, teams, "Me") go to Sentry page by page; the worker timeout is 15 s.
 export const LIST_TIMEOUT_MS = 20000;
+// Fix in worktree: the host creates the worktree, may run its setup and starts the agent before answering.
+const FIX_START_TIMEOUT_MS = 120000;
 // Connection test: two Sentry requests at 15 s each; new-issues check: one poller pass over the connections.
 const TEST_TIMEOUT_MS = 40000;
 const CHECK_TIMEOUT_MS = 40000;
@@ -27,6 +29,7 @@ const TIMEOUTS = [
   ['issuesList', LIST_TIMEOUT_MS],
   ['connectionsTest', TEST_TIMEOUT_MS],
   ['notifyCheck', CHECK_TIMEOUT_MS],
+  ['fixStart', FIX_START_TIMEOUT_MS],
 ];
 
 /**
@@ -78,6 +81,8 @@ export const keys = {
   skips: (connectionId) => [REQ.skipsList, { connectionId }],
   /** Local issue ↔ workspace links of the connection: { items: [{ issueId, shortId, workspaceId, createdAt }], current } (ORC-48). */
   links: (connectionId) => [REQ.linksList, { connectionId }],
+  /** Whether "Fix in worktree" may run: { available, reason } — the worker's check of the host method and the two permissions (ORC-49). */
+  fixCheck: () => [REQ.fixCheck, {}],
 };
 
 export const DEFAULT_FILTERS = Object.freeze({

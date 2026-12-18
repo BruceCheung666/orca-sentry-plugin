@@ -163,6 +163,13 @@ section with a date; do not rewrite other people's lines.
   folder with the same key fails with `plugin_invalid … no plugin found`. Returning to main at acceptance — first
   `orca plugin dev unload <workspace folder>`, then `dev load <main>`.
 
+- (2026-12-18, ORC-49; types of Orca 1.4.313 / host API 1.10, manifest schema `x-orca-enum-since`) `workspace.create` is "since host API 1.8" and
+  the capability `workspace:create` is since Orca 1.4.259 — the same release as `automation:*`, whose methods are also host API 1.8, so `engines.orca >=1.4.291`
+  already covers it (an inference from the two tables; the runtime guard is `orca.host.has('workspace.create')`). Params `{ projectId, hostId?, name?, baseBranch?, agent?, prompt?,
+  setup?: 'skip', open? }`, result `{ workspaceId, terminalId? }`; `agent` is a host agent id (`claude`, `codex`…), there is no method listing installed agents, and no permission-mode
+  parameter. No side-effect-free probe exists: `orca.grantedCapabilities` (informational, the host re-checks every call) + `host.has` is the cheapest check; a refused call
+  rejects with `capability_denied` / `consent_required` / `unknown_method`. The error of an agent failing after the workspace exists only names its id in the message.
+
 ## Sentry API
 
 - Base: `<host>/api/0/`; auth `Authorization: Bearer <token>`. The sentry.io regions

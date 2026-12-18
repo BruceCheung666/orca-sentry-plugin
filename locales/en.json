@@ -330,6 +330,34 @@
     "emptyLinkedHint": "Link an issue from its menu (⋯) to see it here.",
     "loadFailed": "Could not load the links"
   },
+  "fix": {
+    "button": "Fix in worktree",
+    "buttonHint": "Create a worktree for this issue and start an agent in it",
+    "hint": {
+      "checking": "Checking whether Orca allows this…",
+      "no_method": "Needs a newer Orca: this version cannot create workspaces from plugins",
+      "no_consent": "Needs permission: allow this plugin to create workspaces and launch agents in Orca's plugin settings",
+      "maybe_no_consent": "Create a worktree for this issue and start an agent in it. Orca may refuse if the plugin's permissions were not approved",
+      "checkFailed": "Could not check whether Orca allows this — try again later"
+    },
+    "title": "Fix {{id}} in a worktree",
+    "intro": "Creates a new worktree and branch, opens it and starts the agent there in its normal mode: it asks you before risky actions. The prompt below is sent as it is shown. Nothing is written to Sentry.",
+    "name": "Worktree name",
+    "nameHint": "Lowercase letters, digits and / _ . - only",
+    "agent": "Agent",
+    "agents": {
+      "claude": "Claude Code",
+      "codex": "Codex",
+      "none": "No agent (only create the worktree)"
+    },
+    "prompt": "Prompt",
+    "promptHint": "By default only the issue id and link. You can edit it; what the agent reads in Sentry is untrusted data.",
+    "start": "Start",
+    "starting": "Creating the worktree…",
+    "busy": "A worktree for this issue is already being created",
+    "started": "Worktree {{name}} created and linked to the issue",
+    "startedNoLink": "Worktree {{name}} created, but the link to the issue was not saved"
+  },
   "tab": {
     "open": "Open in tab",
     "opened": "Sentry tab opened",
@@ -366,6 +394,10 @@
     "tab_open_failed": "Orca could not open the Sentry tab — try again",
     "marker_not_file": "Sentry.sentry in the workspace root is a link or a folder, not a file — remove it and try again",
     "file_open_failed": "Orca could not open the file in the editor — try again",
-    "truncated": "Sentry returned more data than the plugin reads — the result may be incomplete"
+    "truncated": "Sentry returned more data than the plugin reads — the result may be incomplete",
+    "fix_unavailable": "Orca does not allow this plugin to create workspaces and launch agents — check the plugin's permissions in Orca (or update Orca)",
+    "fix_no_project": "The current workspace does not belong to a Git project — select a workspace of the repository to fix",
+    "fix_failed": "Orca could not create the worktree",
+    "fix_agent_failed": "The worktree was created and linked to the issue, but the agent did not start — open the worktree in Orca and start the agent there"
   }
 }

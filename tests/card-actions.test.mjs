@@ -115,7 +115,12 @@ const clickUndo = async () => {
   undoButton().emit('click', { stopPropagation() {} });
   await tick();
 };
-const buttons = (main) => main.current.$('.card-actions').querySelectorAll('.btn');
+// "Fix in worktree" is not an issue action (ORC-49): its state comes from fix.check, tests/fix-panel.test.mjs covers it.
+const buttons = (main) =>
+  main.current
+    .$('.card-actions')
+    .querySelectorAll('.btn')
+    .filter((b) => !b.classList.contains('fix-btn'));
 const statusOf = (query, id = '1') => query.get(keys.issue('c1', id)).status;
 
 test('issues.update from the card: optimistic in the cache → the Sentry response replaces it, the header is redrawn by its own subscription, timeout and input as before', async () => {

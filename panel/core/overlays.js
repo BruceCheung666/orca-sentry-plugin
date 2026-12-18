@@ -49,9 +49,9 @@ const isTopOverlay = (o) => {
 };
 
 /**
- * fields: [{ key, label, value, placeholder, hint, type: 'text'|'password'|'textarea'|'select'|'check', options: [[value, label]],
+ * fields: [{ key, label, value, placeholder, hint, rows (textarea), type: 'text'|'password'|'textarea'|'select'|'check', options: [[value, label]],
  * onInput(value, status) }] -> values or null. actions: [{ label, run(values, status) }] are extra buttons on the left;
- * submit(values, status) is async: if it throws, the error goes to the status block and the dialog stays open; otherwise its result.
+ * enterSubmits: false — Enter in an input/select does not submit. submit(values, status) is async: if it throws, the error goes to the status block and the dialog stays open; otherwise its result.
  */
 export function dialog({
   title,
@@ -62,6 +62,7 @@ export function dialog({
   cancel = t('common.cancel'),
   stack = false,
   actions = [],
+  enterSubmits = true,
   submit,
 }) {
   closeOverlays(stack ? '.menu' : undefined);
@@ -134,6 +135,13 @@ export function dialog({
       'form',
       {
         class: 'dialog',
+        // enterSubmits: false — Enter in a single-line field or a select must not submit (only a click on the OK button does).
+        onKeydown: (e) => {
+          const tag = String(e.target?.tagName ?? '').toUpperCase();
+          if (!enterSubmits && e.key === 'Enter' && (tag === 'INPUT' || tag === 'SELECT')) {
+            e.preventDefault();
+          }
+        },
         onSubmit: async (e) => {
           e.preventDefault();
           if (!submit) {
@@ -161,7 +169,7 @@ export function dialog({
             f.options.map(([v, l]) => h('option', { value: v, selected: v === f.value }, l)),
           );
         } else if (f.type === 'textarea') {
-          el = h('textarea', { placeholder: f.placeholder || '' }, f.value || '');
+          el = h('textarea', { placeholder: f.placeholder || '', rows: f.rows }, f.value || '');
         } else {
           el = h('input', {
             type: f.type === 'password' ? 'password' : 'text',

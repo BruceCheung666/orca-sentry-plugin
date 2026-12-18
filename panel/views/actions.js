@@ -8,6 +8,7 @@ import { currentConn } from '../core/conn.js';
 import { REQ, request } from '../core/transport.js';
 import { errCode, errText } from '../core/errors.js';
 import { openInSentry } from '../core/external.js';
+import { FixButton } from './fix.js';
 
 // EV_ISSUES_CHANGED: `{ ids, connectionId }` — after a PUT (here); `{ fresh, checkedAt }` — the ORC-8 poller (notify-bar).
 
@@ -605,6 +606,8 @@ export class CardActions extends Component {
           ]
         : btn(t('actions.unresolve'), 'undo', () => actions.unresolve(ids, null, connectionId)),
       btn(t('actions.assign'), 'user', (el) => assignMenu(this.ctx, el, it), { 'aria-haspopup': 'menu' }),
+      // Its own component: the button state comes from the permission check (fix.check), not from issue-update busy.
+      h('span', { class: 'slot-root fix-slot' }),
       more,
     );
     this.setBusy(isBusy(it.id));
@@ -613,6 +616,7 @@ export class CardActions extends Component {
 
   mounted() {
     const id = this.props.issue.id;
+    this.child(FixButton, this.props, this.$('.fix-slot'));
     // The "⋯" menu reads the links from the cache (Link / Unlink by state): the card keeps it loaded when opened without the list.
     this.query({ key: keys.links(this.props.connectionId), staleTime: LINKS_STALE_MS, refetchOnFocus: true }, () => {});
     this.track(

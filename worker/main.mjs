@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { registerActions } from './actions.mjs';
 import { createAnswers, wrapHandle } from './chunk.mjs';
 import { registerConnections } from './connections.mjs';
+import { registerFix } from './fix-in-worktree.mjs';
 import { registerIssues } from './issues.mjs';
 import { createLinks, registerLinks } from './links.mjs';
 import { createNotifier, registerNotify } from './notify.mjs';
@@ -27,12 +28,13 @@ export default function activate(orca) {
   notifier?.stop();
   const links = createLinks(orca);
   notifier = createNotifier(orca, connections, { links });
-  registerIssues(orca, notifier.seenOnList(handle), connections);
+  const issues = registerIssues(orca, notifier.seenOnList(handle), connections);
   registerNotify(orca, handle, notifier);
   registerActions(orca, handle, connections);
   registerSkips(orca, handle);
   registerLinks(orca, handle, connections, links);
   registerRepoMap(orca, handle, connections);
+  registerFix(orca, handle, connections, { issues, links });
 
   registerTab(orca, handle, notifier.text);
   registerFrame(orca, handle);

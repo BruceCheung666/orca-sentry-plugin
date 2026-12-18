@@ -107,16 +107,45 @@ organization-scoped equivalent, `GET /api/0/users/me/` (who the token belongs to
 
 ## Capabilities
 
-The plugin runs as a `trusted-worker` and requests six capabilities. Orca asks you to approve them on install.
+The plugin runs as a `trusted-worker` and requests eight capabilities. Orca asks you to approve them on install.
 
 | Capability            | Why the plugin needs it                                                                                                  |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `workspace:read`      | Find the focused workspace (its path) to open the tab and to open a stack-trace file from the card in that workspace.    |
 | `workspace:write`     | Create the marker file `Sentry.sentry` in the workspace root — Orca opens a custom editor (the full-screen tab) only for a file. The file is added to the repository's local `.git/info/exclude`, so it never shows up in `git status`. It holds only a connection id and an issue id. |
+| `workspace:create`    | “Fix in worktree”: create a new worktree (and branch) for an issue. Only after you press Start in the form.              |
+| `agent:launch`        | “Fix in worktree”: start the agent you picked (Claude Code or Codex) in that new worktree. Only after you press Start.   |
 | `notifications:show`  | Show an Orca notification about new issues.                                                                              |
 | `storage:own`         | Keep the connection list and the set of already-notified issues. No secrets.                              |
 | `secrets:own`         | Keep the Sentry tokens in the OS keyring.                                                                                |
 | `settings:own`        | The `Notify about new issues` setting (all / off).                                                                       |
+
+### Permissions for “Fix in worktree”
+
+The **Fix in worktree** button on the issue card opens a form (worktree name, agent, prompt) and, only when you press
+**Start**, asks Orca to create a worktree in the project of the current workspace and start the agent there. That needs
+`workspace:create` and `agent:launch`. Safety rules the plugin keeps:
+
+- **Nothing starts on its own.** The form shows the full prompt and you can edit everything before Start.
+- **The default prompt holds no Sentry text** — only fixed instructions, the issue's short id (like `WEB-1A`) and a link built
+  from your connection URL, organization and issue id. The agent reads the issue itself and is told to treat it as untrusted data.
+- **The agent runs in its normal mode**: the plugin passes no permission-bypass option, so the agent asks you before risky
+  commands. It starts in the new worktree only. The default worktree name is `sentry/<short id>`; names you type are
+  validated (lowercase letters, digits and `/ _ . -`).
+- **What the plugin cannot control**: the agent starts with *your* settings for that agent in Orca — if you turned its
+  confirmations off there, the plugin does not change that. The project's setup script runs as the project's settings say,
+  as for any worktree created in Orca. Review the prompt before pressing Start.
+- **Nothing is written to Sentry**; the plugin only remembers locally which worktree belongs to the issue.
+- Workspaces on another host (SSH) are refused.
+
+**If the permissions are not granted** (Orca approves capabilities all at once, on install or update, and has no optional ones),
+the rest of the plugin keeps working as before. The plugin can only tell for sure whether Orca offers the method (an older Orca:
+the button stays disabled with a “needs a newer Orca” hint); the list of granted permissions it sees is only informational, so
+a possibly missing permission just changes the button's hint. The real answer is Orca's refusal of the launch: you then get one
+message, the form closes, the button turns off and nothing is retried automatically. The check is repeated whenever the card
+is drawn, the panel gets focus (at most every 15 seconds) or you open the form, so permissions approved later are picked up
+without restarting the panel; pressing Start again is always a fresh attempt. If the agent fails to start after the worktree
+was created, the worktree stays (and is linked to the issue) and you are told so.
 
 ## Limitations
 

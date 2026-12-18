@@ -29,6 +29,9 @@ export const REQUESTS = Object.freeze({
   tabOpen: 'tab.open',
   frameOpen: 'frame.open',
   reposResolve: 'repos.resolve',
+  fixCheck: 'fix.check',
+  fixDefaults: 'fix.defaults',
+  fixStart: 'fix.start',
 });
 
 // Worker → panel events (panels.post). The build does not inline them: the panel keeps the names at the subscription.
@@ -65,4 +68,8 @@ export const ERROR_CODES = Object.freeze([
   'marker_not_file',
   'file_open_failed',
   'truncated',
+  'fix_unavailable',
+  'fix_no_project',
+  'fix_failed',
+  'fix_agent_failed',
 ]);

@@ -180,7 +180,8 @@ test('IssueCard: issue/event/graph/tags requests with timeouts, refresh keys go 
   const view = main.current;
   assert.equal(view.$('.card-title').text, 'Title 1');
   assert.equal(view.$('.card-bar').text.includes('WEB-1'), true);
-  assert.equal(view.$('.card-actions').querySelectorAll('.btn').length, 3, 'Resolve, Archive, Assign');
+  assert.equal(view.$('.card-actions').querySelectorAll('.btn').length, 4, 'Resolve, Archive, Assign, Fix in worktree');
+  assert.equal(view.$('.fix-btn').disabled, true, 'Fix in worktree stays off without a positive fix.check');
   assert.ok(view.$('.event-head'), 'the event header');
   assert.ok(view.$('.graph-total'), 'the graph');
   assert.ok(view.$('.tagdist-tag'), 'tags');
