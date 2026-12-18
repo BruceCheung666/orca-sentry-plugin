@@ -1,15 +1,16 @@
 <img src="assets/icon.png" width="96" alt="">
 
-# Sentry Issues for Orca
+# Sentry Integration for Orca
 
 Browse and triage [Sentry](https://sentry.io) issues without leaving [Orca](https://github.com/stablyai/orca): an issue
 list in the right sidebar, a full-screen tab for the details, and the usual actions — Resolve, Archive, Assign, Bookmark.
+Works with self-hosted Sentry (24.x and newer) and sentry.io, with several connections you can switch between.
 
 > **Unofficial — not affiliated with or endorsed by Sentry (Functional Software, Inc.).**
 > “Sentry” is a trademark of its owner and is used here only to say which service this plugin connects to. The plugin
 > uses no Sentry logos or brand assets. It talks to the public Sentry REST API with a token that you create.
 
-![Sentry Issues for Orca: the issue list, an issue card and the connections view in the sidebar, dark theme](assets/screenshots/sidebar-dark.png)
+![Sentry Integration for Orca: the issue list, an issue card and the connections view in the sidebar, dark theme](assets/screenshots/sidebar-dark.png)
 
 ## Features
 

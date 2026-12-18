@@ -3,7 +3,7 @@
   "manifestVersion": 2,
   "execution": "trusted-worker",
   "id": "sentry",
-  "name": "Sentry Issues for Orca",
+  "name": "Sentry Integration for Orca",
   "version": "1.0.0",
   "description": "Unofficial plugin, not affiliated with Sentry. Sentry issues in Orca: list, stack trace, tags, breadcrumbs and Sentry-style actions (Resolve, Archive, Assign, Bookmark); multiple connections (self-hosted and sentry.io), notifications about new issues. In the right sidebar and a full-screen tab.",
   "license": "MIT",
@@ -12,7 +12,7 @@
   "icon": "assets/icon.png",
   "cover": {
     "path": "assets/cover.png",
-    "alt": "Sentry Issues for Orca: an issue with its event graph, tags and stack trace in a full-screen tab, with the plugin title"
+    "alt": "Sentry Integration for Orca: unofficial plugin for self-hosted Sentry and sentry.io, several connections; an issue with graph, tags and stack trace"
   },
   "screenshots": [
     {
