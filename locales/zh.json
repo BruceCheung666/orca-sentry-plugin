@@ -327,13 +327,14 @@
       "checkFailed": "无法检查 Orca 权限，请稍后重试"
     },
     "title": "在工作树中修复 {{id}}",
-    "intro": "将创建新的工作树和分支，打开工作树，并以常规模式启动智能体。智能体会在执行高风险操作前征求你的同意。下方的提示词将按原样发送。此操作不会向 Sentry 写入数据。",
+    "intro": "Orca 将创建分支并打开新工作树。如果选择了智能体，Orca 会在新工作树中以常规模式启动它，并原样发送下方的提示词。此操作不会向 Sentry 写入数据。",
     "name": "工作树名称",
     "nameHint": "仅限小写字母、数字和 / _ . -",
     "agent": "智能体",
     "agents": {
-      "claude": "Claude Code",
-      "codex": "Codex",
+      "codexProvider": "第三方 Codex · {{name}}",
+      "unavailable": "无法从 Orca 获取智能体列表。可重新打开此窗口重试，或仅创建工作树。",
+      "empty": "Orca 在当前工作区中未找到已启用的智能体。你仍可创建工作树。",
       "none": "不启动智能体（仅创建工作树）"
     },
     "prompt": "提示词",
@@ -413,6 +414,7 @@
     "fix_unavailable": "Orca 不允许此插件创建工作区或启动智能体。请在 Orca 中检查插件权限，或更新 Orca。",
     "fix_no_project": "当前工作区不属于 Git 项目，请选中待修复仓库的工作区",
     "fix_failed": "Orca 无法创建工作树",
+    "fix_agent_unavailable": "所选智能体或服务商当前不可用。请重新打开此窗口刷新列表。",
     "fix_agent_failed": "已创建工作树并关联到此问题，但智能体未能启动。请在 Orca 中打开该工作树并手动启动智能体。",
     "merge_not_found": "此建议已失效。问题已解决、建议已被忽略或关联已取消。",
     "merge_no_repo": "此功能需要本地 Git 仓库，且仓库必须已配置远程地址"
