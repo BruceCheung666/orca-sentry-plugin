@@ -380,6 +380,7 @@
     "revoked_other": "已撤销 {{count}} 个智能体密钥。正在运行的智能体需要重启才能再次读取 Sentry 数据。",
     "notifyTitle": "Sentry 智能体无法使用 MCP 服务器",
     "problem": {
+      "bridge": "无法使用本地 MCP 套接字。请检查主目录下 .orca-sentry-mcp 文件夹的权限，然后重启插件。",
       "portBusy": "端口 {{port}} 被其他进程占用，智能体无法访问 Sentry。请检查是否重复运行了此插件，关闭多余的实例并重启 Orca。",
       "listen": "MCP 服务器无法监听 127.0.0.1:{{port}}，智能体无法访问 Sentry。",
       "noHook": "插件无法注册智能体启动钩子，智能体无法获得 MCP 访问密钥。请更新 Orca。"

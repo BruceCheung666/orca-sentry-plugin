@@ -380,6 +380,7 @@
     "revoked_other": "已撤銷 {{count}} 組代理程式金鑰。執行中的代理程式必須重新啟動才能再次讀取 Sentry 資料。",
     "notifyTitle": "Sentry 代理程式無法使用 MCP 伺服器",
     "problem": {
+      "bridge": "無法使用本機 MCP 通訊端。請檢查個人目錄下 .orca-sentry-mcp 資料夾的權限，然後重新啟動外掛程式。",
       "portBusy": "連接埠 {{port}} 已由其他程序占用，代理程式無法存取 Sentry。請檢查是否重複執行此外掛程式，關閉多餘的執行個體並重新啟動 Orca。",
       "listen": "MCP 伺服器無法監聽 127.0.0.1:{{port}}，代理程式無法存取 Sentry。",
       "noHook": "外掛程式無法註冊代理程式啟動掛鉤，代理程式無法取得 MCP 存取金鑰。請更新 Orca。"
